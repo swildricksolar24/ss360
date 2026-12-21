@@ -2,7 +2,7 @@ import MuiTextField, { type TextFieldProps as MuiTextFieldProps } from '@mui/mat
 import type { ReactNode } from 'react'
 import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
-import { requiredMarkSx, spanSx, type FieldSpan } from './fieldLayout'
+import { requiredMarkSx, spanSx, stackedLabelSx, type FieldSpan } from './fieldLayout'
 
 export interface TextFieldProps extends Omit<
   MuiTextFieldProps,
@@ -18,8 +18,17 @@ export interface TextFieldProps extends Omit<
   span?: FieldSpan
 }
 
-/** Text input for the form standard. Use `multiline` for notes. */
-export function TextField({ label, required = false, helperText, error, span, sx, ...rest }: TextFieldProps) {
+/** Text input for the form standard: label above, 48px input. Use `multiline` for notes. */
+export function TextField({
+  label,
+  required = false,
+  helperText,
+  error,
+  span,
+  sx,
+  slotProps,
+  ...rest
+}: TextFieldProps) {
   return (
     <MuiTextField
       {...rest}
@@ -28,7 +37,12 @@ export function TextField({ label, required = false, helperText, error, span, sx
       error={Boolean(error)}
       helperText={error ? <FieldError>{error}</FieldError> : helperText}
       fullWidth
-      sx={[spanSx(span), requiredMarkSx, ...(Array.isArray(sx) ? sx : [sx])]}
+      slotProps={{
+        ...slotProps,
+        inputLabel: { shrink: true },
+        input: { ...slotProps?.input, notched: false },
+      }}
+      sx={[spanSx(span), requiredMarkSx, stackedLabelSx, ...(Array.isArray(sx) ? sx : [sx])]}
     />
   )
 }

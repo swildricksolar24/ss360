@@ -8,7 +8,7 @@ import FormLabel from '@mui/material/FormLabel'
 import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
 import { useId, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react'
-import { color, radius } from '../../theme'
+import { radius } from '../../theme'
 import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
 import { focusRing, legendSx, requiredMarkSx, spanSx, visuallyHiddenSx, type FieldSpan } from './fieldLayout'
@@ -124,18 +124,18 @@ export function AttachmentDropzone({
           px: 2,
           py: 3,
           textAlign: 'center',
-          border: '2px dashed',
-          borderColor: dragging ? 'secondary.main' : message ? 'error.main' : 'divider',
-          borderRadius: `${radius.md}px`,
-          bgcolor: dragging ? color.brandGreen[100] : 'transparent',
+          border: '1px dashed',
+          borderColor: dragging ? 'st.accentLine' : message ? 'error.main' : 'st.line',
+          borderRadius: `${radius.card}px`,
+          bgcolor: dragging ? 'st.selected' : message ? 'st.errorBg' : 'background.paper',
           cursor: 'pointer',
-          '&:hover': { borderColor: dragging ? 'secondary.main' : 'text.secondary' },
+          '&:hover': { borderColor: 'st.accentLine', bgcolor: 'st.selected' },
           '&:has(input:focus-visible)': focusRing(theme),
         })}
       >
         <UploadFileOutlined sx={{ color: 'text.secondary' }} aria-hidden />
         <Typography variant="body1">
-          <Box component="span" sx={{ color: 'info.main', fontWeight: 'fontWeightBold' }}>
+          <Box component="span" sx={{ color: 'secondary.main', fontWeight: 'fontWeightBold' }}>
             Browse files
           </Box>{' '}
           or drag and drop them here
@@ -183,8 +183,8 @@ export function AttachmentDropzone({
                 pl: 1.5,
                 pr: 0.5,
                 border: 1,
-                borderColor: 'divider',
-                borderRadius: `${radius.md}px`,
+                borderColor: 'st.line',
+                borderRadius: `${radius.control}px`,
               }}
             >
               <InsertDriveFileOutlined sx={{ color: 'text.secondary' }} aria-hidden />

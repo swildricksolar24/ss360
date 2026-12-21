@@ -17,7 +17,7 @@ export const White: Story = {
   args: { variant: 'white' },
   decorators: [
     (Story) => (
-      <Box sx={{ bgcolor: color.brandSlate[1000], p: 3, display: 'inline-block' }}>
+      <Box sx={{ bgcolor: color.brand.green, p: 3, display: 'inline-block' }}>
         <Story />
       </Box>
     ),

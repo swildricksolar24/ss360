@@ -1,8 +1,5 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import type { Theme } from '@mui/material/styles'
-import { color } from '../../theme'
-import { focusRing, type SxPart } from './fieldLayout'
 
 export interface FormActionsProps {
   /** The one main action, e.g. "Submit request". Submits the form unless `onPrimary` is set. */
@@ -18,20 +15,6 @@ export interface FormActionsProps {
   /** Pin the bar to the bottom of the screen while the form scrolls. Default true. */
   sticky?: boolean
 }
-
-const focusSx: SxPart = (theme: Theme) => ({ '&.Mui-focusVisible': focusRing(theme) })
-
-/** ST Secondary button: Gray/200 with Gray/800 text (lighter fills in dark mode). */
-const secondarySx: SxPart = (theme: Theme) => ({
-  bgcolor: color.gray[200],
-  color: color.gray[800],
-  '&:hover': { bgcolor: color.gray[400] },
-  ...theme.applyStyles('dark', {
-    bgcolor: color.onDark.border,
-    color: color.onDark.text,
-    '&:hover': { bgcolor: color.onDark.divider },
-  }),
-})
 
 /**
  * The form's buttons, in one bar. Wide screens: Cancel on the left, Secondary then Primary on
@@ -73,13 +56,7 @@ export function FormActions({
         }}
       >
         {cancelLabel && (
-          <Button
-            variant="text"
-            color="inherit"
-            size="large"
-            onClick={onCancel}
-            sx={[focusSx, { mr: { sm: 'auto' } }]}
-          >
+          <Button variant="text" color="inherit" onClick={onCancel} sx={{ mr: { sm: 'auto' } }}>
             {cancelLabel}
           </Button>
         )}
@@ -92,24 +69,15 @@ export function FormActions({
           }}
         >
           {secondaryLabel && (
-            <Button
-              variant="contained"
-              size="large"
-              disableElevation
-              onClick={onSecondary}
-              sx={[focusSx, secondarySx]}
-            >
+            <Button variant="outlined" onClick={onSecondary}>
               {secondaryLabel}
             </Button>
           )}
           <Button
             type={onPrimary ? 'button' : 'submit'}
             variant="contained"
-            size="large"
-            disableElevation
             disabled={primaryDisabled}
             onClick={onPrimary}
-            sx={focusSx}
           >
             {primaryLabel}
           </Button>

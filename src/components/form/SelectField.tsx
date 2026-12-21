@@ -3,7 +3,7 @@ import MuiTextField from '@mui/material/TextField'
 import type { ReactNode } from 'react'
 import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
-import { requiredMarkSx, spanSx, type FieldSpan } from './fieldLayout'
+import { requiredMarkSx, spanSx, stackedLabelSx, type FieldSpan } from './fieldLayout'
 
 export interface SelectOption {
   value: string
@@ -52,7 +52,8 @@ export function SelectField({
       error={Boolean(error)}
       helperText={error ? <FieldError>{error}</FieldError> : helperText}
       fullWidth
-      sx={[spanSx(span), requiredMarkSx]}
+      slotProps={{ inputLabel: { shrink: true }, input: { notched: false } }}
+      sx={[spanSx(span), requiredMarkSx, stackedLabelSx]}
     >
       {options.map((option) => (
         <MenuItem key={option.value} value={option.value} disabled={option.disabled}>

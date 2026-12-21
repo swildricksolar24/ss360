@@ -6,7 +6,7 @@ import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
 import { useId, type ReactNode } from 'react'
-import { color, radius } from '../../theme'
+import { radius } from '../../theme'
 import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
 import { focusRing, legendSx, requiredMarkSx, spanSx, type FieldSpan } from './fieldLayout'
@@ -95,15 +95,15 @@ export function RadioCards({
                 alignItems: 'center',
                 gap: 1.5,
                 p: 2,
-                borderRadius: `${radius.md}px`,
-                border: '2px solid',
-                borderColor: selected ? 'secondary.main' : 'divider',
-                bgcolor: selected ? color.brandGreen[100] : 'background.paper',
+                borderRadius: `${radius.card}px`,
+                border: 1,
+                borderColor: selected ? 'st.accentLine' : 'st.line',
+                bgcolor: selected ? 'st.selected' : 'background.paper',
                 cursor: option.disabled ? 'default' : 'pointer',
                 opacity: option.disabled ? 0.6 : 1,
                 '&:hover': option.disabled
                   ? undefined
-                  : { borderColor: selected ? 'secondary.main' : 'text.secondary' },
+                  : { borderColor: 'st.accentLine', bgcolor: 'st.selected' },
                 '&:has(input:focus-visible)': focusRing(theme),
                 ...(error && !selected ? { borderColor: 'error.main' } : {}),
               })}

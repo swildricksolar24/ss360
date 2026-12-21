@@ -1,85 +1,175 @@
 /**
- * ST - Design System tokens (Solar Topps).
- * Source: Figma file "ST - Design System", collection "Colors", text styles and effect styles.
+ * Design tokens: Round 12 of the Solar Suite 360 design canvas
+ * ("merged logo, dark green in dark mode", option A, green tile).
+ * Source: https://claude.ai/artifact/1jjdPhJriJt33HQBdsWUwj, page "Round 12", read on 2026-12-21.
  *
- * Values here were read from the library on 2026-12-21. Phase 1 exports the full set
- * (every step of each ramp); until then only the steps used so far are listed.
- * Never hard-code a color, font or shadow in a component: import from `src/theme`.
+ * Never hard-code a color, font, radius or shadow in a component: import from `src/theme`,
+ * or use the theme's palette paths (e.g. `st.rail`) so light and dark mode both work.
  */
 
-/** Base ink used by the alpha-based Gray ramp. */
-const ink = '25, 26, 32' // #191a20
+/** One color scheme. Names follow the canvas's CSS variables (in brackets). */
+export interface SchemeColors {
+  /** Page background [--bg]. */
+  bg: string
+  /** Left menu background [--rail]. */
+  rail: string
+  /** Second-level panel background [--rail2]. */
+  panel: string
+  /** Cards, inputs and tables [--sf]. */
+  surface: string
+  /** Main text [--ink]. */
+  ink: string
+  /** Secondary text: menu items, card details [--soft]. */
+  soft: string
+  /** Muted text: labels, meta, hints [--mut]. */
+  muted: string
+  /** Borders and dividers [--line]. */
+  line: string
+  /** Selected menu item, quiet green tint [--on]. */
+  selected: string
+  /** Neutral chip and notice background [--pill]. */
+  pill: string
+  /** Primary button fill [--p]. */
+  primary: string
+  /** Primary button hover [--phov]. */
+  primaryHover: string
+  /** Text on the primary button [--pink]. */
+  onPrimary: string
+  /** Green used for links, selected text and "in progress" chips [--blue]. */
+  accent: string
+  /** Green chip background [--bbg]. */
+  accentBg: string
+  /** Green border on hover and on picked items [--bln]. */
+  accentLine: string
+  /** Orange text for "waiting" and "needs you" [--org]. */
+  warn: string
+  /** Orange chip background [--obg]. */
+  warnBg: string
+  /** Orange border [--oln]. */
+  warnLine: string
+  /** Not in Round 12: red for errors and problem states (see docs/design-decisions.md). */
+  error: string
+  /** Not in Round 12: red chip background. */
+  errorBg: string
+  /** Row and button hover [--hov]. */
+  hover: string
+  /** Focus ring [--acc]. */
+  focus: string
+  /** Dimmed backdrop behind side panels [--scrim]. */
+  scrim: string
+  /** "360" in the logo. */
+  logo360: string
+}
 
-export const color = {
-  solid: {
-    white: '#ffffff',
-    200: '#f3f3f3',
-    400: '#292a33',
-    800: '#121319',
+export const color: {
+  light: SchemeColors
+  dark: SchemeColors
+  brand: { green: string; orange: string; cream: string }
+} = {
+  light: {
+    bg: '#f6f6f4',
+    rail: '#f6f6f4',
+    panel: '#ffffff',
+    surface: '#ffffff',
+    ink: '#121319',
+    soft: '#313b51',
+    muted: '#5b6170',
+    line: '#e5e3df',
+    selected: '#e6eeea',
+    pill: '#efeeea',
+    primary: '#015030',
+    primaryHover: '#013d25',
+    onPrimary: '#ffffff',
+    accent: '#015030',
+    accentBg: '#e6eeea',
+    accentLine: '#a9c7b9',
+    warn: '#a85200',
+    warnBg: '#fdf0e3',
+    warnLine: '#f0be8e',
+    error: '#b42318',
+    errorBg: '#fdecea',
+    hover: '#eef4f1',
+    focus: '#015030',
+    scrim: 'rgba(18, 19, 25, 0.3)',
+    logo360: '#d96a00',
   },
-  /** Gray/N = #191a20 at N/1000 opacity. Use for text, borders and dividers. */
-  gray: {
-    100: `rgba(${ink}, 0.10)`,
-    200: `rgba(${ink}, 0.20)`,
-    400: `rgba(${ink}, 0.40)`,
-    600: `rgba(${ink}, 0.60)`,
-    800: `rgba(${ink}, 0.80)`,
-    900: `rgba(${ink}, 0.90)`,
-    1000: '#191a20',
+  dark: {
+    bg: '#0e1210',
+    rail: '#0b0e0c',
+    panel: '#121714',
+    surface: '#18201c',
+    ink: '#eef2ef',
+    soft: '#c2cbc6',
+    muted: '#9aa59f',
+    line: '#2a3530',
+    selected: '#143426',
+    pill: '#1f2c25',
+    primary: '#0a5c3a',
+    primaryHover: '#0d6a44',
+    onPrimary: '#ffffff',
+    accent: '#d3e6da',
+    accentBg: '#14382a',
+    accentLine: '#2b5a43',
+    warn: '#ffa552',
+    warnBg: '#33230f',
+    warnLine: '#7a4a1e',
+    error: '#ff8a80',
+    errorBg: '#3a1715',
+    hover: '#16241d',
+    focus: '#eef2ef',
+    scrim: 'rgba(0, 0, 0, 0.6)',
+    logo360: '#f89839',
   },
-  brandGreen: {
-    100: 'rgba(1, 79, 48, 0.10)',
-    200: 'rgba(1, 79, 48, 0.20)',
-    1000: '#015030',
-  },
-  brandOrange: {
-    100: 'rgba(247, 152, 57, 0.10)',
-    200: 'rgba(247, 152, 57, 0.20)',
-    1000: '#f89839',
-  },
-  brandSlate: {
-    100: 'rgba(6, 37, 56, 0.10)',
-    1000: '#062538',
-  },
-  /** Text, lines and fills on dark surfaces: the Brand Slate top bar and dark mode. */
-  onDark: {
-    text: '#ffffff',
-    textSecondary: 'rgba(255, 255, 255, 0.70)',
-    textDisabled: 'rgba(255, 255, 255, 0.40)',
-    divider: 'rgba(255, 255, 255, 0.30)',
-    border: 'rgba(255, 255, 255, 0.12)',
-    hover: 'rgba(255, 255, 255, 0.08)',
-  },
-  /**
-   * Not in the ST library: lighter tints so Brand Green and System Blue stay readable on
-   * dark-mode surfaces (logged in docs/design-decisions.md). Replace if ST adds dark tokens.
-   */
-  darkMode: {
-    green: '#5fb58a',
-    blue: '#5aa9d6',
-  },
-  systemBlue: { 1000: '#1974a8' },
-  systemRed: { 1000: '#c73a3a' },
-} as const
+  /** Fixed brand colors that don't change with the mode: the logo tile and its sun. */
+  brand: { green: '#015030', orange: '#f89839', cream: '#f7f3ea' },
+}
 
-export const fontFamily = '"Montserrat", "Segoe UI", system-ui, sans-serif'
+/** Body text, buttons and inputs. */
+export const fontFamily = '"Inter", "Segoe UI", system-ui, sans-serif'
+/** Page titles, section titles and big numbers. */
+export const headingFontFamily = '"Montserrat", "Inter", system-ui, sans-serif'
 
-/** ST text styles. Line heights are unitless multipliers. */
+/** Round 12 text styles. Line heights are unitless multipliers unless given in px. */
 export const textStyle = {
-  heading5Bold: { fontSize: 32, fontWeight: 700, lineHeight: 1.25 },
-  heading6Semibold: { fontSize: 24, fontWeight: 600, lineHeight: 1.3 },
-  heading6Regular: { fontSize: 24, fontWeight: 400, lineHeight: 1.3 },
-  smallRegular: { fontSize: 16, fontWeight: 400, lineHeight: 1.6 },
-  smallSemibold: { fontSize: 16, fontWeight: 600, lineHeight: 1.6 },
-  smallBold: { fontSize: 16, fontWeight: 700, lineHeight: 1.6 },
-  tinyRegular: { fontSize: 12, fontWeight: 400, lineHeight: 1.4 },
-  tinySemibold: { fontSize: 12, fontWeight: 600, lineHeight: 1.4 },
-  tinySuper: { fontSize: 10, fontWeight: 400, lineHeight: 1.4 },
+  /** Page title: "Good afternoon", "Accounts". */
+  pageTitle: {
+    fontFamily: headingFontFamily,
+    fontSize: 28,
+    fontWeight: 600,
+    lineHeight: '36px',
+    letterSpacing: '-0.02em',
+  },
+  /** Section title: "Needs you", "Proposal". */
+  sectionTitle: { fontFamily: headingFontFamily, fontSize: 18, fontWeight: 700, lineHeight: '24px' },
+  /** Big number on a count card. */
+  number: {
+    fontFamily: headingFontFamily,
+    fontSize: 28,
+    fontWeight: 600,
+    lineHeight: '36px',
+    letterSpacing: '-0.02em',
+  },
+  /** Card and row title. */
+  itemTitle: { fontSize: 16, fontWeight: 600, lineHeight: '21px' },
+  body: { fontSize: 16, fontWeight: 400, lineHeight: 1.45 },
+  bodyStrong: { fontSize: 16, fontWeight: 600, lineHeight: 1.45 },
+  /** Card details and meta lines. */
+  small: { fontSize: 14, fontWeight: 400, lineHeight: '20px' },
+  /** Field labels and count-card labels. */
+  label: { fontSize: 14, fontWeight: 600, lineHeight: '20px' },
+  /** Menu group labels and dl terms. */
+  tiny: { fontSize: 13, fontWeight: 500, lineHeight: '17px' },
+  chip: { fontSize: 12.5, fontWeight: 600, lineHeight: '20px' },
+  button: { fontSize: 14.5, fontWeight: 500, lineHeight: 1.2 },
 } as const
 
-export const radius = { sm: 8, md: 12, lg: 16, pill: 999 } as const
+/** Corners: cards and panels 10, buttons, inputs and menu items 8, chips round. */
+export const radius = { control: 8, card: 10, pill: 999 } as const
 
-/** ST "Drop Shadow" (Cards). Phase 1 confirms the exact values from Figma. */
-export const shadow = { card: '0 4px 16px rgba(25, 26, 32, 0.08)' } as const
+/** Round 12 cards are flat (border only); only the slide-in panel casts a shadow. */
+export const shadow = { panel: '-16px 0 48px rgba(17, 21, 27, 0.14)' } as const
 
-export const layout = { topBarHeight: 64, sideNavWidth: 96 } as const
+/** Control sizes from Round 12: 44px touch targets, 48px inputs. */
+export const size = { control: 44, controlSmall: 38, input: 48 } as const
+
+export const layout = { topBarHeight: 60, sideNavWidth: 216, sideNavCollapsedWidth: 72 } as const

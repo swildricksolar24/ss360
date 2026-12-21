@@ -2,9 +2,9 @@ import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { NavLink } from 'react-router'
 import { sections } from '../app/navigation'
-import { color, layout, radius } from '../theme'
+import { layout, radius } from '../theme'
 
-/** Icon-over-label sidebar. The active section is a solid Brand Orange tile. */
+/** Icon-over-label sidebar. The active section is a quiet green tile (Round 12). */
 export function SideNav() {
   return (
     <Box
@@ -36,11 +36,11 @@ export function SideNav() {
             gap: 0.75,
             py: 1.25,
             px: 0.5,
-            borderRadius: `${radius.md}px`,
+            borderRadius: `${radius.control}px`,
             textDecoration: 'none',
             color: 'text.primary',
             '&:hover': { bgcolor: 'action.hover' },
-            '&.active': { bgcolor: color.brandOrange[1000], color: color.solid.white },
+            '&.active': { bgcolor: 'st.selected', color: 'secondary.main' },
             '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
           }}
         >

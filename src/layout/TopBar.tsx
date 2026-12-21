@@ -3,7 +3,7 @@ import { ColorModeToggle } from '../app/ColorModeToggle'
 import { Logo } from '../components/Logo'
 import { color, layout } from '../theme'
 
-/** Dark Brand Slate bar with the Solar Suite 360 logo. */
+/** Brand green bar with the Solar Suite 360 logo. */
 export function TopBar() {
   return (
     <Box
@@ -14,8 +14,8 @@ export function TopBar() {
         display: 'flex',
         alignItems: 'center',
         gap: 2,
-        bgcolor: color.brandSlate[1000],
-        color: color.solid.white,
+        bgcolor: color.brand.green,
+        color: 'primary.contrastText',
         flexShrink: 0,
       }}
     >

@@ -1,67 +1,163 @@
-import { createTheme } from '@mui/material/styles'
-import { color, fontFamily, radius, shadow, textStyle } from './tokens'
+import { createTheme, type Theme } from '@mui/material/styles'
+import { color, fontFamily, headingFontFamily, radius, size, textStyle, type SchemeColors } from './tokens'
+
+declare module '@mui/material/styles' {
+  interface Palette {
+    /** Every Round 12 color for the current mode, e.g. `bgcolor: 'st.rail'` in sx. */
+    st: SchemeColors
+  }
+  interface PaletteOptions {
+    st?: SchemeColors
+  }
+}
+
+const palette = (c: SchemeColors, mode: 'light' | 'dark') => ({
+  primary: { main: c.primary, dark: c.primaryHover, contrastText: c.onPrimary },
+  // The Round 12 green for text, links and selected states. In dark mode it's a pale green.
+  secondary: { main: c.accent, contrastText: mode === 'light' ? c.onPrimary : c.bg },
+  info: { main: c.accent, contrastText: mode === 'light' ? c.onPrimary : c.bg },
+  success: { main: c.accent, contrastText: mode === 'light' ? c.onPrimary : c.bg },
+  warning: { main: c.warn },
+  error: { main: c.error },
+  text: { primary: c.ink, secondary: c.muted },
+  divider: c.line,
+  background: { default: c.bg, paper: c.surface },
+  action: { hover: c.hover, selected: c.selected },
+  st: c,
+})
+
+const st = (theme: Theme) => theme.vars!.palette.st
 
 /**
- * MUI theme built only from ST tokens, with light and dark color schemes.
- * Primary = Brand Orange, secondary = Brand Green. The scheme is chosen with
- * `useColorScheme()` (see src/app/ColorModeToggle.tsx) and stored in localStorage.
+ * MUI theme built from the Round 12 tokens, with light and dark color schemes. The scheme is
+ * chosen with `useColorScheme()` (see src/app/ColorModeToggle.tsx) and stored in localStorage.
  */
 export const theme = createTheme({
   cssVariables: { colorSchemeSelector: 'class' },
   colorSchemes: {
-    light: {
-      palette: {
-        primary: { main: color.brandOrange[1000], contrastText: color.gray[1000] },
-        secondary: { main: color.brandGreen[1000], contrastText: color.solid.white },
-        error: { main: color.systemRed[1000] },
-        info: { main: color.systemBlue[1000] },
-        text: { primary: color.gray[1000], secondary: color.gray[600], disabled: color.gray[400] },
-        divider: color.gray[200],
-        background: { default: color.solid[200], paper: color.solid.white },
-        action: { hover: color.gray[100] },
-      },
-    },
-    dark: {
-      palette: {
-        primary: { main: color.brandOrange[1000], contrastText: color.gray[1000] },
-        secondary: { main: color.darkMode.green, contrastText: color.gray[1000] },
-        error: { main: color.systemRed[1000] },
-        info: { main: color.darkMode.blue },
-        text: {
-          primary: color.onDark.text,
-          secondary: color.onDark.textSecondary,
-          disabled: color.onDark.textDisabled,
-        },
-        divider: color.onDark.border,
-        background: { default: color.solid[800], paper: color.solid[400] },
-        action: { hover: color.onDark.hover },
-      },
-    },
+    light: { palette: palette(color.light, 'light') },
+    dark: { palette: palette(color.dark, 'dark') },
   },
-  shape: { borderRadius: radius.md },
+  shape: { borderRadius: radius.control },
   typography: {
     fontFamily,
-    h1: textStyle.heading5Bold,
-    h2: textStyle.heading6Semibold,
-    h3: textStyle.smallBold,
-    body1: textStyle.smallRegular,
-    body2: textStyle.tinyRegular,
-    subtitle1: textStyle.smallSemibold,
-    subtitle2: textStyle.tinySemibold,
-    caption: textStyle.tinyRegular,
-    overline: { ...textStyle.tinySemibold, letterSpacing: 0.6 },
-    button: { ...textStyle.smallSemibold, textTransform: 'none' },
+    h1: textStyle.pageTitle,
+    h2: textStyle.sectionTitle,
+    h3: textStyle.itemTitle,
+    h4: textStyle.itemTitle,
+    body1: textStyle.body,
+    body2: textStyle.small,
+    subtitle1: textStyle.bodyStrong,
+    subtitle2: textStyle.label,
+    caption: textStyle.tiny,
+    overline: { ...textStyle.tiny, fontWeight: 600, textTransform: 'none' },
+    button: { ...textStyle.button, textTransform: 'none' },
   },
   components: {
-    MuiPaper: { styleOverrides: { rounded: { borderRadius: radius.lg } } },
-    MuiCard: {
+    MuiCssBaseline: {
+      styleOverrides: { 'h1, h2': { fontFamily: headingFontFamily } },
+    },
+    MuiButtonBase: {
       styleOverrides: {
         root: ({ theme }) => ({
-          border: `1px solid ${theme.vars.palette.divider}`,
-          boxShadow: shadow.card,
-          ...theme.applyStyles('dark', { boxShadow: 'none' }),
+          '&.Mui-focusVisible': { outline: `3px solid ${st(theme).focus}`, outlineOffset: 2 },
         }),
       },
+    },
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: ({ theme }) => ({
+          minHeight: size.control,
+          padding: '0 16px',
+          borderRadius: radius.control,
+          whiteSpace: 'nowrap',
+          '&.MuiButton-sizeSmall': { minHeight: size.controlSmall, padding: '0 12px', fontSize: 14 },
+          '&.MuiButton-containedPrimary': { fontWeight: 600 },
+          '&.MuiButton-containedPrimary:hover': { backgroundColor: st(theme).primaryHover },
+        }),
+        // Round 12 has one quiet secondary button: white, gray border, green border on hover.
+        outlined: ({ theme }) => ({
+          color: st(theme).ink,
+          borderColor: st(theme).line,
+          backgroundColor: st(theme).surface,
+          '&:hover': { backgroundColor: st(theme).hover, borderColor: st(theme).accentLine },
+        }),
+      },
+    },
+    MuiIconButton: {
+      styleOverrides: { root: { borderRadius: radius.control } },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          borderRadius: radius.control,
+          backgroundColor: st(theme).surface,
+          '& .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).line },
+          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).accentLine },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).accent, borderWidth: 1 },
+        }),
+        input: {
+          padding: '12px',
+          fontSize: 16,
+          '&.MuiInputBase-inputSizeSmall': { paddingTop: 8.5, paddingBottom: 8.5 },
+        },
+      },
+    },
+    MuiPaper: {
+      styleOverrides: { rounded: { borderRadius: radius.card } },
+    },
+    MuiCard: {
+      defaultProps: { elevation: 0 },
+      styleOverrides: {
+        root: ({ theme }) => ({ border: `1px solid ${st(theme).line}`, boxShadow: 'none' }),
+      },
+    },
+    MuiTableCell: {
+      styleOverrides: {
+        root: ({ theme }) => ({ borderBottomColor: st(theme).line }),
+        head: ({ theme }) => ({ ...textStyle.tiny, fontWeight: 600, color: st(theme).muted }),
+        body: { ...textStyle.small, fontSize: 15 },
+      },
+    },
+    MuiTabs: {
+      defaultProps: { textColor: 'secondary', indicatorColor: 'secondary' },
+    },
+    MuiTab: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          ...textStyle.label,
+          fontSize: 14.5,
+          minHeight: size.control,
+          textTransform: 'none',
+          color: st(theme).soft,
+        }),
+      },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          ...textStyle.button,
+          textTransform: 'none',
+          color: st(theme).soft,
+          borderColor: st(theme).line,
+          backgroundColor: st(theme).surface,
+          '&.Mui-selected, &.Mui-selected:hover': {
+            backgroundColor: st(theme).selected,
+            color: st(theme).ink,
+            fontWeight: 600,
+          },
+        }),
+      },
+    },
+    MuiChip: {
+      styleOverrides: { root: { borderRadius: radius.pill, ...textStyle.chip } },
+    },
+    MuiCheckbox: {
+      defaultProps: { color: 'secondary' },
+    },
+    MuiLink: {
+      defaultProps: { color: 'secondary' },
     },
   },
 })
