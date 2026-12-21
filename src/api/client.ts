@@ -14,7 +14,9 @@ export class ApiError extends Error {
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${baseUrl}${path}`, { headers: { Accept: 'application/json' } })
+  // An absolute URL, so the same call also works in unit tests (Node fetch needs one).
+  const url = new URL(`${baseUrl}${path}`, window.location.origin)
+  const res = await fetch(url, { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new ApiError(res.status, `GET ${path} failed with ${res.status}`)
   return (await res.json()) as T
 }

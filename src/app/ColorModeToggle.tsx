@@ -1,12 +1,13 @@
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined'
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined'
-import IconButton, { type IconButtonProps } from '@mui/material/IconButton'
+import IconButton from '@mui/material/IconButton'
 import { useColorScheme } from '@mui/material/styles'
 import Tooltip from '@mui/material/Tooltip'
+import { headerButtonSx } from './headerButton'
 import { useResolvedMode } from './useResolvedMode'
 
 /** Switches between light and dark mode. MUI saves the choice in localStorage. */
-export function ColorModeToggle({ sx, color = 'inherit' }: Pick<IconButtonProps, 'sx' | 'color'>) {
+export function ColorModeToggle() {
   const { setMode } = useColorScheme()
   const current = useResolvedMode()
   const next = current === 'dark' ? 'light' : 'dark'
@@ -14,7 +15,7 @@ export function ColorModeToggle({ sx, color = 'inherit' }: Pick<IconButtonProps,
 
   return (
     <Tooltip title={label}>
-      <IconButton aria-label={label} color={color} onClick={() => setMode(next)} sx={sx}>
+      <IconButton aria-label={label} onClick={() => setMode(next)} sx={headerButtonSx}>
         {current === 'dark' ? <LightModeOutlined /> : <DarkModeOutlined />}
       </IconButton>
     </Tooltip>

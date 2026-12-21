@@ -17,21 +17,21 @@ Never paste real customer data here. Describe the shape, e.g. "phone, US format"
 
 ## Sections
 
-| Section   | Live path                                                                     | App route    | Status (Dealer)                                                         |
-| --------- | ----------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------- |
-| Login     | `/login`                                                                      | `/login`     | Fields known; placeholder built                                         |
-| Dashboard | `/`                                                                           | `/dashboard` | Mapped                                                                  |
-| Chat      | separate app on a `-chat` subdomain, opened from the top-bar chat icon        | `/chat`      | Not in the Dealer sidebar                                               |
-| Requests  | opened from the proposal page ("Design" button)                               | `/requests`  | Design Requests list and Proposal Design Request form designed in Figma |
-| Orders    | `/salesOrdersList`                                                            | `/orders`    | Mapped                                                                  |
-| Accounts  | `/manageAccounts`, `/accountSetup/:acct/site/:site/lead`                      | `/accounts`  | Mapped (list, Add Account, Project Details)                             |
-| Sites     | `/siteList`                                                                   | `/sites`     | Mapped (list)                                                           |
-| Proposals | `/proposalList`, `/manageSalesProposal/account/:acct/site/:site/proposal/:id` | `/proposals` | Mapped (list, proposal builder)                                         |
-| Sales     | `/commissionList`                                                             | `/sales`     | Mapped                                                                  |
-| Reports   | `/reports`                                                                    | `/reports`   | Mapped                                                                  |
-| Resources | `/resources`                                                                  | `/resources` | Mapped                                                                  |
-| Users     | `/users`                                                                      | `/users`     | Mapped (list, Add User)                                                 |
-| Settings  | `/salesSettings` (profile menu)                                               | not yet      | Not mapped                                                              |
+| Section   | Live path                                                                     | App route    | Status (Dealer)                                                           |
+| --------- | ----------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------- |
+| Login     | `/login`                                                                      | `/login`     | Fields known; placeholder built                                           |
+| Dashboard | `/`                                                                           | `/dashboard` | Mapped; built                                                             |
+| Chat      | separate app on a `-chat` subdomain, opened from the top-bar chat icon        | `/chat`      | Not in the Dealer sidebar                                                 |
+| Requests  | opened from the account page ("Design Request")                               | `/requests`  | Not in the Dealer sidebar; the Design Request dialog is designed in Figma |
+| Orders    | `/salesOrdersList`                                                            | `/orders`    | Mapped; built                                                             |
+| Accounts  | `/manageAccounts`, `/accountSetup/:acct/site/:site/lead`                      | `/accounts`  | Mapped; list and account page built (forms next)                          |
+| Sites     | `/siteList`                                                                   | `/sites`     | Mapped; built                                                             |
+| Proposals | `/proposalList`, `/manageSalesProposal/account/:acct/site/:site/proposal/:id` | `/proposals` | Mapped; list built (proposal builder next)                                |
+| Sales     | `/commissionList`                                                             | `/sales`     | Mapped; built                                                             |
+| Reports   | `/reports`                                                                    | `/reports`   | Mapped; built                                                             |
+| Resources | `/resources`                                                                  | `/resources` | Mapped; built                                                             |
+| Users     | `/users`                                                                      | `/users`     | Mapped; list built (Add User next)                                        |
+| Settings  | `/salesSettings` (profile menu)                                               | not yet      | Mapped; not built yet                                                     |
 
 ## Roles
 

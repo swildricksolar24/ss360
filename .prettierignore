@@ -6,3 +6,6 @@ playwright-report
 public/mockServiceWorker.js
 package-lock.json
 .storybook/storybook.lock
+
+# Other sessions' git worktrees (each checks itself)
+.claude/worktrees

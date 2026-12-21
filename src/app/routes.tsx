@@ -1,15 +1,32 @@
 import type { ReactNode } from 'react'
 import { Navigate, type RouteObject } from 'react-router'
 import { PlaceholderPage } from '../components/PlaceholderPage'
+import { AccountPage } from '../features/accounts/AccountPage'
+import { AccountsPage } from '../features/accounts/AccountsPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { OrdersPage } from '../features/orders/OrdersPage'
+import { ProposalsPage } from '../features/proposals/ProposalsPage'
+import { ReportsPage } from '../features/reports/ReportsPage'
+import { ResourcesPage } from '../features/resources/ResourcesPage'
+import { SalesPage } from '../features/sales/SalesPage'
+import { SitesPage } from '../features/sites/SitesPage'
+import { UsersPage } from '../features/users/UsersPage'
 import { AppShell } from '../layout/AppShell'
 import { RootLayout } from '../layout/RootLayout'
 import { sections, type SectionId } from './navigation'
 
-/** Sections that have a real page. The rest show a placeholder until they're rebuilt. */
-const pages: Partial<Record<SectionId, ReactNode>> = {
+/** The page for each sidebar section. */
+const pages: Record<SectionId, ReactNode> = {
   dashboard: <DashboardPage />,
+  accounts: <AccountsPage />,
+  sites: <SitesPage />,
+  proposals: <ProposalsPage />,
+  orders: <OrdersPage />,
+  sales: <SalesPage />,
+  reports: <ReportsPage />,
+  resources: <ResourcesPage />,
+  users: <UsersPage />,
 }
 
 /**
@@ -26,10 +43,8 @@ export const routes: RouteObject[] = [
         element: <AppShell />,
         children: [
           { index: true, element: <Navigate to="/login" replace /> },
-          ...sections.map((s) => ({
-            path: s.path.slice(1),
-            element: pages[s.id] ?? <PlaceholderPage title={s.label} />,
-          })),
+          ...sections.map((s) => ({ path: s.path.slice(1), element: pages[s.id] })),
+          { path: 'accounts/:accountNumber/:tab?', element: <AccountPage /> },
           { path: '*', element: <PlaceholderPage title="Page not found" /> },
         ],
       },

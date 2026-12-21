@@ -1,6 +1,6 @@
 # ss360: Solar Suite 360 portal redesign
 
-A clickable prototype of the redesigned Solar Suite 360 dealer portal (live site: portal.solartopps.com), built with the Solar Topps **ST - Design System**. Pages run on made-up sample data through a fake API, and are built so the real portal API can be connected later without rewriting them.
+A clickable prototype of the redesigned Solar Suite 360 dealer portal (live site: portal.solartopps.com), styled from **Round 12** of the Solar Suite 360 design canvas (see Design sources). Pages run on made-up sample data through a fake API, and are built so the real portal API can be connected later without rewriting them.
 
 ## Stack
 
@@ -28,8 +28,8 @@ React 19 + TypeScript + Vite, MUI themed from ST tokens, React Router, TanStack 
 
 ## Rules
 
-- **Design tokens only.** Colors, type, radii, shadows and layout sizes come from `src/theme`. No hex values, font sizes or shadows typed into components. If ST lacks a value, add it to `tokens.ts` with a comment and note it in `docs/design-decisions.md`.
-- **Font is Montserrat** (via `@fontsource/montserrat`), set in the theme.
+- **Design tokens only.** Colors, type, radii, shadows and layout sizes come from `src/theme`. No hex values, font sizes or shadows typed into components. If Round 12 lacks a value, add it to `tokens.ts` with a comment and note it in `docs/design-decisions.md`.
+- **Fonts are Inter and Montserrat** (via `@fontsource`): Inter for body text, buttons and inputs; Montserrat for page titles, section titles and big numbers. Both are set in the theme.
 - **Every page gets** a route in `routes.tsx`, a Storybook story, and coverage in the Playwright smoke test or a unit test.
 - **Data goes through hooks.** Pages call hooks in `src/api/` (TanStack Query → `apiGet`), never `fetch` directly. Each new endpoint gets a matching MSW handler and sample data.
 - **Made-up data only.** The live portal holds real customer names, addresses, phones and emails. Sample data copies the shapes and formats, never the values. Never commit real customer or staff data, screenshots containing it, or credentials.
@@ -37,9 +37,11 @@ React 19 + TypeScript + Vite, MUI themed from ST tokens, React Router, TanStack 
 - **Accessible by default.** Use semantic MUI components, real labels, one `h1` per page, and visible focus. The Storybook a11y addon flags problems.
 - **Branches and PRs.** Work on a branch, run `npm run check`, open a PR against `main`.
 
-## Design sources (Figma)
+## Design sources
 
-- **ST - Design System** (the only library to use): https://www.figma.com/design/HWZKpV7Im3Fm5upnjeZKcP/ST---Design-System
+- **Round 12 design canvas** (the app's look: colors, type, corners, menu, logo, dark mode): https://claude.ai/artifact/1jjdPhJriJt33HQBdsWUwj, page "Round 12: merged logo, dark green in dark mode", logo option A (green tile). It wins over ST where the two differ. Copy only its styling, never its sample names or emails.
+
+- **ST - Design System** (the only Figma library to use, for Figma work): https://www.figma.com/design/HWZKpV7Im3Fm5upnjeZKcP/ST---Design-System
 - **Redesign work file "fire"**: https://www.figma.com/design/S1uc0ofZgWwogvblABQfTI/fire
   - Proposal Design Request modal (redesign): node 8:268
   - Design Requests list page (redesign): node 12:183
