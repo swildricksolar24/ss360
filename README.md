@@ -2,6 +2,8 @@
 
 A clickable prototype of the redesigned Solar Suite 360 dealer portal, built with the Solar Topps ST - Design System. It runs on made-up sample data through a fake API (MSW), so it needs no backend or login.
 
+**Live prototype:** https://swildricksolar24.github.io/ss360/ (made-up data only). It is rebuilt and republished by `.github/workflows/pages.yml` every time `main` changes.
+
 ## Run it
 
 Needs Node 24 or newer.
