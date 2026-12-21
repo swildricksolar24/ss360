@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderRoute } from '../test/renderRoute'
@@ -123,8 +123,12 @@ describe('light and dark mode', () => {
       'src',
       expect.stringContaining('white'),
     )
+    // React Router renders navigations as transitions, so the login page can still be on screen
+    // right after navigate() resolves. Wait for the dashboard, then use the top bar's switch.
     await router.navigate('/dashboard')
-    await userEvent.click(await screen.findByRole('button', { name: 'Switch to light mode' }))
+    await screen.findByRole('heading', { level: 1, name: 'Dashboard' })
+    const topBar = screen.getByRole('banner')
+    await userEvent.click(within(topBar).getByRole('button', { name: 'Switch to light mode' }))
     await waitFor(() => expect(html).not.toHaveClass('dark'))
     expect(localStorage.getItem('mui-mode')).toBe('light')
   })
