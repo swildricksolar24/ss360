@@ -51,7 +51,7 @@ export function FormPage({ title, overline, description, children, actions, onSu
               {overline}
             </Typography>
           )}
-          <Typography id={titleId} variant="h2" component="h1">
+          <Typography id={titleId} variant="h1" component="h1">
             {title}
           </Typography>
           {description && (
@@ -60,11 +60,10 @@ export function FormPage({ title, overline, description, children, actions, onSu
             </Typography>
           )}
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Fields marked{' '}
             <Box component="span" sx={{ color: 'error.main' }}>
               *
-            </Box>{' '}
-            are required. Everything else is optional.
+            </Box>
+            Indicates required field
           </Typography>
         </Box>
         {children}

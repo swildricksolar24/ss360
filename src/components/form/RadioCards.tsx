@@ -7,6 +7,7 @@ import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
 import { useId, type ReactNode } from 'react'
 import { color, radius } from '../../theme'
+import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
 import { focusRing, legendSx, requiredMarkSx, spanSx, type FieldSpan } from './fieldLayout'
 
@@ -137,7 +138,7 @@ export function RadioCards({
       </RadioGroup>
       {error && (
         <FormHelperText id={errorId} sx={{ mx: 0 }}>
-          {error}
+          <FieldError>{error}</FieldError>
         </FormHelperText>
       )}
     </FormControl>

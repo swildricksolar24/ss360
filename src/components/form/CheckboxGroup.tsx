@@ -5,6 +5,7 @@ import FormGroup from '@mui/material/FormGroup'
 import FormHelperText from '@mui/material/FormHelperText'
 import FormLabel from '@mui/material/FormLabel'
 import { useId, type ReactNode } from 'react'
+import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
 import { legendSx, requiredMarkSx, spanSx, type FieldSpan } from './fieldLayout'
 
@@ -85,7 +86,7 @@ export function CheckboxGroup({
       </FormGroup>
       {error && (
         <FormHelperText id={errorId} sx={{ mx: 0 }}>
-          {error}
+          <FieldError>{error}</FieldError>
         </FormHelperText>
       )}
     </FormControl>

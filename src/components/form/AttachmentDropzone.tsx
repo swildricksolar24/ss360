@@ -9,6 +9,7 @@ import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
 import { useId, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react'
 import { color, radius } from '../../theme'
+import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
 import { focusRing, legendSx, requiredMarkSx, spanSx, visuallyHiddenSx, type FieldSpan } from './fieldLayout'
 
@@ -161,7 +162,7 @@ export function AttachmentDropzone({
       </Box>
       {message && (
         <FormHelperText id={errorId} sx={{ mx: 0 }}>
-          {message}
+          <FieldError>{message}</FieldError>
         </FormHelperText>
       )}
       {files.length > 0 && (

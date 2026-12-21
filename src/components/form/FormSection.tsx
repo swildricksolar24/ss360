@@ -24,7 +24,7 @@ export function FormSection({ title, description, optional = false, children }: 
       sx={{ p: { xs: 2, sm: 3, md: 4 }, display: 'flex', flexDirection: 'column', gap: 2.5 }}
     >
       <Box>
-        <Typography id={headingId} variant="h3" component="h2">
+        <Typography id={headingId} variant="h2" component="h2">
           {optional ? `${title} ` : title}
           {optional && (
             <Box component="span" sx={{ color: 'text.secondary', fontWeight: 'fontWeightRegular' }}>

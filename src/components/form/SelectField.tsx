@@ -1,6 +1,7 @@
 import MenuItem from '@mui/material/MenuItem'
 import MuiTextField from '@mui/material/TextField'
 import type { ReactNode } from 'react'
+import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
 import { requiredMarkSx, spanSx, type FieldSpan } from './fieldLayout'
 
@@ -49,7 +50,7 @@ export function SelectField({
       required={required}
       disabled={disabled}
       error={Boolean(error)}
-      helperText={error ?? helperText}
+      helperText={error ? <FieldError>{error}</FieldError> : helperText}
       fullWidth
       sx={[spanSx(span), requiredMarkSx]}
     >

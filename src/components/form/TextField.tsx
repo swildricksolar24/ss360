@@ -1,5 +1,6 @@
 import MuiTextField, { type TextFieldProps as MuiTextFieldProps } from '@mui/material/TextField'
 import type { ReactNode } from 'react'
+import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
 import { requiredMarkSx, spanSx, type FieldSpan } from './fieldLayout'
 
@@ -25,7 +26,7 @@ export function TextField({ label, required = false, helperText, error, span, sx
       label={<FieldLabel label={label} required={required} />}
       required={required}
       error={Boolean(error)}
-      helperText={error ?? helperText}
+      helperText={error ? <FieldError>{error}</FieldError> : helperText}
       fullWidth
       sx={[spanSx(span), requiredMarkSx, ...(Array.isArray(sx) ? sx : [sx])]}
     />
