@@ -1,6 +1,6 @@
 # Live portal map
 
-Inventory of every page in the live Solar Suite 360 portal (portal.solartopps.com). It is filled in during Phase 2: the user signs in, and Claude reads each page without changing anything.
+Inventory of every page in the Solar Suite 360 portal. It is mapped on the **UAT facelift site** (uat-facelift.solartopps.com), which mirrors the live portal (portal.solartopps.com). The user signs in as each role, and Claude reads each page without saving or submitting anything.
 
 For each page, record:
 
@@ -13,24 +13,65 @@ For each page, record:
 - **States:** empty, loading, error, and status variants
 - **Status:** mapped / designed in Figma / built
 
-Never paste real customer data here. Describe the shape, e.g. "phone, US format".
+Never paste real customer data here. Describe the shape, e.g. "phone, US format". Product, lender, utility and roof-type option lists are business catalog data, not customer data, and are listed as-is.
 
 ## Sections
 
-| Section   | Live path | App route    | Status                                                                  |
-| --------- | --------- | ------------ | ----------------------------------------------------------------------- |
-| Login     | `/login`  | `/login`     | Fields known; placeholder built                                         |
-| Dashboard | ?         | `/dashboard` | Not mapped                                                              |
-| Chat      | ?         | `/chat`      | Not mapped                                                              |
-| Requests  | ?         | `/requests`  | Design Requests list and Proposal Design Request form designed in Figma |
-| Orders    | ?         | `/orders`    | Not mapped                                                              |
-| Accounts  | ?         | `/accounts`  | Not mapped                                                              |
-| Sites     | ?         | `/sites`     | Not mapped                                                              |
-| Proposals | ?         | `/proposals` | Not mapped                                                              |
-| Sales     | ?         | `/sales`     | Not mapped                                                              |
-| Reports   | ?         | `/reports`   | Not mapped                                                              |
-| Resources | ?         | `/resources` | Not mapped                                                              |
-| Users     | ?         | `/users`     | Not mapped                                                              |
+| Section   | Live path                                                                     | App route    | Status (Dealer)                                                         |
+| --------- | ----------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------- |
+| Login     | `/login`                                                                      | `/login`     | Fields known; placeholder built                                         |
+| Dashboard | `/`                                                                           | `/dashboard` | Mapped                                                                  |
+| Chat      | separate app on a `-chat` subdomain, opened from the top-bar chat icon        | `/chat`      | Not in the Dealer sidebar                                               |
+| Requests  | opened from the proposal page ("Design" button)                               | `/requests`  | Design Requests list and Proposal Design Request form designed in Figma |
+| Orders    | `/salesOrdersList`                                                            | `/orders`    | Mapped                                                                  |
+| Accounts  | `/manageAccounts`, `/accountSetup/:acct/site/:site/lead`                      | `/accounts`  | Mapped (list, Add Account, Project Details)                             |
+| Sites     | `/siteList`                                                                   | `/sites`     | Mapped (list)                                                           |
+| Proposals | `/proposalList`, `/manageSalesProposal/account/:acct/site/:site/proposal/:id` | `/proposals` | Mapped (list, proposal builder)                                         |
+| Sales     | `/commissionList`                                                             | `/sales`     | Mapped                                                                  |
+| Reports   | `/reports`                                                                    | `/reports`   | Mapped                                                                  |
+| Resources | `/resources`                                                                  | `/resources` | Mapped                                                                  |
+| Users     | `/users`                                                                      | `/users`     | Mapped (list, Add User)                                                 |
+| Settings  | `/salesSettings` (profile menu)                                               | not yet      | Not mapped                                                              |
+
+## Roles
+
+| Role                   | Sidebar sections                                                                | Mapped     |
+| ---------------------- | ------------------------------------------------------------------------------- | ---------- |
+| Dealer                 | Dashboard, Accounts, Sites, Proposals, Orders, Sales, Reports, Resources, Users | 2026-12-21 |
+| Dealer Manager         | ?                                                                               | Not yet    |
+| EC (Energy Consultant) | ?                                                                               | Not yet    |
+| DRM                    | ?                                                                               | Not yet    |
+| Order Processor (OP)   | ?                                                                               | Not yet    |
+| OP Admin               | ?                                                                               | Not yet    |
+
+Each role's sidebar and permissions come from a role definition (see **Add / Edit User → Config Settings**). The profile menu (avatar, top right) holds Settings, Support, Software Update and Sign Out. The top bar also has Chat and Support icons. Below about 1000px wide the sidebar becomes a slide-out drawer.
+
+## Forms inventory
+
+Every form found so far. Priority is set with the user after all roles are mapped.
+
+| Form                             | Where                                                       | Roles  | Type                 | Status                                                    |
+| -------------------------------- | ----------------------------------------------------------- | ------ | -------------------- | --------------------------------------------------------- |
+| Add New Account                  | Dashboard / Accounts → "Add Account"                        | Dealer | Dialog               | Mapped                                                    |
+| Project Details (site / lead)    | Account → site                                              | Dealer | Page, 8 tabs         | Mapped                                                    |
+| Utility Usage (monthly detail)   | Project Details → Current Usage "Detail"                    | Dealer | Dialog, 12-row table | Mapped                                                    |
+| Add New Site                     | Account → "Add Site"; Add Account → "Add Site"              | Dealer | Dialog               | Mapped                                                    |
+| Design Request                   | Account header → "Design Request"                           | Dealer | Dialog               | Mapped; Figma redesign exists (fire 8:268)                |
+| Site Survey Request              | Account header → "Survey Request"                           | Dealer | Dialog               | Mapped                                                    |
+| Proposal builder                 | Proposal page; Account → "Add Proposal" (`/proposal/new`)   | Dealer | Page, 13 parts       | Mapped                                                    |
+| Order Checklist                  | Proposal page, bottom                                       | Dealer | Inline form          | Mapped                                                    |
+| Upload File(s)                   | Proposal → "Upload Documents"; Account → Files → "Add File" | Dealer | Dialog               | Mapped                                                    |
+| Add Note                         | Account → Notes → "Add Note"                                | Dealer | Dialog               | Mapped                                                    |
+| Add Contact                      | Account → Contacts → "Add Contact"                          | Dealer | Dialog               | Mapped                                                    |
+| Add Referral                     | Account → Referrals → "Add Referral"                        | Dealer | Dialog               | Mapped                                                    |
+| Add / Edit User                  | Users → "Add User"                                          | Dealer | Dialog, 3 tabs       | Mapped                                                    |
+| Settings: Dealer Information     | Profile menu → Settings                                     | Dealer | Page, 6 parts        | Mapped                                                    |
+| Settings: System (user defaults) | Settings → System                                           | Dealer | Page                 | Mapped                                                    |
+| Settings: Proposals (branding)   | Settings → Proposals                                        | Dealer | Page                 | Mapped                                                    |
+| Settings: Roles                  | Settings → Roles → "Add Role"                               | Dealer | List + form          | List mapped; the form is the same grid as Config Settings |
+| Confirm Changes                  | Any page with unsaved edits, on leaving                     | all    | Dialog               | Mapped                                                    |
+| STF Credit Check                 | Account header → "STF Credit Check"                         | Dealer | ?                    | **Skipped on purpose:** may start a real credit check     |
+| Design (proposal page)           | Proposal page → "Design"                                    | Dealer | Separate app         | Opens Design Studio (`/dstudio/`); out of scope           |
 
 ## Login (`/login`)
 
@@ -38,3 +79,221 @@ Never paste real customer data here. Describe the shape, e.g. "phone, US format"
 - **Login fields:** Email (text), Password (password, with a show/hide toggle), Remember Me (checkbox)
 - **Actions:** Sign In (submit), Forgot password? (link to `/forgotpassword`)
 - **Branding:** the "SOLAR SUITE 360" wordmark above a centered card
+
+## Dashboard (`/`)
+
+- **Top:** search box, "Add Account" button.
+- **Stat cards (each one filters the table):** Documents Not Sent, Orders Ready To Submit, Order Submitted Requires Attention, Proposals Must Be Manually Accepted, Sales Commissions (last 30 days, currency). The selected card is filled dark.
+- **Hint line** under the cards explains the selected card, e.g. "Either the Installation Agreement or Utility Packet has not been sent for an Accepted Proposal."
+- **Table:** Account Rep (filter), Account Name (sort), Accepted (date, sort), Agreement (filter), Utility Packet (filter), row menu (⋯). Rows link to the proposal page.
+
+## Lists
+
+All lists share a search box, a "Clear All" filter reset, column filters (funnel icon) and sorts, row checkboxes, a row menu (⋯), and a page-size select with "Showing 1 to N of N entries". The title shows the count, e.g. "Accounts (n)".
+
+| List      | Path               | Columns                                                                                                                           | Extras                                             |
+| --------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Accounts  | `/manageAccounts`  | Account #, Name, Phone, Account Rep, Source, Sites, Last Modified, Status                                                         | "Add Account"                                      |
+| Sites     | `/siteList`        | Site #, Name, Address, Site Status, Account Rep, Type, Last Modified                                                              |                                                    |
+| Proposals | `/proposalList`    | Proposal #, Account Rep, Type, Status, Proposal Name, Design Status, Agreement, Utility Packet, Order Status, Last Modified, Name | Select filter, date range                          |
+| Orders    | `/salesOrdersList` | Account Rep, Name, Proposal #, Accepted, Agreement, Utility Packet, Order Status                                                  | Tabs: Pending Submission (n), Submitted (n)        |
+| Sales     | `/commissionList`  | Agreement #, Account Rep, Name, Net Commission, Paid, Pending, Commission Status                                                  | Tabs: Summary (n), Entries (n); date range; select |
+| Resources | `/resources`       | Title, File Format, Upload Date                                                                                                   | Tabs: Library, Software Updates; type select       |
+| Users     | `/users`           | Name, Email, Phone, Role, Modified, Status                                                                                        | "Add User"; Active / Inactive select               |
+
+## Reports (`/reports`)
+
+- **Header:** "Generate Sales Report", Monthly / Annually toggle, date inputs, Print, ⋯ menu.
+- **Details table:** Project Details, Site Company Name, Energy Consultant, Approved On, kW, Gross Sale, Plan Type, Markup, COS, Discount, Back Charge, Net Commission, Paid, Pending.
+
+## Add New Account (dialog)
+
+| Field                      | Type                        | Req | Options / notes                                                                                                           |
+| -------------------------- | --------------------------- | --- | ------------------------------------------------------------------------------------------------------------------------- |
+| Legal Name                 | text                        | yes | placeholder "Enter Full Legal Name"                                                                                       |
+| Email                      | text                        | yes | placeholder "Enter Primary Email Address"; ⊕ adds another email                                                           |
+| Phone                      | type select + masked number | no  | type: Cell, Cell 2, Cell 3, Home, Work; mask `--- --- ----`; "SMS Opt-In" checkbox; ☆ marks primary; ⊕ adds another phone |
+| Source                     | select                      | no  | Canvassing, Event, Office, Referral, Self-generated (default), SunPower, Website                                          |
+| Role                       | select                      | no  | Agent, Homeowner (default)                                                                                                |
+| This is a business account | checkbox                    | no  | Adds Company (text) and Title (select)                                                                                    |
+
+**Buttons:** Cancel, Add Site Later, Add Site (primary; continues to the site form).
+
+## Account → Project Details (`/accountSetup/:acct/site/:site/lead`)
+
+- **Header:** "Account Info" with a status chip (e.g. Active). Buttons: Add Site, Add Proposal, Design Request, Survey Request, STF Credit Check.
+- **Tabs:** Details, Proposals, Orders, Files, Notes, Activity Log, Contacts, Referrals (see **Account page (full)**).
+- **Sites table:** Site #, Type, Address.
+
+**Site Address**
+
+| Field     | Type     | Req | Notes                                             |
+| --------- | -------- | --- | ------------------------------------------------- |
+| Site Name | textarea | no  | e.g. "Residential"; placeholder "Enter Site Name" |
+| Address   | text     | yes |                                                   |
+| City      | text     | yes |                                                   |
+| State     | select   | yes | 50 states + DC                                    |
+| Zip       | text     | yes |                                                   |
+| County    | text     | no  |                                                   |
+| Unit #    | text     | no  |                                                   |
+| AHJ       | select   | no  | options depend on the address; "Auto" button      |
+
+**Utility**
+
+| Field              | Type                             | Req | Notes                                                             |
+| ------------------ | -------------------------------- | --- | ----------------------------------------------------------------- |
+| Utility            | select                           | yes | depends on the address; "Auto Select" button                      |
+| Rate Plan          | select                           | yes | depends on the utility, e.g. "TOU 4-7pm (R-TOU-E)", "Fixed (R-1)" |
+| Current Usage      | radio: Monthly / Annual / Detail | no  | "Auto Calculate" button; the choice changes which inputs show     |
+| Energy Bill        | currency                         | no  |                                                                   |
+| Usage (kWh)        | number                           | no  |                                                                   |
+| Desired Offset (%) | number                           | no  |                                                                   |
+| Demand kW          | number                           | no  |                                                                   |
+| Account #          | text                             | no  | utility account                                                   |
+| Meter #            | text                             | no  |                                                                   |
+
+**MSP + Install Type**
+
+| Field          | Type   | Req | Options                                                                                                                                                                                                                                                      |
+| -------------- | ------ | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Service Rating | select | yes | 100, 125, 150, 200, 400, 600, 800 AMP                                                                                                                                                                                                                        |
+| Main Breaker   | select | no  | depends on service rating                                                                                                                                                                                                                                    |
+| Busbar Rating  | select | no  | depends on service rating, e.g. 200, 225 AMP                                                                                                                                                                                                                 |
+| Install Type   | select | no  | Asphalt Shingles, Concrete Tile, Flat Roof, Rolled Roofing, Ballast Mount, Corrugated Metal, Existing, Silicone Coated, Spanish/Clay Tile Roof, Standing Seam Metal, Above Ground, Ground Mount, On Ground, Solar Structure by Owner, Solar Structure Single |
+
+**HOA Details:** "Is there an HOA?" Yes / No; Yes adds Community Name (searchable select).
+
+**Installation Agreement** and **Utility Packet Agreement:** each a table of Authorized Signee (select from the account's contacts), Email, Title, plus an "Auto Send Document" checkbox.
+
+## Proposal builder (`/manageSalesProposal/account/:acct/site/:site/proposal/:id`)
+
+One long page, top to bottom:
+
+1. **Account Info** summary: name (primary), phone, email, address, utility, site #, status, proposal name. Three stat tiles: Usage (kWh), Production (kWh), Offset (%). Equipment summary (panel × qty, inverter, battery, adders). "Design" button with a status (e.g. Draft).
+2. **1. System:** Add-On / Service toggles; recommended panel qty and kW; "Auto Inv. Selection"; "Hide Cost". Fields: Panel Mfr.\* (select), Panel Model\* (select), Inverter Mfr.\* (select), Inverter Model (select). Array table: Array, Description (Assembly), Install Type, Azimuth, Pitch, Qty, kW(DC), kWh, Net Cost; subtotal row; "Row" / "Edit Row".
+3. **2. Battery:** table #, Description, Mfr., Qty, Unit Cost, Net Cost; "Add / Modify".
+4. **3. Adders:** table #, Description, UOM, Qty, Unit Cost, Net Cost; "Add / Modify".
+5. **4. Main Service:** Power Output (AMP); table #, Description, Type, Qty, Unit Cost, Net Cost; "Add / Modify".
+6. **Tabs 5–10:** Commission, Allowances, Down Pmt, Disc, Rebate, Extra. The Commission tab has Description, Amount, Commission (Per Watt or Lump Sum) and Show columns, with Base Cost, Extra Cost, Base PPW and System PPW.
+7. **Display in Proposal:** checkboxes PPW, Payment, Cash Flow, STF Buyout, Mfr. Details, Proposal Name.
+8. **11. Equipment Warranty / 12. Installer Warranty:** table Description, Type, Years, Net Cost (Panel, Battery, Inverter).
+9. **13. Notes:** "Add Notes" (internal).
+10. **Plans:** "Generate Plans" (only Plan A includes credit checks), "View Plans". Plan card: plan letter, lender, plan code, "View Proposal", "Actions". Summary rows: Status, Credit, System Cost, Promotional Discount, System Gross Cost, Price Per Watt, kWh Cost, Initial Investment, Amount Financed, Monthly Payment, Monthly Payment (ITC Unpaid), Term (Months), APR (%), All Incentives, Rebate, Allowance, Commission (masked), Special Disc, System Net Cost.
+11. **Status strip:** Installation Agreement (Not Sent… + Preview), Utility Packet (Not Sent… + Preview), Order Checklist (Not Complete…), Order Submission (Not Ready…). Buttons: Cancel Proposal, Submit Order.
+12. **Order Documents:** "Upload Documents".
+13. **Order Checklist** (yes / no questions) with a Notes field and "Save Checklist":
+    1. Property Verification: A. Has the homeowner purchased the home within the last 3 months?
+    2. Utility Bill: A. Is there a bill where I. the property address matches the site address, II. the entire utility account number is visible, III. the name matches at least one name on the utility packet (if applicable)?
+    3. Document Verification: A. Financing Company: I. pre-qualified or approved? B. Utility Packet: I. utility account holder named? II. signed? C. Installation Agreement: I. legal name of the financially responsible owner used? II. signed?
+
+## Add / Edit User (dialog, 3 tabs)
+
+**User Details:** Role\* (select; default "Energy consultant"), Name\*, Email\* ("Enter Primary Email Address"), Phone\* (mask `--- --- ----`). Buttons: Cancel, Save.
+
+**System Settings:**
+
+- _Markup:_ System (select: Cost Per Watt (CPW) / Percentage (%)) + Value, Battery %, Adders %, Main Service %; "Hide All Equipment Costs from User" checkbox.
+- _System Settings:_ Residential / Commercial; "Use Default Settings for New Proposals".
+- _Default Equipment_ (Manufacturer → Model; the model list depends on the manufacturer): Panels (e.g. Panasonic, Hyundai, REC), Inverter (e.g. Tesla, Enphase), Assembly.
+- _Default Plan Types (Solar)_ and _(Add-On)_: Plan A–D, each a Company (lender) → Name (plan; depends on the company). Lenders seen: Credit Human, Dividend Finance, ELN, En Fin, LightReach, Solar Topps, STF, Sungage, Topcu.
+
+**Config Settings (role permissions):** Role Name\*. For each area (Dashboard, Accounts, Sites, Proposals, Orders, Sales, Reports, Resources, Settings): a "Display in Side Menu" switch, "Full access / Full write access / Full delete access" switches, and a Feature × All / Read / Write / Delete checkbox grid. Features: Dashboard; Account List, Chats, Proposals, Sales Order, Files, Notes, Activity Log, Contacts, Referral, Lead; Site List; Proposals; Order List; Sales; Reports List; Resources; Markup, Role, User Default, Proposal settings, Notification, Email Signature, Config SMTP.
+
+## Conditional fields (Dealer)
+
+| Form                                   | Control                      | Effect                                                                               |
+| -------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------ |
+| Add Contact, Add Referral, Add Account | "This is a business account" | Adds Company (text) and Title (select)                                               |
+| Project Details                        | Is there an HOA? = Yes       | Adds Community Name (searchable select); a Save button appears once anything changes |
+| Project Details                        | Current Usage = Detail       | Opens the **Utility Usage** dialog (below)                                           |
+| Add New Site                           | Site Type = COM              | Adds Site Company Name\* above the address                                           |
+| Design Request                         | Proposal Type = Solar Only   | Hides Battery + Qty and Battery Location                                             |
+| Design Request                         | Proposal Type = Battery Only | Hides Panel + Qty and Inverter                                                       |
+
+Project Details has no always-visible Save: a Save button appears after the first change, and leaving with unsaved edits opens **Confirm Changes** ("You have unsaved changes. Do you want to save the changes before proceeding?" with Close, Discard, Save).
+
+## Account page (full)
+
+- **Header actions:** Add Site, Add Proposal, Design Request, Survey Request, STF Credit Check.
+- **Summary:** Name, Cell, Email, Account Rep, Account #, Source, Modified Date, Site Status; sites table (Site #, Type, Address).
+- **Tabs and their tables:**
+
+| Tab          | Route suffix | Columns                                                                                                 | Actions                                        |
+| ------------ | ------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Details      | `/lead`      | (the Project Details form)                                                                              |                                                |
+| Proposals    | `/proposals` | Proposal #, Type, kW (DC), Panel, Panel Qty, Battery, Battery Qty, Status, Design Status, Last Modified | Active filter                                  |
+| Orders       | `/orders`    | Proposal #, Type, Plan Name, Submitted On, Document Status, Engineering Status, Order Status            | Active filter                                  |
+| Files        | `/files`     | Name, Date, Type                                                                                        | Filter chips All / Utility / Archive; Add File |
+| Notes        | `/notes`     | Type, Proposal #, Note, Created by, Modified On                                                         | Add Note                                       |
+| Activity Log | `/activity`  | Activity, Modified By, Modified On                                                                      |                                                |
+| Contacts     | `/contacts`  | Name, Email, Phone, Modified                                                                            | Add Contact                                    |
+| Referrals    | `/referral`  | Name, Phone, Email, Relation, Type, Modified                                                            | Add Referral                                   |
+
+Each tab title shows a count, e.g. "Notes (n)". Empty tables show "No data found".
+
+## Utility Usage (dialog)
+
+- Hint: "Enter the bill amount and either On-Peak/Off-Peak or Standard kWh usage." Link: Download Template.
+- Table, one row per month JAN–DEC: On Peak kWh, Off Peak kWh, STD kWh, Bill ($), Demand kW, Total kWh (calculated). Total row; "Cost / kWh for Energy".
+- Buttons: Close, Clear, Import, Export, Save.
+
+## Add New Site (dialog)
+
+Legal Name\* ("Enter Full Legal Name"), Site Type\* (RES / COM toggle), Site Name ("Enter Site Name"), Site Company Name\* (COM only). **Site Address:** Address\*, City\*, State\* (select), Zip\*, County, Unit #. **Utility Information:** Utility\* (select + "Auto Select"), Rate Plan\* (select), Current Usage (Monthly / Annual + "Auto Calculate"), Energy Bill ($), Usage (kWh). Map preview with the empty text "To view the site, please add the address". Buttons: Cancel, Add.
+
+## Design Request (dialog)
+
+Header: customer name, site type, address. Then:
+
+| Section          | Control                             | Options                                                                                                             |
+| ---------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Proposal Type    | "Select Only One"                   | Solar + Battery (default), Solar Only, Battery Only                                                                 |
+| Panel + Qty      | "Select All That Apply" + 2 numbers | Panasonic, Hyundai, REC; Panel Qty; Desired Offset % (default 100)                                                  |
+| Inverter         | "Select All That Apply"             | Tesla, Enphase                                                                                                      |
+| Battery + Qty    | "Select All That Apply" + 2 numbers | Tesla, Enphase, FranklinWH (AC), FranklinWH (DC); Battery Qty; Expansion Pack Qty                                   |
+| Battery Location | "Select All That Apply"             | Outside, Garage                                                                                                     |
+| Main Service     | 3 selects (prefilled from the site) | Service Rating, Main Breaker, Busbar Rating                                                                         |
+| Additional Notes | textarea                            |                                                                                                                     |
+| Attachments      | drop zone                           | "Drop your site photos or other here, or browse"; JPG, JPEG, PNG, PDF, DOC, DOCX and other office files up to 100MB |
+
+Buttons: Cancel, Submit Request.
+
+## Site Survey Request (dialog)
+
+Note (textarea); file drop zone ("Supports CSV, DOC, DOCX, JPEG, JPG, PNG, PDF, PPT, PPTX, XLS, XLSX up to 100MB"). Buttons: Cancel, Submit.
+
+## Add Proposal
+
+Opens the proposal builder at `/proposal/new` with an empty "Proposal Name" input ("Enter Proposal Name"), "--" production and offset, and "Add Row" in 1. System. Nothing is created until it is saved.
+
+## Small dialogs
+
+- **Upload File(s):** drop zone ("Supports CSV, DOC, DOCX, JPG, PDF, PNG, PPT, PPTX, XLS, XLSX up to 100MB"); Cancel, Save.
+- **Add Note:** Note\* (textarea), Pin Note (checkbox), Notify to: Account Rep, DRM, Order Processor (checkboxes); Cancel, Save.
+- **Add Contact:** Legal Name\*, Email\*, Phone (type + number, SMS Opt-In, primary star), Role (Agent / Homeowner), Contact Notes, "This is a business account" (→ Company, Title); Cancel, Save.
+- **Add Referral:** Legal Name\*, Relation (Brother, Father, Friend, Mother), Email\*, Phone (type + number, SMS Opt-In), Note, "This is a business account"; Cancel, Add.
+
+## Settings (`/salesSettings`, profile menu)
+
+Tabs: Dealer Information, System, Proposals, Roles, Users. Buttons on every tab: Add User, Update.
+
+**Dealer Information** (numbered sections):
+
+1. **User Profile:** Upload Profile Image; Name, Email\*, Phone, Position (select), DRM.
+2. **Email Signature Configuration:** "Use Your Own Email ID for Outgoing Emails" toggle (default sender is a no-reply address); Signature editor.
+3. **Company Info:** Company Name (+ "Display as Company Name"), DBA (+ "Display as Company Name"), Name in Proposal, EIN\*.
+4. **Company Address:** "Different Billing Address" toggle; Address\*, Unit #, City\*, State\*, Zip\*.
+5. **ACH Accounting Detail:** Bank Name, Account Number, Routing Number. (Prototype uses obviously fake values only.)
+6. **Display in Proposal (Default):** Residential / Commercial; toggles with descriptions: Cash Flow, Cost Breakdown, Manufacturer (Mfr.) Details, Payment, Price Per Watt (PPW), Proposal Name, STF Buyout.
+
+**System:** "New User Default" for Residential / Commercial, "Use Default Settings for New Proposals", then 1. Markup, 2. Default Equipment, 3. Default Plan Types (Solar), 4. Default Plan Types (Add-On) — the same fields as Add User → System Settings. "Reset to Default".
+
+**Proposals (branding):** Logo upload (JPG or PNG up to 500KB, 696 × 111) with Preview; Template (Residential / Commercial; Template 1–3, each with Preview); Brand Colors (Primary, Secondary, Preview); Background Images – Residential (Solar / Add-On; JPG or PNG up to 1MB, 1728 × 997); "Reset to Default".
+
+**Roles:** "Add Role"; table Role Name, Modified, Status.
+
+## Still to map (Dealer)
+
+- **STF Credit Check:** skipped on purpose, because opening it may start a real credit check. Ask the team for a screenshot or the field list.
+- **Design (proposal page):** opens the separate Design Studio app at `/dstudio/`, which is not part of this redesign.
+- Row menus (⋯) on the lists, and proposal "Actions".
