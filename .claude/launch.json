@@ -12,6 +12,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "storybook", "--", "--no-open"],
       "port": 6006
+    },
+    {
+      "name": "ss360-pages-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["vite", "preview", "--base=/ss360/", "--port", "4173", "--strictPort"],
+      "port": 4173
     }
   ]
 }
