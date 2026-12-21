@@ -126,7 +126,7 @@ export function AttachmentDropzone({
           textAlign: 'center',
           border: '2px dashed',
           borderColor: dragging ? 'secondary.main' : message ? 'error.main' : 'divider',
-          borderRadius: `${radius.sm}px`,
+          borderRadius: `${radius.md}px`,
           bgcolor: dragging ? color.brandGreen[100] : 'transparent',
           cursor: 'pointer',
           '&:hover': { borderColor: dragging ? 'secondary.main' : 'text.secondary' },
@@ -184,7 +184,7 @@ export function AttachmentDropzone({
                 pr: 0.5,
                 border: 1,
                 borderColor: 'divider',
-                borderRadius: `${radius.sm}px`,
+                borderRadius: `${radius.md}px`,
               }}
             >
               <InsertDriveFileOutlined sx={{ color: 'text.secondary' }} aria-hidden />

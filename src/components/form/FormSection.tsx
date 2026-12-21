@@ -2,6 +2,7 @@ import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import Typography from '@mui/material/Typography'
 import { useId, type ReactNode } from 'react'
+import { radius } from '../../theme'
 
 export interface FormSectionProps {
   /** Short heading, e.g. "Customer". Rendered as an h2. */
@@ -21,7 +22,13 @@ export function FormSection({ title, description, optional = false, children }: 
     <Card
       component="section"
       aria-labelledby={headingId}
-      sx={{ p: { xs: 2, sm: 3, md: 4 }, display: 'flex', flexDirection: 'column', gap: 2.5 }}
+      sx={{
+        p: { xs: 2, sm: 3, md: 4 },
+        borderRadius: `${radius.md}px`,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2.5,
+      }}
     >
       <Box>
         <Typography id={headingId} variant="h2" component="h2">
