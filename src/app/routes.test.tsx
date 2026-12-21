@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderRoute } from '../test/renderRoute'
@@ -113,15 +113,19 @@ describe('prototype helper', () => {
 describe('light and dark mode', () => {
   it('switches modes from the login page and keeps the choice in the app', async () => {
     const { router } = renderRoute('/login')
-    expect(document.documentElement).not.toHaveClass('dark')
+    // MUI applies the scheme class to <html> in an effect, so wait for it rather than
+    // asserting synchronously (that raced on the slower CI runner).
+    const html = document.documentElement
+    await waitFor(() => expect(html).not.toHaveClass('dark'))
     await userEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }))
-    expect(document.documentElement).toHaveClass('dark')
+    await waitFor(() => expect(html).toHaveClass('dark'))
     expect(screen.getByRole('img', { name: 'Solar Suite 360' })).toHaveAttribute(
       'src',
       expect.stringContaining('white'),
     )
     await router.navigate('/dashboard')
     await userEvent.click(await screen.findByRole('button', { name: 'Switch to light mode' }))
-    expect(document.documentElement).not.toHaveClass('dark')
+    await waitFor(() => expect(html).not.toHaveClass('dark'))
+    expect(localStorage.getItem('mui-mode')).toBe('light')
   })
 })

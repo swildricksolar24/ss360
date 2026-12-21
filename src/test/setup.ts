@@ -18,8 +18,9 @@ if (!window.matchMedia) {
 }
 
 // Vitest globals are off, so Testing Library can't unmount between tests by itself.
-// Clearing storage resets the saved light/dark choice between tests.
+// Clearing storage and the <html> scheme class resets the light/dark choice between tests.
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  document.documentElement.className = ''
 })
