@@ -1,17 +1,42 @@
 import { createTheme } from '@mui/material/styles'
 import { color, fontFamily, radius, shadow, textStyle } from './tokens'
 
-/** MUI theme built only from ST tokens. Primary = Brand Orange, secondary = Brand Green. */
+/**
+ * MUI theme built only from ST tokens, with light and dark color schemes.
+ * Primary = Brand Orange, secondary = Brand Green. The scheme is chosen with
+ * `useColorScheme()` (see src/app/ColorModeToggle.tsx) and stored in localStorage.
+ */
 export const theme = createTheme({
-  palette: {
-    mode: 'light',
-    primary: { main: color.brandOrange[1000], contrastText: color.gray[1000] },
-    secondary: { main: color.brandGreen[1000], contrastText: color.solid.white },
-    error: { main: color.systemRed[1000] },
-    info: { main: color.systemBlue[1000] },
-    text: { primary: color.gray[1000], secondary: color.gray[600], disabled: color.gray[400] },
-    divider: color.gray[100],
-    background: { default: color.solid[200], paper: color.solid.white },
+  cssVariables: { colorSchemeSelector: 'class' },
+  colorSchemes: {
+    light: {
+      palette: {
+        primary: { main: color.brandOrange[1000], contrastText: color.gray[1000] },
+        secondary: { main: color.brandGreen[1000], contrastText: color.solid.white },
+        error: { main: color.systemRed[1000] },
+        info: { main: color.systemBlue[1000] },
+        text: { primary: color.gray[1000], secondary: color.gray[600], disabled: color.gray[400] },
+        divider: color.gray[200],
+        background: { default: color.solid[200], paper: color.solid.white },
+        action: { hover: color.gray[100] },
+      },
+    },
+    dark: {
+      palette: {
+        primary: { main: color.brandOrange[1000], contrastText: color.gray[1000] },
+        secondary: { main: color.darkMode.green, contrastText: color.gray[1000] },
+        error: { main: color.systemRed[1000] },
+        info: { main: color.darkMode.blue },
+        text: {
+          primary: color.onDark.text,
+          secondary: color.onDark.textSecondary,
+          disabled: color.onDark.textDisabled,
+        },
+        divider: color.onDark.border,
+        background: { default: color.solid[800], paper: color.solid[400] },
+        action: { hover: color.onDark.hover },
+      },
+    },
   },
   shape: { borderRadius: radius.md },
   typography: {
@@ -31,7 +56,11 @@ export const theme = createTheme({
     MuiPaper: { styleOverrides: { rounded: { borderRadius: radius.lg } } },
     MuiCard: {
       styleOverrides: {
-        root: { border: `1px solid ${color.gray[200]}`, boxShadow: shadow.card },
+        root: ({ theme }) => ({
+          border: `1px solid ${theme.vars.palette.divider}`,
+          boxShadow: shadow.card,
+          ...theme.applyStyles('dark', { boxShadow: 'none' }),
+        }),
       },
     },
   },

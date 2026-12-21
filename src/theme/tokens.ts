@@ -41,8 +41,23 @@ export const color = {
     100: 'rgba(6, 37, 56, 0.10)',
     1000: '#062538',
   },
-  /** Lines and fills on dark surfaces (e.g. the Brand Slate top bar). */
-  onDark: { divider: 'rgba(255, 255, 255, 0.30)' },
+  /** Text, lines and fills on dark surfaces: the Brand Slate top bar and dark mode. */
+  onDark: {
+    text: '#ffffff',
+    textSecondary: 'rgba(255, 255, 255, 0.70)',
+    textDisabled: 'rgba(255, 255, 255, 0.40)',
+    divider: 'rgba(255, 255, 255, 0.30)',
+    border: 'rgba(255, 255, 255, 0.12)',
+    hover: 'rgba(255, 255, 255, 0.08)',
+  },
+  /**
+   * Not in the ST library: lighter tints so Brand Green and System Blue stay readable on
+   * dark-mode surfaces (logged in docs/design-decisions.md). Replace if ST adds dark tokens.
+   */
+  darkMode: {
+    green: '#5fb58a',
+    blue: '#5aa9d6',
+  },
   systemBlue: { 1000: '#1974a8' },
   systemRed: { 1000: '#c73a3a' },
 } as const
