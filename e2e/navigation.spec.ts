@@ -1,57 +1,71 @@
 import { expect, test } from '@playwright/test'
 
+/** The dashboard's heading is a greeting (Round 12 Home); every other page is titled by its section. */
+const greeting = /^Good (morning|afternoon|evening)/
 const sections = [
   'Dashboard',
-  'Chat',
-  'Requests',
-  'Orders',
   'Accounts',
   'Sites',
   'Proposals',
+  'Orders',
   'Sales',
   'Reports',
   'Resources',
   'Users',
 ]
 
-test('login form leads to the dashboard with the logo', async ({ page }) => {
+test('login form leads to the dashboard', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login$/)
   await page.getByLabel('Email').fill('dealer@example.com')
   await page.getByLabel('Password', { exact: true }).fill('secret')
-  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByRole('main').getByRole('img', { name: 'Solar Suite 360' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Documents not sent/ })).toBeVisible()
 })
 
 test('every sidebar section opens its page', async ({ page }) => {
   await page.goto('/dashboard')
   const nav = page.getByRole('navigation', { name: 'Main' })
   for (const label of sections) {
-    await nav.getByRole('link', { name: label }).click()
-    await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible()
+    await nav.getByRole('link', { name: label, exact: true }).click()
+    const name = label === 'Dashboard' ? greeting : label
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
   }
 })
 
-test('the prototype helper shows on every page, signs in, and can be dragged', async ({ page }) => {
+test('the prototype helper sits beside the light/dark button and fills in the login form', async ({
+  page,
+}) => {
   await page.goto('/login')
-  const helper = page.getByRole('complementary', { name: 'Prototype helper' })
-  await expect(helper).toBeVisible()
+  const helper = page.getByRole('button', { name: 'Sign in as' })
+  const toggle = page.getByRole('button', { name: /^Switch to (dark|light) mode$/ })
+  const [h, t] = [await helper.boundingBox(), await toggle.boundingBox()]
+  expect(Math.abs(h!.y - t!.y)).toBeLessThan(2)
+  expect(h!.x + h!.width).toBeLessThan(t!.x)
 
-  const grip = page.getByRole('button', { name: /Move helper/ })
-  const before = await helper.boundingBox()
-  const box = await grip.boundingBox()
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(box!.x + 300, box!.y - 200, { steps: 5 })
-  await page.mouse.up()
-  const after = await helper.boundingBox()
-  expect(after!.x).toBeGreaterThan(before!.x + 200)
-  expect(after!.y).toBeLessThan(before!.y - 100)
-
-  await page.getByRole('button', { name: 'Sign in as' }).click()
+  await helper.click()
   await page.getByRole('menuitem', { name: /Dana Dealer/ }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByLabel('Email')).toHaveValue('dana.dealer@example.com')
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByText('Welcome back, Dana')).toBeVisible()
-  await expect(helper).toBeVisible()
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Dana$/ }),
+  ).toBeVisible()
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in as' })).toBeVisible()
+})
+
+test('opens an account from the list and jumps between its sections', async ({ page }) => {
+  await page.goto('/accounts')
+  const table = page.getByRole('table', { name: 'Accounts' })
+  await table.getByRole('link').first().click()
+  await expect(page).toHaveURL(/\/accounts\/C\d+\/overview$/)
+  const menu = page.getByRole('navigation', { name: 'Account sections' })
+  await menu.getByRole('link', { name: /^Files and notes/ }).click()
+  await expect(page).toHaveURL(/\/notes$/)
+  await expect(page.getByRole('heading', { level: 2, name: /^Files and notes/ })).toBeInViewport()
+  await page.getByRole('button', { name: 'Design Request' }).click()
+  await expect(page.getByText(/"Design Request" is being rebuilt/)).toBeVisible()
 })

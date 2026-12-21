@@ -1,53 +1,85 @@
 import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
 import { NavLink } from 'react-router'
 import { sections } from '../app/navigation'
-import { color, layout, radius } from '../theme'
+import { Logo } from '../components/Logo'
+import { layout, radius, size, textStyle } from '../theme'
 
-/** Icon-over-label sidebar. The active section is a solid Brand Orange tile. */
+/**
+ * Round 12 left menu: the logo at the top, then icon-and-label items. The current section is
+ * tinted green. On phones and small tablets it narrows to icons only.
+ */
 export function SideNav() {
   return (
     <Box
       component="nav"
       aria-label="Main"
       sx={{
-        width: layout.sideNavWidth,
+        width: { xs: layout.sideNavCollapsedWidth, md: layout.sideNavWidth },
         flexShrink: 0,
-        bgcolor: 'background.paper',
+        height: '100%',
+        overflowY: 'auto',
+        p: 1.5,
+        bgcolor: 'st.rail',
         borderRight: 1,
         borderColor: 'divider',
-        py: 2,
-        px: 1.25,
         display: 'flex',
         flexDirection: 'column',
-        gap: 0.5,
-        overflowY: 'auto',
+        gap: 0.25,
       }}
     >
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: { xs: 'center', md: 'flex-start' },
+          height: 52,
+          px: { xs: 0, md: 1 },
+          mb: 1,
+        }}
+      >
+        <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+          <Logo />
+        </Box>
+        <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+          <Logo showName={false} />
+        </Box>
+      </Box>
+
       {sections.map(({ id, label, path, icon: Icon }) => (
         <Box
           key={id}
           component={NavLink}
           to={path}
+          aria-label={label}
           sx={{
             display: 'flex',
-            flexDirection: 'column',
             alignItems: 'center',
-            gap: 0.75,
-            py: 1.25,
-            px: 0.5,
-            borderRadius: `${radius.md}px`,
+            justifyContent: { xs: 'center', md: 'flex-start' },
+            gap: 1.25,
+            minHeight: size.control,
+            px: 1.25,
+            borderRadius: `${radius.card}px`,
+            ...textStyle.button,
+            fontSize: 15,
+            color: 'st.soft',
             textDecoration: 'none',
-            color: 'text.primary',
-            '&:hover': { bgcolor: 'action.hover' },
-            '&.active': { bgcolor: color.brandOrange[1000], color: color.solid.white },
-            '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
+            whiteSpace: 'nowrap',
+            '& svg': { color: 'st.muted' },
+            '&:hover': { bgcolor: 'st.selected' },
+            '&.active': { bgcolor: 'st.selected', color: 'text.primary', fontWeight: 600 },
+            '&.active svg': { color: 'secondary.main' },
+            '&:focus-visible': {
+              outline: 3,
+              outlineStyle: 'solid',
+              outlineColor: 'st.focus',
+              outlineOffset: 2,
+            },
           }}
         >
-          <Icon fontSize="medium" />
-          <Typography variant="subtitle2" component="span">
+          <Icon fontSize="small" />
+          <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>
             {label}
-          </Typography>
+          </Box>
         </Box>
       ))}
     </Box>

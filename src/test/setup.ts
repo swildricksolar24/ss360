@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterAll, afterEach, beforeAll } from 'vitest'
+import { server } from '../mocks/node'
 
 // jsdom has no matchMedia; MUI's color schemes use it to read the system light/dark setting.
 if (!window.matchMedia) {
@@ -17,9 +18,14 @@ if (!window.matchMedia) {
     }) as MediaQueryList
 }
 
+// The fake API answers the pages' requests, as it does in the browser.
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
+afterAll(() => server.close())
+
 // Vitest globals are off, so Testing Library can't unmount between tests by itself.
 // Clearing storage and the <html> scheme class resets the light/dark choice between tests.
 afterEach(() => {
+  server.resetHandlers()
   cleanup()
   localStorage.clear()
   document.documentElement.className = ''

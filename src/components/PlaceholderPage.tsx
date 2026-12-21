@@ -14,9 +14,7 @@ export function PlaceholderPage({ title, description, children }: PlaceholderPag
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       <Box>
-        <Typography variant="h2" component="h1">
-          {title}
-        </Typography>
+        <Typography variant="h1">{title}</Typography>
         {description && (
           <Typography variant="body1" color="text.secondary">
             {description}
