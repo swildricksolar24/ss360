@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box'
-import Divider from '@mui/material/Divider'
-import Typography from '@mui/material/Typography'
+import { ColorModeToggle } from '../app/ColorModeToggle'
+import { Logo } from '../components/Logo'
 import { color, layout } from '../theme'
 
-/** Dark Brand Slate bar with the Solar Topps wordmark and product name. */
+/** Dark Brand Slate bar with the Solar Suite 360 logo. */
 export function TopBar() {
   return (
     <Box
@@ -19,17 +19,8 @@ export function TopBar() {
         flexShrink: 0,
       }}
     >
-      {/* Phase 1 swaps this text for the ST "Solar Topps Logo" (white) asset. */}
-      <Typography component="span" sx={{ fontWeight: 700, letterSpacing: 1, fontSize: 18 }}>
-        <Box component="span" sx={{ color: color.brandOrange[1000] }}>
-          SOLAR
-        </Box>
-        TOPPS
-      </Typography>
-      <Divider orientation="vertical" flexItem sx={{ borderColor: color.onDark.divider, my: 2 }} />
-      <Typography variant="subtitle1" component="span">
-        Solar Suite 360
-      </Typography>
+      <Logo variant="white" height={40} />
+      <ColorModeToggle sx={{ ml: 'auto' }} />
     </Box>
   )
 }

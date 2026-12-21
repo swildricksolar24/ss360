@@ -13,8 +13,9 @@ export function SideNav() {
       sx={{
         width: layout.sideNavWidth,
         flexShrink: 0,
-        bgcolor: color.solid.white,
-        borderRight: `1px solid ${color.gray[200]}`,
+        bgcolor: 'background.paper',
+        borderRight: 1,
+        borderColor: 'divider',
         py: 2,
         px: 1.25,
         display: 'flex',
@@ -37,10 +38,10 @@ export function SideNav() {
             px: 0.5,
             borderRadius: `${radius.md}px`,
             textDecoration: 'none',
-            color: color.gray[800],
-            '&:hover': { bgcolor: color.gray[100] },
+            color: 'text.primary',
+            '&:hover': { bgcolor: 'action.hover' },
             '&.active': { bgcolor: color.brandOrange[1000], color: color.solid.white },
-            '&:focus-visible': { outline: `2px solid ${color.brandSlate[1000]}`, outlineOffset: 2 },
+            '&:focus-visible': { outline: 2, outlineColor: 'primary.main', outlineOffset: 2 },
           }}
         >
           <Icon fontSize="medium" />
