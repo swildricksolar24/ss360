@@ -173,3 +173,6 @@ export const shadow = { panel: '-16px 0 48px rgba(17, 21, 27, 0.14)' } as const
 export const size = { control: 44, controlSmall: 38, input: 48 } as const
 
 export const layout = { topBarHeight: 60, sideNavWidth: 216, sideNavCollapsedWidth: 72 } as const
+
+/** Animation times in ms. `menu` is Round 12's left-menu slide (0.18s). */
+export const motion = { menu: 180 } as const

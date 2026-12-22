@@ -231,3 +231,23 @@ export interface AccountDetail {
   contacts: Contact[]
   referrals: Referral[]
 }
+
+/** The "Register for Account" form. Optional fields are sent empty. */
+export interface Registration {
+  companyName: string
+  dba: string
+  address: string
+  unit: string
+  city: string
+  state: string
+  zip: string
+  ein: string
+  registrationState: string
+  website: string
+  heardFrom: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  comments: string
+}

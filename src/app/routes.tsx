@@ -3,7 +3,10 @@ import { Navigate, type RouteObject } from 'react-router'
 import { PlaceholderPage } from '../components/PlaceholderPage'
 import { AccountPage } from '../features/accounts/AccountPage'
 import { AccountsPage } from '../features/accounts/AccountsPage'
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
+import { RegisterPage } from '../features/auth/RegisterPage'
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { OrdersPage } from '../features/orders/OrdersPage'
 import { ProposalsPage } from '../features/proposals/ProposalsPage'
@@ -38,6 +41,9 @@ export const routes: RouteObject[] = [
     element: <RootLayout />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      { path: '/register', element: <RegisterPage /> },
+      { path: '/forgotpassword', element: <ForgotPasswordPage /> },
+      { path: '/resetpassword', element: <ResetPasswordPage /> },
       {
         path: '/',
         element: <AppShell />,

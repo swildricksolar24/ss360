@@ -16,9 +16,19 @@ export const sampleAccounts: SampleAccount[] = [
   { name: 'Dana Dealer', email: 'dana.dealer@example.com', role: 'Dealer', password: 'sample-password' },
 ]
 
-/** What the helper hands the login page through router state: the fields to fill in. */
+/** Fields to fill in on the login page, through router state: from the helper, or on the way back from password reset (email only). */
 export interface LoginPrefill {
-  prefill: { email: string; password: string }
+  prefill: { email: string; password?: string }
+}
+
+/** The login page's email, handed to forgot password and register so it needn't be typed twice. */
+export interface TypedEmailState {
+  email: string
+}
+
+/** Tells the login page that a new password was just saved. */
+export interface PasswordChangedState {
+  passwordChanged: true
 }
 
 /** What the login page hands the dashboard through router state. */

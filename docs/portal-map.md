@@ -80,6 +80,21 @@ Every form found so far. Priority is set with the user after all roles are mappe
 - **Actions:** Sign In (submit), Forgot password? (link to `/forgotpassword`)
 - **Branding:** the "SOLAR SUITE 360" wordmark above a centered card
 
+## Register for Account (`/login`, second tab)
+
+Read on UAT on 2026-12-22. **Submit was not pressed**, so what follows it, and the form's error messages, are unknown.
+
+- **Business Information:** Company Name\*, DBA Name (max 50), Address Line 1\*, Address Line 2 (max 10), City\* (max 30), State\* (select: 50 states and D.C.), Zip\* (max 10), EIN\* (max 30), Registration State\* (select: same list), Business Website (max 100), How did you hear about us? (select: Account Manager, Internet, Other, Referral, Social Media)
+- **Contact Information:** First Name\* (max 50), Last Name\* (max 30), Email\*, Phone\* (max 14), Comments (max 250, with a counter)
+- **Disclaimer:** a paragraph of legal text (true information, consent to contact, consent to background and credit inquiries, release of liability, network rules), then agreement to the Terms and Conditions and Privacy Policy (both linked)
+- **Actions:** reCAPTCHA, Previous, Submit (disabled at first)
+
+## Forgot password (`/forgotpassword`)
+
+- **Title:** "Forgot Your Password?", with a line asking for the email address on the account
+- **Fields:** Email (text)
+- **Actions:** Back, Next (both buttons). **Next was not pressed**, since it may send a real email, so the later steps are unknown.
+
 ## Dashboard (`/`)
 
 - **Top:** search box, "Add Account" button.

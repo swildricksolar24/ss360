@@ -37,3 +37,11 @@ type Story = StoryObj<typeof meta>
 
 export const Dashboard: Story = { parameters: { path: '/dashboard' } }
 export const AccountsActive: Story = { parameters: { path: '/accounts' } }
+/** After "Minimize menu": icons only, with each name on hover or focus. */
+export const MenuMinimized: Story = {
+  parameters: { path: '/dashboard' },
+  beforeEach: () => {
+    localStorage.setItem('ss360-menu', 'minimized')
+    return () => localStorage.removeItem('ss360-menu')
+  },
+}

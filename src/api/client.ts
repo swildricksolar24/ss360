@@ -20,3 +20,14 @@ export async function apiGet<T>(path: string): Promise<T> {
   if (!res.ok) throw new ApiError(res.status, `GET ${path} failed with ${res.status}`)
   return (await res.json()) as T
 }
+
+/** Sends JSON. For calls that change something and answer with no body. */
+export async function apiPost(path: string, body: unknown): Promise<void> {
+  const url = new URL(`${baseUrl}${path}`, window.location.origin)
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new ApiError(res.status, `POST ${path} failed with ${res.status}`)
+}
