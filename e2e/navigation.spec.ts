@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 /** The dashboard's heading is a greeting (Round 12 Home); every other page is titled by its section. */
@@ -25,6 +26,50 @@ test('login form leads to the dashboard', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Documents not sent/ })).toBeVisible()
 })
 
+test('forgot password sets a new password and returns to sign in', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByLabel('Email').fill('dealer@example.com')
+  await page.getByRole('link', { name: 'Forgot password?' }).click()
+  await expect(page).toHaveURL(/\/forgotpassword$/)
+  await expect(page.getByLabel('Email')).toHaveValue('dealer@example.com')
+  await page.getByRole('button', { name: 'Send reset link' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Check your email' })).toBeVisible()
+  await page.getByRole('link', { name: 'Open the reset link' }).click()
+  await page.getByLabel('New password', { exact: true }).fill('sample-password')
+  await page.getByLabel('Confirm new password', { exact: true }).fill('sample-password')
+  await page.getByRole('button', { name: 'Save new password' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+  await expect(page.getByText(/Your password is changed/)).toBeVisible()
+})
+
+test('registering for an account sends the application and returns to sign in', async ({ page }) => {
+  await page.goto('/login')
+  await page.getByRole('link', { name: 'Register for an account' }).click()
+  await expect(page).toHaveURL(/\/register$/)
+  const fill = (name: string, value: string) => page.getByRole('textbox', { name, exact: true }).fill(value)
+  const choose = async (name: string, option: string) => {
+    await page.getByRole('combobox', { name, exact: true }).click()
+    await page.getByRole('option', { name: option, exact: true }).click()
+  }
+  await fill('Company name', 'Sample Solar Co.')
+  await fill('Address line 1', '100 Example Street')
+  await fill('City', 'Phoenix')
+  await choose('State', 'Arizona')
+  await fill('ZIP code', '85000')
+  await fill('EIN', '00-0000000')
+  await choose('Registration state', 'Arizona')
+  await fill('First name', 'Dana')
+  await fill('Last name', 'Dealer')
+  await fill('Email', 'dana.dealer@example.com')
+  await page.getByRole('button', { name: 'Submit application' }).click()
+  await expect(page.getByText('Enter a 10-digit phone number')).toBeVisible()
+  await fill('Phone', '(602) 555-0100')
+  await page.getByRole('button', { name: 'Submit application' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Application sent' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to sign in' }).click()
+  await expect(page.getByLabel('Email')).toHaveValue('dana.dealer@example.com')
+})
+
 test('every sidebar section opens its page', async ({ page }) => {
   await page.goto('/dashboard')
   const nav = page.getByRole('navigation', { name: 'Main' })
@@ -33,6 +78,24 @@ test('every sidebar section opens its page', async ({ page }) => {
     const name = label === 'Dashboard' ? greeting : label
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible()
   }
+})
+
+test('the left menu minimizes to icons and stays that way', async ({ page }) => {
+  await page.goto('/dashboard')
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  const width = () => menu.evaluate((el) => el.getBoundingClientRect().width)
+  await expect.poll(width).toBe(216)
+  await menu.getByRole('button', { name: 'Minimize menu' }).click()
+  await expect.poll(width).toBe(72)
+  await expect(menu.getByText('Accounts', { exact: true })).toBeHidden()
+
+  await menu.getByRole('link', { name: 'Accounts' }).click()
+  await expect(page).toHaveURL(/\/accounts$/)
+  await page.reload()
+  await expect.poll(width).toBe(72)
+  await menu.getByRole('button', { name: 'Expand menu' }).click()
+  await expect.poll(width).toBe(216)
+  await expect(menu.getByText('Accounts', { exact: true })).toBeVisible()
 })
 
 test('the prototype helper sits beside the light/dark button and fills in the login form', async ({
@@ -57,15 +120,330 @@ test('the prototype helper sits beside the light/dark button and fills in the lo
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in as' })).toBeVisible()
 })
 
-test('opens an account from the list and jumps between its sections', async ({ page }) => {
+test('opens an account from the list and moves between its tabs', async ({ page }) => {
   await page.goto('/accounts')
   const table = page.getByRole('table', { name: 'Accounts' })
   await table.getByRole('link').first().click()
-  await expect(page).toHaveURL(/\/accounts\/C\d+\/overview$/)
-  const menu = page.getByRole('navigation', { name: 'Account sections' })
-  await menu.getByRole('link', { name: /^Files and notes/ }).click()
-  await expect(page).toHaveURL(/\/notes$/)
-  await expect(page.getByRole('heading', { level: 2, name: /^Files and notes/ })).toBeInViewport()
+  await expect(page).toHaveURL(/\/accounts\/C\d+\/details$/)
+  const tabs = page.getByRole('tablist', { name: 'Account' })
+  await tabs.getByRole('tab', { name: /^Proposals/ }).click()
+  await expect(page).toHaveURL(/\/proposals$/)
+  await expect(page.getByRole('table', { name: 'Proposals' })).toBeInViewport()
+  await tabs.getByRole('tab', { name: /^Files/ }).click()
+  await expect(page.getByRole('table', { name: 'Files' })).toBeInViewport()
+  await page.reload()
+  await expect(page.getByRole('table', { name: 'Files' })).toBeInViewport()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/proposals$/)
+  await expect(page.getByRole('table', { name: 'Proposals' })).toBeVisible()
+  // By keyboard: the arrows move along the tabs, Enter opens one.
+  await tabs.getByRole('tab', { name: /^Proposals/ }).focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/orders$/)
+  await page.getByRole('button', { name: 'STF Credit Check' }).click()
+  await expect(page.getByText(/"STF Credit Check" is being rebuilt/)).toBeVisible()
+})
+
+test('checked accounts can be deactivated, activated, transferred and downloaded', async ({ page }) => {
+  await page.goto('/accounts')
+  const table = page.getByRole('table', { name: 'Accounts' })
+  const search = page.getByRole('searchbox', { name: 'Search accounts' })
+  const row = table.getByRole('row').nth(1)
+  const act = async (name: string) => {
+    await page.getByRole('button', { name: /^Actions/ }).click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+  }
+
+  await search.fill('Avery Ashford')
+  await row.getByRole('checkbox').check()
+  await search.fill('Blake Bramble')
+  await row.getByRole('checkbox').check()
+  await act('Deactivate')
+  await page.getByRole('button', { name: 'Deactivate' }).click()
+  await expect(page.getByText('2 accounts deactivated')).toBeVisible()
+  await expect(row.getByText('Inactive')).toBeVisible()
+
+  await row.getByRole('checkbox').check()
+  await act('Activate')
+  await page.getByRole('button', { name: 'Activate', exact: true }).click()
+  await expect(page.getByText('1 account activated')).toBeVisible()
+  await expect(row.getByText('Active', { exact: true })).toBeVisible()
+
+  await row.getByRole('checkbox').check()
+  await act('Transfer')
+  await page.getByRole('radio', { name: /Sam Whitaker/ }).check()
+  await page.getByRole('button', { name: 'Transfer' }).click()
+  await expect(page.getByText('1 account transferred to Sam Whitaker')).toBeVisible()
+  await expect(row.getByText('Sam Whitaker')).toBeVisible()
+
+  await row.getByRole('checkbox').check()
+  const download = page.waitForEvent('download')
+  await act('Download')
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Accounts.csv')
+  const lines = readFileSync(await file.path(), 'utf8')
+    .trimEnd()
+    .split('\r\n')
+  expect(lines).toHaveLength(2)
+  expect(lines[1]).toContain('Blake Bramble')
+  expect(lines[1]).toContain('Sam Whitaker')
+})
+
+test('columns can be hidden and dragged, and stay that way', async ({ page }) => {
+  await page.goto('/accounts')
+  const headings = page.getByRole('table', { name: 'Accounts' }).getByRole('columnheader')
+  await page.getByRole('button', { name: 'Actions' }).click()
+  await page.getByRole('menuitem', { name: 'Manage Columns' }).click()
+  await page.getByRole('checkbox', { name: 'Phone' }).uncheck()
+
+  // Drag Status up to just above Source.
+  const handle = page.getByRole('button', { name: 'Move Status' })
+  await handle.scrollIntoViewIfNeeded()
+  const from = (await handle.boundingBox())!
+  const to = (await page.getByRole('button', { name: 'Move Source' }).boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 })
+  // The list catches up a moment after the mouse, so wait until Status is in Source's place.
+  await expect(page.getByText(/^Status moved to position 8\b/)).toBeAttached()
+  await page.mouse.up()
+  await page.getByRole('button', { name: 'Apply' }).click()
+
+  const expected = ['Account #', 'Name', 'Account Rep', 'Status', 'Source', 'Sites', 'Last Modified']
+  await expect(headings).toHaveText(expected)
+  await page.reload()
+  await expect(headings).toHaveText(expected)
+})
+
+test('an account with several sites switches between them and remembers the site', async ({ page }) => {
+  await page.goto('/accounts')
+  await page.getByRole('searchbox', { name: 'Search accounts' }).fill('Marlow Finch')
+  await page
+    .getByRole('table', { name: 'Accounts' })
+    .getByRole('row')
+    .nth(1)
+    .getByRole('link')
+    .first()
+    .click()
+  await expect(page.getByRole('heading', { name: 'The order needs changes' })).toBeVisible()
+
+  const address = page.getByRole('combobox', { name: /^Property address/ })
+  await address.click()
+  await page.getByRole('option', { name: /6042 Agave Trl/ }).click()
+  await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
+  await page.reload()
+  await expect(address).toContainText('6042 Agave Trl')
+  await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
+})
+
+test('a link to one tab of an account lands on it on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/accounts/C1000130/orders')
+  await expect(page.getByRole('heading', { level: 1, name: 'Marlow Finch' })).toBeAttached()
+  await page.waitForLoadState('networkidle')
+  await expect(page.getByRole('tab', { name: /^Orders/, selected: true })).toBeInViewport()
+  await expect(page.getByRole('table', { name: 'Orders' })).toBeInViewport()
+})
+
+test('a dealer can send a design request from an account', async ({ page }) => {
+  await page.goto('/accounts/C1000130/details')
   await page.getByRole('button', { name: 'Design Request' }).click()
-  await expect(page.getByText(/"Design Request" is being rebuilt/)).toBeVisible()
+  const form = page.getByRole('dialog', { name: 'Design Request' })
+  await form.getByText('Battery Only', { exact: true }).click()
+  await expect(form.getByRole('textbox', { name: /^Panel Qty/ })).toHaveCount(0)
+  await form.getByRole('textbox', { name: /^Battery Qty/ }).fill('2')
+  await form.getByRole('button', { name: 'Submit Request' }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page.getByText('Design request sent for 3318 Cholla St.')).toBeAttached()
+})
+
+test('a dealer can ask for a site survey from an account', async ({ page }) => {
+  await page.goto('/accounts/C1000130/details')
+  await page.getByRole('button', { name: 'Survey Request' }).click()
+  const form = page.getByRole('dialog', { name: 'Site Survey Request' })
+  await form.getByRole('textbox', { name: /^Note/ }).fill('Call before visiting')
+  await form.getByRole('button', { name: 'Submit Request' }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page.getByText('Site survey request sent for 3318 Cholla St.')).toBeAttached()
+})
+
+test('a dealer can add a site to an account', async ({ page }) => {
+  await page.goto('/accounts/C1000130/details')
+  await page.getByRole('button', { name: 'Add Site' }).click()
+  const form = page.getByRole('dialog', { name: 'Add New Site' })
+  await form.getByRole('textbox', { name: /^Address/ }).fill('410 Palo Verde Ln')
+  await form.getByRole('textbox', { name: /^City/ }).fill('Tempe')
+  await form.getByRole('combobox', { name: /^State/ }).click()
+  await page.getByRole('option', { name: 'Arizona' }).click()
+  await form.getByRole('textbox', { name: /^Zip/ }).fill('85282')
+  await expect(form.getByRole('combobox', { name: /^Utility/ })).toHaveText('Salt River Project')
+  await form.getByRole('combobox', { name: /^Rate Plan/ }).click()
+  await page.getByRole('option', { name: 'Basic (sample)' }).click()
+  await form.getByRole('button', { name: 'Add Site' }).click()
+  await expect(page).toHaveURL(/site=130-0030-04$/)
+  await page.getByRole('combobox', { name: /^Property address/ }).click()
+  await expect(page.getByRole('option')).toHaveCount(4)
+})
+
+test("a dealer can edit a site's project details", async ({ page }) => {
+  await page.goto('/accounts/C1000130/details?site=130-0030-02')
+  await page.getByRole('link', { name: 'Edit details' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Project Details' })).toBeInViewport()
+  await page.getByRole('textbox', { name: /^Address/ }).fill('77 Copper Ridge Ave')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Keep editing' }).click()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page).toHaveURL(/\/accounts\/C1000130\/details\?site=130-0030-02$/)
+  await expect(page.getByText('Project details saved.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Site Address' })).toContainText('77 Copper Ridge Ave')
+})
+
+test('the monthly usage table scrolls sideways on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/accounts/C1000130/details/edit?site=130-0030-02')
+  await page.getByText('Detail', { exact: true }).click()
+  const table = page.getByRole('table', { name: 'Monthly usage' })
+  const last = table.getByRole('textbox', { name: 'January Demand kW' })
+  await expect(last).not.toBeInViewport()
+  await last.focus()
+  await expect(last).toBeInViewport()
+  // The month stays in view next to it.
+  await expect(table.getByRole('rowheader', { name: 'January' })).toBeInViewport()
+})
+
+test('the profile menu sits at the far right, shows who is signed in, and signs out', async ({ page }) => {
+  await page.goto('/orders')
+  const profile = page.getByRole('banner').getByRole('button', { name: 'Your profile' })
+  const toggle = page.getByRole('button', { name: /^Switch to (dark|light) mode$/ })
+  expect((await profile.boundingBox())!.x).toBeGreaterThan((await toggle.boundingBox())!.x)
+  await profile.click()
+  await expect(page.getByText('dana.dealer@example.com')).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Software Update' }).click()
+  await page.getByRole('dialog', { name: 'Software Updates' }).getByRole('button', { name: 'Close' }).click()
+  await expect(profile).toBeFocused()
+  await profile.click()
+  await page.getByRole('menuitem', { name: 'Sign Out' }).click()
+  await expect(page).toHaveURL(/\/login$/)
+})
+
+test('a dealer can change their settings', async ({ page }) => {
+  await page.goto('/orders')
+  const profile = page.getByRole('banner').getByRole('button', { name: 'Your profile' })
+  await profile.click()
+  await page.getByRole('menuitem', { name: 'Settings' }).click()
+  await expect(page).toHaveURL(/\/settings\/dealer$/)
+  await page.getByRole('textbox', { name: /^Name( \*)?$/ }).fill('Robin Sample')
+  await page.getByRole('tab', { name: 'System' }).click()
+  // Asks first, because the name isn't saved yet.
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page).toHaveURL(/\/settings\/system$/)
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeInViewport()
+  await page.getByRole('tab', { name: 'Proposals' }).click()
+  await page.getByRole('radio', { name: 'Template 2' }).check()
+  await page.getByRole('button', { name: 'Save changes' }).click()
+  await expect(page.getByText('Settings saved.')).toBeVisible()
+  await profile.click()
+  await expect(page.getByText('Robin Sample')).toBeVisible()
+})
+
+test('a dealer can add a user with their own permissions, and edit them', async ({ page }) => {
+  await page.goto('/users')
+  await page.getByRole('button', { name: 'Add User' }).click()
+  const form = page.getByRole('dialog', { name: 'Add User' })
+  await form.getByRole('textbox', { name: /^Name/ }).fill('Pat Sample')
+  await form.getByRole('textbox', { name: /^Email/ }).fill('pat.sample@example.com')
+  await form.getByRole('textbox', { name: /^Phone/ }).fill('480-555-0199')
+  await form.getByRole('tab', { name: 'System Settings' }).click()
+  await form.getByRole('button', { name: 'Commercial' }).scrollIntoViewIfNeeded()
+  await form.getByRole('tab', { name: 'Config Settings' }).click()
+  await expect(form.getByRole('heading', { name: 'Permissions' })).toBeInViewport()
+  await form.getByRole('checkbox', { name: 'Reports: Read' }).check()
+  await form.getByRole('textbox', { name: /^Role Name/ }).fill('Night Crew')
+  await form.getByRole('button', { name: 'Add User' }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page.getByRole('row', { name: /Pat Sample/ })).toContainText('Night Crew')
+
+  // Their name opens them again, with what was saved.
+  await page.getByRole('button', { name: 'Pat Sample', exact: true }).click()
+  const edit = page.getByRole('dialog', { name: 'Edit User' })
+  await expect(edit.getByRole('combobox', { name: /^Role/ })).toHaveText('Night Crew')
+  await edit.getByRole('textbox', { name: /^Name/ }).fill('Pat Changed')
+  await edit.getByRole('button', { name: 'Save changes' }).click()
+  await expect(edit).toHaveCount(0)
+  const row = page.getByRole('button', { name: 'Pat Changed', exact: true })
+  await expect(row).toBeVisible()
+  await expect(row).toBeFocused()
+})
+
+test('a dealer can add an account and its first site', async ({ page }) => {
+  await page.goto('/dashboard')
+  await page.getByRole('button', { name: 'Add Account' }).click()
+  const form = page.getByRole('dialog', { name: 'Add New Account' })
+  await form.getByRole('textbox', { name: /^Legal Name/ }).fill('Pat Sample')
+  await form.getByRole('textbox', { name: /^Email/ }).fill('pat.sample@example.com')
+  await form.getByRole('textbox', { name: /^Phone/ }).fill('480-555-0199')
+  await expect(form.getByRole('checkbox', { name: 'SMS Opt-In' })).toBeChecked()
+  await form.getByRole('button', { name: 'Add Site', exact: true }).click()
+
+  const site = page.getByRole('dialog', { name: 'Add New Site' })
+  await site.getByRole('textbox', { name: /^Address/ }).fill('410 Palo Verde Ln')
+  await site.getByRole('textbox', { name: /^City/ }).fill('Tempe')
+  await site.getByRole('combobox', { name: /^State/ }).click()
+  await page.getByRole('option', { name: 'Arizona' }).click()
+  await site.getByRole('textbox', { name: /^Zip/ }).fill('85282')
+  await site.getByRole('combobox', { name: /^Rate Plan/ }).click()
+  await page.getByRole('option', { name: 'Basic (sample)' }).click()
+  await site.getByRole('button', { name: 'Add Site' }).click()
+
+  await expect(page.getByRole('heading', { level: 1, name: 'Pat Sample' })).toBeVisible()
+  await expect(page.getByText('Pat Sample was added, with a site.')).toBeAttached()
+  await expect(page.getByText('pat.sample@example.com · (480) 555-0199')).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Site Address' }).getByText('410 Palo Verde Ln'),
+  ).toBeAttached()
+})
+
+test('a dealer can add a proposal', async ({ page }) => {
+  await page.goto('/accounts/C1000130/details?site=130-0030-03')
+  await page.getByRole('link', { name: 'Add Proposal' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Add Proposal' })).toBeInViewport()
+  await page.getByRole('button', { name: 'Add Array' }).click()
+  await page.getByRole('textbox', { name: /^Qty/ }).fill('20')
+  await page.getByRole('combobox', { name: /^Install Type/ }).click()
+  await page.getByRole('option', { name: 'Concrete Tile' }).click()
+  // The totals stay in view while the form scrolls.
+  await page.getByRole('button', { name: 'Add or change: Battery' }).click()
+  const catalog = page.getByRole('dialog', { name: 'Battery' })
+  await catalog.getByRole('checkbox', { name: 'Home battery, 10 kWh (sample)' }).check()
+  await catalog.getByRole('button', { name: 'Save' }).click()
+  await expect(catalog).toHaveCount(0)
+  await expect(page.getByText('8.2 kW', { exact: true })).toBeInViewport()
+  await page.getByRole('button', { name: 'Save proposal' }).click()
+  await expect(page).toHaveURL(/\/accounts\/C1000130\/proposals\/130-0030-03-01$/)
+  await expect(page.getByText('Proposal 130-0030-03-01 saved.')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: '20 panel system' })).toBeInViewport()
+
+  // On its own page: plans, then the customer's pick.
+  await page.getByRole('button', { name: 'Generate Plans' }).click()
+  await page.getByRole('button', { name: 'Actions for Plan A' }).click()
+  await page.getByRole('menuitem', { name: 'Accept Proposal' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Accept' }).click()
+  await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
+})
+
+test('a dealer can finish the checklist and submit an order', async ({ page }) => {
+  await page.goto('/accounts/C1000130/proposals?site=130-0030-02')
+  await page.getByRole('link', { name: '130-0030-02-01' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: '18 panel system' })).toBeInViewport()
+  const submit = page.getByRole('button', { name: 'Submit Order' })
+  await expect(submit).toBeDisabled()
+  const answers = page.getByRole('radio', { name: 'Yes' })
+  await expect(answers).toHaveCount(7)
+  for (const yes of await answers.all()) await yes.check()
+  await page.getByRole('button', { name: 'Save Checklist' }).click()
+  await submit.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit Order' }).click()
+  await expect(page.getByText('Order submitted.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing for you right now' })).toBeAttached()
 })

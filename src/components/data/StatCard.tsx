@@ -1,6 +1,6 @@
 import ButtonBase from '@mui/material/ButtonBase'
 import Typography from '@mui/material/Typography'
-import { radius, textStyle } from '../../theme'
+import { motion, radius, textStyle } from '../../theme'
 
 export interface StatCardProps {
   value: string | number
@@ -41,7 +41,10 @@ export function StatCard({ value, label, selected = false, tone = 'default', onC
         boxShadow: (theme) => (selected ? `inset 0 0 0 1px ${theme.vars!.palette.secondary.main}` : 'none'),
         bgcolor: 'background.paper',
         color: 'text.primary',
-        transition: 'background-color .12s, border-color .12s',
+        transition: ['background-color', 'border-color', 'box-shadow']
+          .map((property) => `${property} ${motion.filter}ms ease`)
+          .join(', '),
+        '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         '&.Mui-disabled': { color: 'text.primary' },
         '&:hover': { bgcolor: 'action.hover' },
       }}

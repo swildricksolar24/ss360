@@ -2,81 +2,164 @@ import PrintOutlined from '@mui/icons-material/PrintOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
+import GlobalStyles from '@mui/material/GlobalStyles'
 import MenuItem from '@mui/material/MenuItem'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
-import { useState } from 'react'
-import type { SalesReportRow } from '../../api/types'
-import { DataTable, PageHeader, StatCard, type Column } from '../../components/data'
-import { formatCurrency, formatDate, formatNumber } from '../../lib/format'
+import { useMemo, useState } from 'react'
+import type { SalesReport, SalesReportRow } from '../../api/types'
+import { DataTable, PageHeader, StatCard, TableButton, TableLink, type Column } from '../../components/data'
+import { formatDate, formatDollars, formatKw } from '../../lib/format'
+import { proposalPath } from '../../lib/paths'
+import { motion, radius } from '../../theme'
+import { monthName, monthSummaries, sum, type MonthSummary } from './salesReport'
 
-type Money = keyof Pick<
-  SalesReportRow,
-  'grossSale' | 'markup' | 'cos' | 'discount' | 'backCharge' | 'netCommission' | 'paid' | 'pending'
->
-const money = (id: Money, label: string): Column<SalesReportRow> => ({
+/** Shown and added up the way the live portal does: whole dollars, and "$0" for none. */
+const money = <K extends string, T extends Record<K, number>>(
+  id: K,
+  label: string,
+  width: number,
+): Column<T> => ({
   id,
   label,
-  render: (r) => formatCurrency(r[id]),
+  width,
+  render: (r) => formatDollars(r[id]),
   sortValue: (r) => r[id],
+  exportValue: (r) => r[id],
+  total: (rows) => formatDollars(sum(rows, id)),
   align: 'right',
 })
 
-const columns: Column<SalesReportRow>[] = [
+const kw = <T extends { kw: number }>(width: number): Column<T> => ({
+  id: 'kw',
+  label: 'kW',
+  width,
+  render: (r) => formatKw(r.kw),
+  sortValue: (r) => r.kw,
+  total: (rows) => formatKw(sum(rows, 'kw')),
+  align: 'right',
+})
+
+/** Live's columns, in live's order. */
+const projectColumns: Column<SalesReportRow>[] = [
   {
     id: 'project',
     label: 'Project Details',
-    render: (r) => r.projectDetails,
-    sortValue: (r) => r.projectDetails,
+    width: 308,
+    render: (r) => (
+      <>
+        <Typography sx={{ fontWeight: 600 }}>{r.name}</Typography>
+        <Typography variant="body2" color="textSecondary">
+          {r.address}
+        </Typography>
+        <Typography variant="body2" component="div">
+          <TableLink to={proposalPath(r)}>{r.proposalNumber}</TableLink>
+        </Typography>
+      </>
+    ),
+    sortValue: (r) => r.name,
+    exportValue: (r) => `${r.name}, ${r.address}, ${r.proposalNumber}`,
+    defaultFrozen: true,
   },
-  { id: 'company', label: 'Site Company Name', render: (r) => r.siteCompanyName ?? '--' },
+  {
+    id: 'company',
+    label: 'Site Company Name',
+    width: 170,
+    render: (r) => r.siteCompanyName ?? '--',
+    sortValue: (r) => r.siteCompanyName,
+  },
   {
     id: 'ec',
     label: 'Energy Consultant',
+    width: 167,
     render: (r) => r.energyConsultant,
     sortValue: (r) => r.energyConsultant,
   },
   {
     id: 'approved',
     label: 'Approved On',
+    width: 128,
     render: (r) => formatDate(r.approvedOn),
     sortValue: (r) => r.approvedOn,
   },
-  { id: 'kw', label: 'kW', render: (r) => formatNumber(r.kw), sortValue: (r) => r.kw, align: 'right' },
-  money('grossSale', 'Gross Sale'),
-  { id: 'plan', label: 'Plan Type', render: (r) => r.planType },
-  money('markup', 'Markup'),
-  money('cos', 'COS'),
-  money('discount', 'Discount'),
-  money('backCharge', 'Back Charge'),
-  money('netCommission', 'Net Commission'),
-  money('paid', 'Paid'),
-  money('pending', 'Pending'),
+  kw(80),
+  money('grossSale', 'Gross Sale', 124),
+  {
+    id: 'plan',
+    label: 'Plan Type',
+    width: 180,
+    render: (r) => r.planType,
+    sortValue: (r) => r.planType,
+  },
+  money('markup', 'Markup', 104),
+  money('cos', 'COS', 100),
+  money('discount', 'Discount', 112),
+  money('backCharge', 'Back Charge', 134),
+  money('netCommission', 'Net Commission', 158),
+  money('paid', 'Paid', 100),
+  money('pending', 'Pending', 108),
+]
+
+/**
+ * Live's yearly report: one row for each month, in order. The month opens that month's report.
+ * Not sortable, as on live.
+ */
+const monthColumns = (openMonth: (month: string) => void): Column<MonthSummary>[] => [
+  {
+    id: 'month',
+    label: 'Month',
+    width: 104,
+    render: (r) => <TableButton onClick={() => openMonth(r.month)}>{monthName(r.month)}</TableButton>,
+    exportValue: (r) => monthName(r.month),
+    defaultFrozen: true,
+  },
+  ...[
+    kw<MonthSummary>(72),
+    money<'grossSale', MonthSummary>('grossSale', 'Gross Sale', 94),
+    money<'markup', MonthSummary>('markup', 'Markup', 84),
+    money<'cos', MonthSummary>('cos', 'COS', 91),
+    money<'discount', MonthSummary>('discount', 'Discount', 80),
+    money<'backCharge', MonthSummary>('backCharge', 'Back Charge', 76),
+    money<'netCommission', MonthSummary>('netCommission', 'Net Commission', 102),
+    money<'monthlyBonus', MonthSummary>('monthlyBonus', 'Monthly Bonus', 78),
+    money<'paid', MonthSummary>('paid', 'Paid', 82),
+    money<'pending', MonthSummary>('pending', 'Pending', 82),
+  ].map((c) => ({ ...c, sortValue: undefined })),
 ]
 
 type Period = 'monthly' | 'annually'
 
 /** "Generate Sales Report": pick a month or a year, see totals and the detail table, print it. */
 export function ReportsView({
-  rows,
+  report: { projects, bonusTiers },
   initialMonth = '2026-12',
 }: {
-  rows: SalesReportRow[]
+  report: SalesReport
   initialMonth?: string
 }) {
   const [period, setPeriod] = useState<Period>('monthly')
   const [month, setMonth] = useState(initialMonth)
   const [year, setYear] = useState(initialMonth.slice(0, 4))
-  const years = [...new Set(rows.map((r) => r.approvedOn.slice(0, 4)))].sort().reverse()
-  const inPeriod = rows.filter((r) =>
+  const years = [...new Set(projects.map((r) => r.approvedOn.slice(0, 4)))].sort().reverse()
+  const inPeriod = projects.filter((r) =>
     period === 'monthly' ? r.approvedOn.slice(0, 7) === month : r.approvedOn.slice(0, 4) === year,
   )
-  const sum = (key: Money | 'kw') => inPeriod.reduce((total, r) => total + r[key], 0)
+  const kwSold = sum(inPeriod, 'kw')
+  const yearColumns = useMemo(
+    () =>
+      monthColumns((m) => {
+        setMonth(m)
+        setPeriod('monthly')
+      }),
+    [],
+  )
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+      {/* The monthly table is too wide for an upright sheet. */}
+      <GlobalStyles styles={{ '@page': { size: 'landscape', margin: '10mm' } }} />
       <PageHeader
         title="Reports"
         actions={
@@ -101,6 +184,26 @@ export function ReportsView({
           value={period}
           onChange={(_, v: Period | null) => v && setPeriod(v)}
           aria-label="Report period"
+          sx={{
+            position: 'relative',
+            // One highlight that slides to the chosen button.
+            '&::before': {
+              content: '""',
+              position: 'absolute',
+              inset: 0,
+              right: '50%',
+              borderRadius: `${radius.control}px`,
+              bgcolor: 'st.selected',
+              transform: period === 'annually' ? 'translateX(100%)' : 'none',
+              transition: `transform ${motion.filter}ms ease`,
+            },
+            '& .MuiToggleButton-root': {
+              position: 'relative',
+              width: 96,
+              '&, &.Mui-selected, &.Mui-selected:hover': { bgcolor: 'transparent' },
+            },
+            '@media (prefers-reduced-motion: reduce)': { '&::before': { transition: 'none' } },
+          }}
         >
           <ToggleButton value="monthly">Monthly</ToggleButton>
           <ToggleButton value="annually">Annually</ToggleButton>
@@ -113,9 +216,17 @@ export function ReportsView({
             value={month}
             onChange={(e) => setMonth(e.target.value)}
             slotProps={{ inputLabel: { shrink: true } }}
+            sx={{ width: 195 }}
           />
         ) : (
-          <TextField select size="small" label="Year" value={year} onChange={(e) => setYear(e.target.value)}>
+          <TextField
+            select
+            size="small"
+            label="Year"
+            value={year}
+            onChange={(e) => setYear(e.target.value)}
+            sx={{ width: 195 }}
+          >
             {(years.length ? years : [year]).map((y) => (
               <MenuItem key={y} value={y}>
                 {y}
@@ -133,22 +244,53 @@ export function ReportsView({
             sm: 'repeat(2, minmax(0, 1fr))',
             md: 'repeat(4, minmax(0, 1fr))',
           },
+          '@media print': { gridTemplateColumns: 'repeat(4, auto)' },
         }}
       >
         <StatCard value={inPeriod.length} label="Projects" />
-        <StatCard value={formatNumber(sum('kw'))} label="kW sold" />
-        <StatCard value={formatCurrency(sum('grossSale'))} label="Gross sales" />
-        <StatCard value={formatCurrency(sum('netCommission'))} label="Net commission" />
+        <StatCard value={formatKw(kwSold)} label="kW sold" />
+        <StatCard value={formatDollars(sum(inPeriod, 'grossSale'))} label="Gross sales" />
+        <StatCard value={formatDollars(sum(inPeriod, 'netCommission'))} label="Net commission" />
       </Box>
-      <DataTable
-        key={`${period}-${month}-${year}`}
-        label="Sales report details"
-        columns={columns}
-        rows={inPeriod}
-        getRowId={(r) => r.projectDetails}
-        initialSort={{ columnId: 'approved', direction: 'desc' }}
-        emptyText="No approved projects in this period"
-      />
+      {period === 'monthly' ? (
+        <DataTable
+          key={month}
+          label="Sales report details"
+          columns={projectColumns}
+          rows={inPeriod}
+          tableId="sales-report-monthly"
+          getRowId={(r) => r.proposalNumber}
+          rowLabel={(r) => `${r.proposalNumber}, ${r.name}`}
+          searchText={(r) =>
+            `${r.proposalNumber} ${r.name} ${r.address} ${r.siteCompanyName ?? ''} ${r.energyConsultant} ${r.planType}`
+          }
+          searchPlaceholder="Search project, company, consultant or plan"
+          rowLines={3}
+          fit
+          printAllRows
+          initialSort={{ columnId: 'approved', direction: 'desc' }}
+          emptyText="No approved projects in this period"
+        />
+      ) : (
+        <DataTable
+          key={year}
+          label="Report summary"
+          columns={yearColumns}
+          rows={monthSummaries(projects, year, bonusTiers)}
+          tableId="sales-report-annual"
+          getRowId={(r) => r.month}
+          rowLabel={(r) => monthName(r.month)}
+          printAllRows
+          paging={false}
+          fit
+          filters={
+            <Typography variant="h3" component="h2" sx={{ mr: 'auto' }}>
+              Report Summary
+            </Typography>
+          }
+          emptyText="No approved projects in this period"
+        />
+      )}
     </Box>
   )
 }

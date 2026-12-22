@@ -1,0 +1,121 @@
+import type { Proposal, SavedProposal } from '../../api/types'
+import { formatDate } from '../../lib/format'
+import { isComplete } from './checklistQuestions'
+
+/** Can still be edited, sent and accepted. */
+export const isOpen = ({ status }: Proposal) => status !== 'Accepted' && status !== 'Canceled'
+
+/** The order is with the dealer, so its checklist and documents can change. */
+export const orderWithDealer = ({ orderStatus }: Proposal) =>
+  orderStatus === 'Pending Submission' || orderStatus === 'Requires Attention'
+
+export const canGeneratePlans = ({ proposal, equipment }: Pick<SavedProposal, 'proposal' | 'equipment'>) =>
+  proposal.status === 'Draft' && equipment.length > 0
+
+export const canSubmitOrder = ({
+  proposal,
+  checklist,
+  plans,
+}: Pick<SavedProposal, 'proposal' | 'checklist' | 'plans'>) =>
+  orderWithDealer(proposal) && isComplete(checklist.answers, plans[0])
+
+export const documentNames = { agreement: 'Installation Agreement', utilityPacket: 'Utility Packet' } as const
+
+export interface ProposalStep {
+  /** need = waiting on the dealer, wait = with someone else, done = finished. */
+  tone: 'need' | 'wait' | 'done'
+  kind: string
+  title: string
+  text: string
+  action?: 'edit' | 'generate' | 'plans' | 'documents' | 'checklist' | 'submit'
+}
+
+/** The one thing to do about this proposal right now, for the top of its page. */
+export function proposalStep(saved: SavedProposal): ProposalStep {
+  const { proposal, equipment, submittedOn } = saved
+  if (proposal.status === 'Canceled')
+    return {
+      tone: 'done',
+      kind: 'Canceled',
+      title: 'This proposal was canceled',
+      text: "It stays here for your records and can't be changed.",
+    }
+  if (proposal.status === 'Draft')
+    return equipment.length
+      ? {
+          tone: 'need',
+          kind: 'Next step',
+          title: 'Generate the plans',
+          text: 'Plans compare the ways to pay for this system. The customer picks one.',
+          action: 'generate',
+        }
+      : {
+          tone: 'need',
+          kind: 'Next step',
+          title: 'Add equipment',
+          text: 'Plans can be generated once the proposal has panels, a battery or another item.',
+          action: 'edit',
+        }
+  if (proposal.status === 'Created')
+    return {
+      tone: 'need',
+      kind: 'Next step',
+      title: 'Share a plan with the customer',
+      text: 'Compare the plans, then share one or accept it for the customer.',
+      action: 'plans',
+    }
+  if (proposal.status === 'Sent')
+    return {
+      tone: 'wait',
+      kind: 'With the customer',
+      title: 'Waiting for the customer to accept',
+      text: 'You can also accept a plan by hand.',
+      action: 'plans',
+    }
+
+  if (proposal.orderStatus === 'Approved')
+    return {
+      tone: 'done',
+      kind: 'Approved',
+      title: 'The order is approved',
+      text: 'Installation comes next.',
+    }
+  if (proposal.orderStatus === 'Submitted')
+    return {
+      tone: 'wait',
+      kind: 'With the office',
+      title: 'Nothing for you right now',
+      text: `The order was submitted ${formatDate(submittedOn)} and is being reviewed.`,
+    }
+  if (proposal.orderStatus === 'Requires Attention')
+    return {
+      tone: 'need',
+      kind: 'Needs you',
+      title: 'The order needs changes',
+      text: 'Fix what was flagged, then submit the order again.',
+      action: 'checklist',
+    }
+  if (proposal.agreement === 'Not Sent' || proposal.utilityPacket === 'Not Sent')
+    return {
+      tone: 'need',
+      kind: 'Needs you',
+      title: 'Send the documents',
+      text: `The proposal was accepted ${formatDate(proposal.acceptedOn)}. The customer signs the installation agreement and the utility packet next.`,
+      action: 'documents',
+    }
+  if (!canSubmitOrder(saved))
+    return {
+      tone: 'need',
+      kind: 'Needs you',
+      title: 'Finish the order checklist',
+      text: 'Answer every question and save. Then the order can be submitted.',
+      action: 'checklist',
+    }
+  return {
+    tone: 'need',
+    kind: 'Ready',
+    title: 'Submit the order',
+    text: 'The checklist is complete. The office reviews the order next.',
+    action: 'submit',
+  }
+}

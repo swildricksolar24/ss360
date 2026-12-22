@@ -1,6 +1,5 @@
 import type { AccountDetail, Order, Proposal } from '../../api/types'
 import { formatDate } from '../../lib/format'
-import type { AccountSection } from './accountTabs'
 
 export type StageState = 'done' | 'now' | 'need' | 'todo'
 
@@ -16,7 +15,8 @@ export interface NextStep {
   kind: string
   title: string
   text: string
-  action?: { label: string; section?: AccountSection; form?: string }
+  /** Opens a proposal's page, or a form. */
+  action?: { label: string; proposal?: Proposal; form?: string }
 }
 
 /**
@@ -91,12 +91,20 @@ export function accountStages(detail: AccountDetail): Stage[] {
 export function nextStep(detail: AccountDetail): NextStep {
   const p = mainProposal(detail)
   const order = orderFor(detail, p)
+  if (!detail.sites.length)
+    return {
+      tone: 'need',
+      kind: 'Needs you',
+      title: 'Add a site',
+      text: 'This account has no site yet. Proposals and requests are made for a site.',
+      action: { label: 'Add Site', form: 'Add Site' },
+    }
   if (!p)
     return {
       tone: 'need',
       kind: 'Needs you',
       title: 'Create a proposal',
-      text: 'This account has no proposals yet.',
+      text: `This ${detail.account.siteCount > 1 ? 'site' : 'account'} has no proposals yet.`,
       action: { label: 'Add Proposal', form: 'Add Proposal' },
     }
   if (order?.orderStatus === 'Requires Attention')
@@ -105,7 +113,7 @@ export function nextStep(detail: AccountDetail): NextStep {
       kind: 'Needs you',
       title: 'The order needs changes',
       text: `Order ${order.proposalNumber}: documents ${order.documentStatus.toLowerCase()}, engineering ${order.engineeringStatus.toLowerCase()}. Fix what was flagged so the order can be approved.`,
-      action: { label: 'See the order', section: 'orders' },
+      action: { label: 'See the order', proposal: p },
     }
   if (order?.orderStatus === 'Approved')
     return {
@@ -131,7 +139,7 @@ export function nextStep(detail: AccountDetail): NextStep {
         text: `Proposal ${p.proposalNumber} was accepted ${formatDate(p.acceptedOn)}. The ${missing.join(' and ')} ${
           missing.length > 1 ? 'have' : 'has'
         } not gone out.`,
-        action: { label: 'See the proposal', section: 'proposals' },
+        action: { label: 'See the proposal', proposal: p },
       }
     if (p.agreement === 'Signed' && p.utilityPacket === 'Signed')
       return {
@@ -139,7 +147,7 @@ export function nextStep(detail: AccountDetail): NextStep {
         kind: 'Ready',
         title: 'Submit the order',
         text: `Both documents for proposal ${p.proposalNumber} are signed.`,
-        action: { label: 'See the order', section: 'orders' },
+        action: { label: 'See the order', proposal: p },
       }
     return {
       tone: 'wait',
@@ -154,13 +162,13 @@ export function nextStep(detail: AccountDetail): NextStep {
       kind: 'With the customer',
       title: 'Waiting for the customer to accept',
       text: `Proposal ${p.proposalNumber} was sent. It can also be accepted by hand.`,
-      action: { label: 'See the proposal', section: 'proposals' },
+      action: { label: 'See the proposal', proposal: p },
     }
   return {
     tone: 'need',
     kind: 'Next step',
     title: 'Send the proposal',
     text: `Proposal ${p.proposalNumber} is ${p.status.toLowerCase()} and has not been sent.`,
-    action: { label: 'See the proposal', section: 'proposals' },
+    action: { label: 'See the proposal', proposal: p },
   }
 }

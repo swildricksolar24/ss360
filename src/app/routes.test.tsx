@@ -29,16 +29,34 @@ describe('app routes', () => {
   })
 })
 
+describe('left menu', () => {
+  it('minimizes to icons, remembers it, and opens again', async () => {
+    const { unmount } = renderRoute('/orders')
+    const menu = () => screen.getByRole('navigation', { name: 'Main' })
+    const minimize = within(menu()).getByRole('button', { name: 'Minimize menu' })
+    await userEvent.click(minimize)
+    expect(within(menu()).getByRole('button', { name: 'Expand menu' })).toHaveFocus()
+
+    // Icons keep their names, and show them on hover.
+    await userEvent.hover(within(menu()).getByRole('link', { name: 'Accounts' }))
+    expect(await screen.findByRole('tooltip', { name: 'Accounts' })).toBeInTheDocument()
+
+    unmount()
+    renderRoute('/sites')
+    await userEvent.click(within(menu()).getByRole('button', { name: 'Expand menu' }))
+    expect(within(menu()).getByRole('button', { name: 'Minimize menu' })).toBeInTheDocument()
+    expect(localStorage.getItem('ss360-menu')).toBe('open')
+  })
+})
+
 describe('login form', () => {
-  it('offers password help and registration under the Sign in button', async () => {
+  it('offers password help and registration under the Sign in button', () => {
     renderRoute('/login')
     const signIn = screen.getByRole('button', { name: 'Sign in' })
-    const forgot = screen.getByRole('button', { name: 'Forgot password?' })
-    const register = screen.getByRole('button', { name: 'Register for an account' })
+    const forgot = screen.getByRole('link', { name: 'Forgot password?' })
+    const register = screen.getByRole('link', { name: 'Register for an account' })
     expect(signIn.compareDocumentPosition(forgot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(forgot.compareDocumentPosition(register) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await userEvent.click(register)
-    expect(await screen.findByText(/"Register for an account" is being rebuilt/)).toBeInTheDocument()
   })
 
   it('keeps Sign in off until both email and password are filled in', async () => {

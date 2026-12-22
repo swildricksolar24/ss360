@@ -23,8 +23,9 @@ export type DocumentStatus = 'Not Sent' | 'Sent' | 'Signed'
 export type AccountStatus = 'Active' | 'Inactive'
 export type SiteType = 'Residential' | 'Commercial'
 export type SiteStatus = 'New Lead' | 'Contacted' | 'Proposal Sent' | 'Sold' | 'Lost'
-export type ProposalType = 'Solar' | 'Add On'
-export type ProposalStatus = 'Created' | 'Sent' | 'Accepted' | 'Canceled'
+export type ProposalType = 'Solar' | 'Add On' | 'Service'
+/** Draft until its plans are generated. */
+export type ProposalStatus = 'Draft' | 'Created' | 'Sent' | 'Accepted' | 'Canceled'
 export type DesignStatus = 'Draft' | 'Requested' | 'Completed' | 'Invalid'
 export type OrderStatus = 'Pending Submission' | 'Submitted' | 'Requires Attention' | 'Approved'
 export type CommissionStatus = 'Pending' | 'Partially Paid' | 'Paid'
@@ -35,14 +36,50 @@ export interface Account {
   /** e.g. "C1000101" */
   accountNumber: string
   name: string
-  /** US format, e.g. "(602) 555-0101" */
+  /** US format, e.g. "(602) 555-0101". Empty when not given. */
   phone: string
   email: string
   accountRep: string
   source: AccountSource
   siteCount: number
+  /** Only business accounts have a company and a title. */
+  company: string | null
+  title: string | null
+  proposalCount: number
+  orderCount: number
+  /** The account rep's role. */
+  role: string
+  /** Who referred them, when the source is Referral. */
+  referralName: string | null
+  createdOn: string
   lastModified: string
   status: AccountStatus
+}
+
+export type PhoneType = 'Cell' | 'Cell 2' | 'Cell 3' | 'Home' | 'Work'
+
+/** What Add Account sends. */
+export interface NewAccount {
+  name: string
+  email: string
+  /** Who else gets the emails sent to this customer. */
+  cc: string[]
+  bcc: string[]
+  phones: { type: PhoneType; number: string; smsOptIn: boolean; primary: boolean }[]
+  source: AccountSource
+  /** Only when the source is Referral. */
+  referredBy: string | null
+  role: 'Homeowner' | 'Agent'
+  /** Business accounts only. */
+  company: string | null
+  title: string | null
+}
+
+/** An electrical panel's ratings, in amps. */
+export interface MainService {
+  serviceRating: number
+  mainBreaker: number
+  busbarRating: number
 }
 
 export interface Site {
@@ -57,7 +94,97 @@ export interface Site {
   utility: string
   /** Annual usage, kWh. */
   usageKwh: number
+  mainService: MainService
+  /** The dealer's own name for the site, when it has one. */
+  siteName?: string
+  /** Commercial sites only. */
+  companyName?: string
+  ratePlan?: string
   lastModified: string
+}
+
+/** A power company that serves an address. */
+export interface Utility {
+  name: string
+  ratePlans: string[]
+  /** Average price of a kWh in dollars, for estimating usage from a bill. */
+  pricePerKwh: number
+}
+
+export interface NewSite {
+  type: SiteType
+  siteName: string
+  /** Commercial sites only. */
+  companyName: string
+  address: string
+  unit: string
+  city: string
+  /** Full name, e.g. "Arizona". */
+  state: string
+  zip: string
+  county: string
+  utility: string
+  ratePlan: string
+  /** What the bill and usage below cover. */
+  usagePeriod: 'Monthly' | 'Annual'
+  energyBill: number | null
+  usageKwh: number | null
+}
+
+/** One month of a utility bill. Either on-peak and off-peak, or standard, kWh. */
+export interface MonthUsage {
+  onPeak: number | null
+  offPeak: number | null
+  standard: number | null
+  bill: number | null
+  demandKw: number | null
+}
+
+/** Who signs a document, by the email they have on the account. */
+export interface AgreementSigner {
+  signeeEmail: string
+  /** Send the document without being asked, once it's ready. */
+  autoSend: boolean
+}
+
+/** The Project Details form: everything kept about one site. Text is empty when not given. */
+export interface ProjectDetails {
+  siteName: string
+  address: string
+  unit: string
+  city: string
+  /** Full name, e.g. "Arizona". */
+  state: string
+  zip: string
+  county: string
+  /** The office that issues permits (authority having jurisdiction). */
+  ahj: string
+  utility: string
+  ratePlan: string
+  /** What the bill and usage cover. "Detail" uses monthlyUsage instead. */
+  usagePeriod: 'Monthly' | 'Annual' | 'Detail'
+  energyBill: number | null
+  usageKwh: number | null
+  /** January to December, or empty when not used. */
+  monthlyUsage: MonthUsage[]
+  desiredOffset: number | null
+  demandKw: number | null
+  utilityAccount: string
+  meterNumber: string
+  mainService: MainService
+  installType: string
+  /** null until answered. */
+  hasHoa: boolean | null
+  hoaCommunity: string
+  installationAgreement: AgreementSigner
+  utilityPacket: AgreementSigner
+}
+
+/** Choices that depend on a site's address. */
+export interface AreaChoices {
+  /** Permit offices, best match first. */
+  ahjs: string[]
+  hoaCommunities: string[]
 }
 
 export interface Proposal {
@@ -86,6 +213,7 @@ export interface Proposal {
 export interface Order {
   proposalNumber: string
   accountNumber: string
+  siteNumber: string
   accountRep: string
   name: string
   type: ProposalType
@@ -102,6 +230,9 @@ export interface Order {
 export interface Commission {
   /** e.g. "AG-20461" */
   agreementNumber: string
+  /** The proposal it was earned on. */
+  proposalNumber: string
+  accountNumber: string
   accountRep: string
   name: string
   netCommission: number
@@ -114,6 +245,8 @@ export interface Commission {
 export interface CommissionEntry {
   id: string
   agreementNumber: string
+  proposalNumber: string
+  accountNumber: string
   name: string
   description: string
   amount: number
@@ -130,6 +263,7 @@ export type DashboardFilter = 'documentsNotSent' | 'readyToSubmit' | 'requiresAt
 export interface DashboardRow {
   proposalNumber: string
   accountNumber: string
+  siteNumber: string
   accountRep: string
   accountName: string
   acceptedOn: string | null
@@ -144,8 +278,24 @@ export interface DashboardData {
   rows: DashboardRow[]
 }
 
+/** A step of the monthly bonus: sell more than `overKw` in a month and every watt earns `perWatt`. */
+export interface BonusTier {
+  name: string
+  overKw: number
+  perWatt: number
+}
+
+export interface SalesReport {
+  projects: SalesReportRow[]
+  bonusTiers: BonusTier[]
+}
+
 export interface SalesReportRow {
-  projectDetails: string
+  /** The accepted proposal the project came from. */
+  proposalNumber: string
+  accountNumber: string
+  name: string
+  address: string
   siteCompanyName: string | null
   energyConsultant: string
   approvedOn: string
@@ -171,25 +321,39 @@ export interface Resource {
   uploadDate: string
 }
 
-export type UserRole = 'Dealer' | 'Dealer Manager' | 'Energy Consultant'
-
 export interface PortalUser {
   id: string
   name: string
   email: string
   phone: string
-  role: UserRole
+  role: string
   modified: string
-  status: AccountStatus
+  status: UserStatus
+}
+
+/** Someone who is locked can't sign in, but is still on the team. */
+export type UserStatus = AccountStatus | 'Locked'
+
+/** One user with everything Edit User shows. */
+export interface UserDetail {
+  user: PortalUser
+  /** The role they have now, even if it can't be given to anyone new. */
+  role: PortalRole
+  /** What their proposals start with. */
+  defaults: Record<ProjectKind, ProposalDefaults>
+  /** Why they were deactivated. */
+  deactivateNotes: string
 }
 
 export interface AccountFile {
+  id: string
   name: string
   date: string
   type: 'Utility' | 'Archive' | 'Other'
 }
 
 export interface AccountNote {
+  id: string
   type: 'Site Status' | 'Proposal' | 'General'
   proposalNumber: string | null
   note: string
@@ -198,12 +362,14 @@ export interface AccountNote {
 }
 
 export interface ActivityEntry {
+  id: string
   activity: string
   modifiedBy: string
   modifiedOn: string
 }
 
 export interface Contact {
+  id: string
   name: string
   email: string
   phone: string
@@ -211,12 +377,42 @@ export interface Contact {
 }
 
 export interface Referral {
+  id: string
   name: string
   phone: string
   email: string
   relation: 'Brother' | 'Father' | 'Friend' | 'Mother'
   type: 'Homeowner' | 'Agent'
   modified: string
+}
+
+export type ProposalSystem = 'Solar + Battery' | 'Solar Only' | 'Battery Only'
+
+/** What a dealer asks the design team for. Answers that don't apply to the system are left empty. */
+export interface NewDesignRequest {
+  siteNumber: string
+  system: ProposalSystem
+  panels: string[]
+  panelQty: number | null
+  desiredOffset: number | null
+  inverters: string[]
+  batteries: string[]
+  batteryQty: number | null
+  /** Tesla batteries only. */
+  expansionPackQty: number | null
+  batteryLocations: string[]
+  mainService: MainService
+  notes: string
+  /** File names. The prototype doesn't upload the files themselves. */
+  attachments: string[]
+}
+
+/** What a dealer sends to ask for a site survey. */
+export interface NewSurveyRequest {
+  siteNumber: string
+  note: string
+  /** File names. The prototype doesn't upload the files themselves. */
+  attachments: string[]
 }
 
 /** Everything the account page shows: the header, its sites and the eight tabs. */
@@ -230,4 +426,307 @@ export interface AccountDetail {
   activity: ActivityEntry[]
   contacts: Contact[]
   referrals: Referral[]
+}
+
+/** One release of the portal, for the Software Updates window. */
+export interface SoftwareUpdate {
+  releasedOn: string
+  topics: { title: string; changes: string[] }[]
+}
+
+/** Settings are kept apart for the two kinds of project. */
+export type ProjectKind = 'residential' | 'commercial'
+
+export interface PostalAddress {
+  address: string
+  unit: string
+  city: string
+  state: string
+  zip: string
+}
+
+/** The optional parts of a proposal, by the live portal's names. */
+export type ProposalPart =
+  | 'cashFlow'
+  | 'costBreakdown'
+  | 'manufacturerDetails'
+  | 'payment'
+  | 'pricePerWatt'
+  | 'proposalName'
+  | 'stfBuyout'
+
+/** Settings → Dealer Information. */
+export interface DealerInfo {
+  /** A picture's address, or null for none. */
+  photo: string | null
+  name: string
+  /** The sign-in email. Can't be changed here. */
+  email: string
+  phone: string
+  position: string
+  /** Can't be changed here. */
+  drm: string
+  /** Send from this address, or null to send from the portal's no-reply address. */
+  ownEmail: string | null
+  signature: string
+  /** Company name, DBA, which one shows, and EIN can't be changed here. */
+  companyName: string
+  dba: string
+  displayName: 'companyName' | 'dba'
+  ein: string
+  nameInProposal: string
+  address: PostalAddress
+  /** null when bills go to the company address. */
+  billingAddress: PostalAddress | null
+  bankName: string
+  accountNumber: string
+  routingNumber: string
+  showInProposal: Record<ProjectKind, ProposalPart[]>
+}
+
+export interface PlanChoice {
+  company: string
+  name: string
+}
+
+/** What a new proposal starts with. */
+export interface ProposalDefaults {
+  useForNew: boolean
+  markupType: 'percent' | 'costPerWatt'
+  systemMarkup: number | null
+  batteryMarkup: number | null
+  addersMarkup: number | null
+  mainServiceMarkup: number | null
+  hideCosts: boolean
+  panelMaker: string
+  panelModel: string
+  inverterMaker: string
+  inverterModel: string
+  assembly: string
+  /** Plans A to D. */
+  solarPlans: PlanChoice[]
+  addOnPlans: PlanChoice[]
+}
+
+/** Settings → System: the dealer's own defaults, and what each new user starts with. */
+export interface SystemSettings {
+  own: Record<ProjectKind, ProposalDefaults>
+  newUser: Record<ProjectKind, ProposalDefaults>
+}
+
+/** What the System tab's lists offer. Models, assemblies and plans depend on the company picked. */
+export interface SystemChoices {
+  panels: Record<string, string[]>
+  inverters: Record<string, string[]>
+  assemblies: { name: string; panelMaker: string; inverterMaker: string }[]
+  plans: Record<string, string[]>
+}
+
+/** Saved choices, and the one in use. */
+export interface SavedPick {
+  saved: string[]
+  picked: string
+}
+
+/** Settings → Proposals: how proposals look. */
+export interface ProposalBranding {
+  logo: string | null
+  primaryColor: SavedPick
+  secondaryColor: SavedPick
+  template: Record<ProjectKind, string>
+  /** Pictures' addresses, or "default" for the portal's own picture. */
+  background: Record<ProjectKind, { solar: SavedPick; addOn: SavedPick }>
+}
+
+/** Something that can be added to a proposal. */
+export interface CatalogItem {
+  id: string
+  name: string
+  /** Its manufacturer, unit or type. */
+  detail: string
+  /** For one, in dollars. */
+  price: number
+  /** Items are listed by group. Empty when there are none. */
+  group: string
+}
+
+/** The equipment and extras on offer in a proposal, with their prices. */
+export interface ProposalCatalog {
+  /** Watts, by panel model. */
+  panelWatts: Record<string, number>
+  /** Size by inverter model, or null for one on each panel. */
+  inverterKw: Record<string, number | null>
+  /** Dollars for each panel, by assembly. */
+  assemblyPrice: Record<string, number>
+  /** What 1 kW of panels facing south makes in a year. */
+  kwhPerKw: number
+  batteries: CatalogItem[]
+  adders: CatalogItem[]
+  /** Ids of the adders every new proposal starts with. */
+  startingAdders: string[]
+  mainService: CatalogItem[]
+  allowances: string[]
+  rebates: { code: string; amount: number }[]
+}
+
+export type WarrantyType = 'Standard' | 'Extended'
+interface ItemQuantity {
+  id: string
+  qty: number
+}
+
+/** What Add Proposal sends. Amounts are in dollars, null when not given. */
+export interface NewProposal {
+  proposalName: string
+  kind: 'solar' | 'addOn' | 'service'
+  /** Service proposals only: whether Solar Topps installed the system. */
+  existingCustomer: boolean | null
+  panelMaker: string
+  panelModel: string
+  inverterMaker: string
+  inverterModel: string
+  /** The inverter follows the size of the system. */
+  autoInverter: boolean
+  arrays: { assembly: string; installType: string; azimuth: number; pitch: number; qty: number }[]
+  batteries: ItemQuantity[]
+  adders: ItemQuantity[]
+  mainService: ItemQuantity[]
+  commissionPerWatt: number | null
+  commissionLumpSum: number | null
+  allowances: { type: string; amount: number }[]
+  downPayment: number | null
+  consultantDiscount: number | null
+  dealerDiscount: number | null
+  rebateCode: string | null
+  /** The optional parts the customer sees. */
+  show: ProposalPart[]
+  roofWarranty: WarrantyType
+  workmanshipWarranty: WarrantyType
+  /** Internal. The customer doesn't see it. */
+  note: string
+}
+
+/** One way to pay for a proposal's system, as the live portal's plan cards show it. Amounts are in dollars. */
+export interface ProposalPlan {
+  /** A to D. */
+  letter: string
+  /** The lender. */
+  company: string
+  name: string
+  status: 'Not Sent' | 'Sent' | 'Accepted'
+  systemCost: number
+  promotionalDiscount: number
+  grossCost: number
+  pricePerWatt: number | null
+  kwhCost: number | null
+  initialInvestment: number
+  /** This and the next four are null when the system is bought outright. */
+  amountFinanced: number | null
+  monthlyPayment: number | null
+  /** If the tax credit isn't paid toward the loan. */
+  monthlyPaymentItcUnpaid: number | null
+  termMonths: number | null
+  apr: number | null
+  incentives: number
+  rebate: number
+  allowance: number
+  commission: number
+  specialDiscount: number
+  netCost: number
+}
+
+export type ProposalDocument = 'agreement' | 'utilityPacket'
+
+export type ChecklistId =
+  | 'recentPurchase'
+  | 'utilityBill'
+  | 'financing'
+  | 'packetName'
+  | 'packetSigned'
+  | 'agreementName'
+  | 'agreementSigned'
+export type ChecklistAnswers = Partial<Record<ChecklistId, string>>
+
+/** What the dealer confirms before submitting an order. */
+export interface Checklist {
+  answers: ChecklistAnswers
+  notes: string
+}
+
+/** A proposal's own page. */
+export interface SavedProposal {
+  proposal: Proposal
+  /** What was filled in, for editing or copying it. */
+  content: NewProposal
+  equipment: { part: string; name: string; qty: number }[]
+  /** In a year. */
+  productionKwh: number
+  /** Up to four. Only the accepted one once there is one. */
+  plans: ProposalPlan[]
+  /** The email each document goes to, from the site's project details. */
+  signers: Record<ProposalDocument, string>
+  checklist: Checklist
+  files: { name: string; addedOn: string }[]
+  /** When the order was last submitted. */
+  submittedOn: string | null
+}
+
+/** A saved settings form, and the portal's standard values for "Reset to default". */
+export interface WithStandard<T> {
+  saved: T
+  standard: T
+}
+
+export type Permission = 'read' | 'write' | 'delete'
+/** What a role allows, by feature (see features/users/permissions.ts). Nothing is allowed for one left out. */
+export type RolePermissions = Record<string, Permission[]>
+
+/** A new role, from Add Role. */
+export interface NewRole {
+  name: string
+  permissions: RolePermissions
+}
+
+/** A new user, from Add User. */
+export interface NewUser {
+  name: string
+  email: string
+  phone: string
+  roleId: string
+  /** Set when the role's permissions were changed for this user. They get this role instead. */
+  newRole: NewRole | null
+  /** What their proposals start with. */
+  defaults: Record<ProjectKind, ProposalDefaults>
+}
+
+/** A change to a user, from Edit User. The email they sign in with can't be changed. */
+export interface UserUpdate extends Omit<NewUser, 'email'> {
+  deactivateNotes: string
+}
+
+/** A row on Settings → Roles. */
+export interface PortalRole extends NewRole {
+  id: string
+  modified: string
+  status: AccountStatus
+}
+
+/** The "Register for Account" form. Optional fields are sent empty. */
+export interface Registration {
+  companyName: string
+  dba: string
+  address: string
+  unit: string
+  city: string
+  state: string
+  zip: string
+  ein: string
+  registrationState: string
+  website: string
+  heardFrom: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  comments: string
 }

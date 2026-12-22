@@ -1,5 +1,6 @@
+import Button from '@mui/material/Button'
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { accounts } from '../../mocks/data/dealer'
+import { accounts, users } from '../../mocks/data/dealer'
 import { withRouter } from '../../test/withRouter'
 import { AccountsView } from './AccountsView'
 
@@ -7,7 +8,13 @@ import { AccountsView } from './AccountsView'
 const meta = {
   title: 'Pages/Dealer/Accounts',
   component: AccountsView,
-  args: { accounts: accounts },
+  args: {
+    accounts,
+    users: { data: users, isError: false, refetch: () => {} },
+    actions: <Button variant="contained">Add Account</Button>,
+    onSetStatus: async () => {},
+    onTransfer: async () => {},
+  },
   decorators: [withRouter('/accounts')],
 } satisfies Meta<typeof AccountsView>
 

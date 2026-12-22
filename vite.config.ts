@@ -18,6 +18,8 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/**/*.test.{ts,tsx}'],
           setupFiles: ['src/test/setup.ts'],
+          // Long forms, filled in field by field, can pass the usual 5 seconds on a busy computer.
+          testTimeout: 20_000,
         },
       },
       {

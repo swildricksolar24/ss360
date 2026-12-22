@@ -1,0 +1,570 @@
+import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
+import { useState, type ReactElement, type ReactNode } from 'react'
+import type {
+  AccountDetail,
+  AccountFile,
+  AccountNote,
+  ActivityEntry,
+  Contact,
+  Order,
+  Proposal,
+  Referral,
+} from '../../api/types'
+import {
+  DataTable,
+  SectionTitle,
+  SelectFilter,
+  StatusChip,
+  TableLink,
+  type Column,
+} from '../../components/data'
+import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
+import { proposalPath } from '../../lib/paths'
+import { accountCard } from './accountCard'
+import type { AccountTab } from './accountTabs'
+
+export interface AccountTableProps {
+  /** The account with only the picked site's proposals and orders. */
+  detail: AccountDetail
+  /** The picked site's address, for accounts with several sites. */
+  siteLabel?: string
+  /** Says that a form isn't built yet. */
+  onNotBuilt: (form: string) => void
+}
+
+/** One card: a tab's heading, what it covers, the button that adds to it and the table. */
+function TableTab({ title, covers, add, children }: TableTabProps) {
+  return (
+    <Box
+      sx={{
+        ...accountCard,
+        minWidth: 0,
+        overflow: 'hidden',
+        '& > .MuiCard-root': { border: 0, borderRadius: 0 },
+      }}
+    >
+      <Box
+        sx={{
+          px: 2,
+          pt: 2,
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 1.5,
+        }}
+      >
+        <SectionTitle title={title} aside={covers} />
+        {add && (
+          <Button variant="outlined" onClick={add.onClick}>
+            {add.label}
+          </Button>
+        )}
+      </Box>
+      {children}
+    </Box>
+  )
+}
+
+interface TableTabProps {
+  title: string
+  /** The site's address or "All sites", when the account has several. */
+  covers?: string
+  add?: { label: string; onClick: () => void }
+  children: ReactNode
+}
+
+const allSites = (siteLabel?: string) => (siteLabel ? 'All sites' : undefined)
+
+/** Says why a table is empty, unless it's only the search that found nothing. */
+const whenEmpty = (rows: readonly unknown[], text: string) => (rows.length ? undefined : text)
+
+const proposalColumns: Column<Proposal>[] = [
+  {
+    id: 'number',
+    label: 'Proposal #',
+    width: 160,
+    render: (p) => <TableLink to={proposalPath(p)}>{p.proposalNumber}</TableLink>,
+    sortValue: (p) => p.proposalNumber,
+    defaultFrozen: true,
+  },
+  { id: 'type', label: 'Type', width: 92, render: (p) => p.type, sortValue: (p) => p.type },
+  {
+    id: 'kw',
+    label: 'kW (DC)',
+    width: 104,
+    align: 'center',
+    render: (p) => formatNumber(p.kwDc),
+    sortValue: (p) => p.kwDc,
+  },
+  { id: 'panel', label: 'Panel', width: 186, render: (p) => p.panel ?? '--', sortValue: (p) => p.panel },
+  {
+    id: 'panelQty',
+    label: 'Panel Qty',
+    width: 116,
+    align: 'center',
+    render: (p) => formatNumber(p.panelQty),
+    sortValue: (p) => p.panelQty,
+  },
+  {
+    id: 'battery',
+    label: 'Battery',
+    width: 150,
+    render: (p) => p.battery ?? '--',
+    sortValue: (p) => p.battery,
+  },
+  {
+    id: 'batteryQty',
+    label: 'Battery Qty',
+    width: 126,
+    align: 'center',
+    render: (p) => formatNumber(p.batteryQty),
+    sortValue: (p) => p.batteryQty,
+  },
+  {
+    id: 'status',
+    label: 'Status',
+    width: 110,
+    render: (p) => <StatusChip label={p.status} />,
+    sortValue: (p) => p.status,
+  },
+  {
+    id: 'design',
+    label: 'Design Status',
+    width: 142,
+    render: (p) => <StatusChip label={p.designStatus} />,
+    sortValue: (p) => p.designStatus,
+  },
+  {
+    id: 'modified',
+    label: 'Last Modified',
+    width: 142,
+    render: (p) => formatDate(p.lastModified),
+    sortValue: (p) => p.lastModified,
+  },
+  {
+    id: 'proposalName',
+    label: 'Proposal Name',
+    width: 146,
+    render: (p) => p.proposalName,
+    sortValue: (p) => p.proposalName,
+    defaultHidden: true,
+  },
+  {
+    id: 'agreement',
+    label: 'Agreement',
+    width: 120,
+    render: (p) => <StatusChip label={p.agreement} />,
+    sortValue: (p) => p.agreement,
+    defaultHidden: true,
+  },
+  {
+    id: 'utility',
+    label: 'Utility Packet',
+    width: 133,
+    render: (p) => <StatusChip label={p.utilityPacket} />,
+    sortValue: (p) => p.utilityPacket,
+    defaultHidden: true,
+  },
+]
+
+/** Live also has Expired and Hidden, which proposals here don't have. */
+type ProposalFilter = 'all' | 'active' | 'canceled'
+const proposalFilters = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'canceled', label: 'Canceled' },
+] as const
+
+function ProposalsTab({ detail, siteLabel }: AccountTableProps) {
+  const [filter, setFilter] = useState<ProposalFilter>('active')
+  const { proposals } = detail
+  return (
+    <TableTab title="Proposals" covers={siteLabel}>
+      <DataTable
+        label="Proposals"
+        tableId="account-proposals"
+        columns={proposalColumns}
+        rows={proposals.filter(
+          (p) => filter === 'all' || (p.status === 'Canceled') === (filter === 'canceled'),
+        )}
+        allRows={proposals}
+        getRowId={(p) => p.proposalNumber}
+        searchText={(p) => `${p.proposalNumber} ${p.proposalName} ${p.panel ?? ''} ${p.battery ?? ''}`}
+        searchPlaceholder="Name, # or equipment"
+        shortSearch
+        rowLines={2}
+        initialSort={{ columnId: 'modified', direction: 'desc' }}
+        emptyText={
+          whenEmpty(proposals, 'No proposals yet.') ??
+          (filter === 'active' && proposals.every((p) => p.status === 'Canceled')
+            ? 'No active proposals. Pick "All" to see the canceled ones.'
+            : undefined)
+        }
+        filters={
+          <SelectFilter label="Status" value={filter} options={proposalFilters} onChange={setFilter} />
+        }
+        filtersActive={filter !== 'active'}
+        onClearFilters={() => setFilter('active')}
+      />
+    </TableTab>
+  )
+}
+
+const orderColumns: Column<Order>[] = [
+  {
+    id: 'number',
+    label: 'Proposal #',
+    width: 160,
+    render: (o) => <TableLink to={proposalPath(o)}>{o.proposalNumber}</TableLink>,
+    sortValue: (o) => o.proposalNumber,
+    defaultFrozen: true,
+  },
+  { id: 'type', label: 'Type', width: 92, render: (o) => o.type, sortValue: (o) => o.type },
+  {
+    id: 'plan',
+    label: 'Plan Name',
+    width: 150,
+    render: (o) => o.planName,
+    sortValue: (o) => o.planName,
+  },
+  {
+    id: 'submitted',
+    label: 'Submitted On',
+    width: 142,
+    render: (o) => formatDate(o.submittedOn),
+    sortValue: (o) => o.submittedOn,
+  },
+  {
+    id: 'documents',
+    label: 'Document Status',
+    width: 160,
+    render: (o) => <StatusChip label={o.documentStatus} />,
+    sortValue: (o) => o.documentStatus,
+  },
+  {
+    id: 'engineering',
+    label: 'Engineering Status',
+    width: 176,
+    render: (o) => <StatusChip label={o.engineeringStatus} />,
+    sortValue: (o) => o.engineeringStatus,
+  },
+  {
+    id: 'status',
+    label: 'Order Status',
+    width: 170,
+    render: (o) => <StatusChip label={o.orderStatus} />,
+    sortValue: (o) => o.orderStatus,
+  },
+]
+
+/** As on live. Orders here are never canceled or on hold, so those two are empty for now. */
+type OrderFilter = 'all' | 'active' | 'canceled' | 'hold'
+const orderFilters = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'canceled', label: 'Canceled' },
+  { value: 'hold', label: 'Hold' },
+] as const
+
+function OrdersTab({ detail, siteLabel }: AccountTableProps) {
+  const [filter, setFilter] = useState<OrderFilter>('active')
+  const { orders } = detail
+  return (
+    <TableTab title="Orders" covers={siteLabel}>
+      <DataTable
+        label="Orders"
+        tableId="account-orders"
+        columns={orderColumns}
+        rows={filter === 'all' || filter === 'active' ? orders : []}
+        allRows={orders}
+        getRowId={(o) => o.proposalNumber}
+        searchText={(o) => `${o.proposalNumber} ${o.planName} ${o.orderStatus}`}
+        searchPlaceholder="Plan, # or status"
+        shortSearch
+        rowLines={2}
+        initialSort={{ columnId: 'submitted', direction: 'desc' }}
+        emptyText={whenEmpty(
+          orders,
+          'No orders yet. An order starts when an accepted proposal is submitted.',
+        )}
+        filters={<SelectFilter label="Status" value={filter} options={orderFilters} onChange={setFilter} />}
+        filtersActive={filter !== 'active'}
+        onClearFilters={() => setFilter('active')}
+      />
+    </TableTab>
+  )
+}
+
+const fileColumns: Column<AccountFile>[] = [
+  {
+    id: 'name',
+    label: 'Name',
+    width: 280,
+    render: (f) => f.name,
+    sortValue: (f) => f.name,
+    defaultFrozen: true,
+  },
+  { id: 'date', label: 'Date', width: 142, render: (f) => formatDate(f.date), sortValue: (f) => f.date },
+  { id: 'type', label: 'Type', width: 120, render: (f) => f.type, sortValue: (f) => f.type },
+]
+
+type FileFilter = 'all' | 'Utility' | 'Archive'
+const fileFilters = [
+  { value: 'all', label: 'All' },
+  { value: 'Utility', label: 'Utility' },
+  { value: 'Archive', label: 'Archive' },
+] as const
+
+function FilesTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
+  const [filter, setFilter] = useState<FileFilter>('all')
+  const { files } = detail
+  return (
+    <TableTab
+      title="Files"
+      covers={allSites(siteLabel)}
+      add={{ label: 'Add File', onClick: () => onNotBuilt('Add File') }}
+    >
+      <DataTable
+        label="Files"
+        tableId="account-files"
+        columns={fileColumns}
+        rows={files.filter((f) => filter === 'all' || f.type === filter)}
+        allRows={files}
+        getRowId={(f) => f.id}
+        rowLabel={(f) => f.name}
+        searchText={(f) => f.name}
+        searchPlaceholder="Search file names"
+        shortSearch
+        initialSort={{ columnId: 'date', direction: 'desc' }}
+        emptyText={whenEmpty(files, 'No files yet.')}
+        filters={<SelectFilter label="Type" value={filter} options={fileFilters} onChange={setFilter} />}
+        filtersActive={filter !== 'all'}
+        onClearFilters={() => setFilter('all')}
+      />
+    </TableTab>
+  )
+}
+
+const noteColumns = (accountNumber: string): Column<AccountNote>[] => [
+  {
+    id: 'type',
+    label: 'Type',
+    width: 122,
+    render: (n) => <StatusChip label={n.type} />,
+    sortValue: (n) => n.type,
+  },
+  {
+    id: 'proposal',
+    label: 'Proposal #',
+    width: 160,
+    render: (n) =>
+      n.proposalNumber ? (
+        <TableLink to={proposalPath({ accountNumber, proposalNumber: n.proposalNumber })}>
+          {n.proposalNumber}
+        </TableLink>
+      ) : (
+        '--'
+      ),
+    sortValue: (n) => n.proposalNumber,
+  },
+  { id: 'note', label: 'Note', width: 280, render: (n) => n.note, sortValue: (n) => n.note },
+  {
+    id: 'createdBy',
+    label: 'Created by',
+    width: 126,
+    render: (n) => n.createdBy,
+    sortValue: (n) => n.createdBy,
+  },
+  {
+    id: 'modified',
+    label: 'Modified On',
+    width: 200,
+    render: (n) => formatDateTime(n.modifiedOn),
+    sortValue: (n) => n.modifiedOn,
+  },
+]
+
+function NotesTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
+  const { notes, account } = detail
+  return (
+    <TableTab
+      title="Notes"
+      covers={allSites(siteLabel)}
+      add={{ label: 'Add Note', onClick: () => onNotBuilt('Add Note') }}
+    >
+      <DataTable
+        label="Notes"
+        tableId="account-notes"
+        columns={noteColumns(account.accountNumber)}
+        rows={notes}
+        getRowId={(n) => n.id}
+        rowLabel={(n) => `note from ${formatDateTime(n.modifiedOn)}`}
+        searchText={(n) => `${n.note} ${n.proposalNumber ?? ''} ${n.createdBy} ${n.type}`}
+        searchPlaceholder="Search notes"
+        rowLines={2}
+        initialSort={{ columnId: 'modified', direction: 'desc' }}
+        emptyText={whenEmpty(notes, 'No notes yet.')}
+      />
+    </TableTab>
+  )
+}
+
+const activityColumns: Column<ActivityEntry>[] = [
+  {
+    id: 'activity',
+    label: 'Activity',
+    width: 360,
+    render: (a) => a.activity,
+    sortValue: (a) => a.activity,
+  },
+  {
+    id: 'modifiedBy',
+    label: 'Modified By',
+    width: 136,
+    render: (a) => a.modifiedBy,
+    sortValue: (a) => a.modifiedBy,
+  },
+  {
+    id: 'modified',
+    label: 'Modified On',
+    width: 200,
+    render: (a) => formatDateTime(a.modifiedOn),
+    sortValue: (a) => a.modifiedOn,
+  },
+]
+
+function ActivityTab({ detail, siteLabel }: AccountTableProps) {
+  const { activity } = detail
+  return (
+    <TableTab title="Activity Log" covers={allSites(siteLabel)}>
+      <DataTable
+        label="Activity Log"
+        tableId="account-activity"
+        columns={activityColumns}
+        rows={activity}
+        getRowId={(a) => a.id}
+        rowLabel={(a) => a.activity}
+        searchText={(a) => `${a.activity} ${a.modifiedBy}`}
+        searchPlaceholder="Search activity"
+        initialSort={{ columnId: 'modified', direction: 'desc' }}
+        emptyText={whenEmpty(activity, 'No activity yet.')}
+      />
+    </TableTab>
+  )
+}
+
+const contactColumns: Column<Contact>[] = [
+  {
+    id: 'name',
+    label: 'Name',
+    width: 160,
+    render: (c) => c.name,
+    sortValue: (c) => c.name,
+    defaultFrozen: true,
+  },
+  { id: 'email', label: 'Email', width: 250, render: (c) => c.email, sortValue: (c) => c.email },
+  { id: 'phone', label: 'Phone', width: 140, render: (c) => c.phone },
+  {
+    id: 'modified',
+    label: 'Modified',
+    width: 136,
+    render: (c) => formatDate(c.modified),
+    sortValue: (c) => c.modified,
+  },
+]
+
+function ContactsTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
+  const { contacts } = detail
+  return (
+    <TableTab
+      title="Contacts"
+      covers={allSites(siteLabel)}
+      add={{ label: 'Add Contact', onClick: () => onNotBuilt('Add Contact') }}
+    >
+      <DataTable
+        label="Contacts"
+        tableId="account-contacts"
+        columns={contactColumns}
+        rows={contacts}
+        getRowId={(c) => c.id}
+        rowLabel={(c) => c.name}
+        searchText={(c) => `${c.name} ${c.email} ${c.phone}`}
+        searchPlaceholder="Search name, email or phone"
+        initialSort={{ columnId: 'modified', direction: 'desc' }}
+        emptyText={whenEmpty(contacts, 'No contacts yet.')}
+      />
+    </TableTab>
+  )
+}
+
+const referralColumns: Column<Referral>[] = [
+  {
+    id: 'name',
+    label: 'Name',
+    width: 150,
+    render: (r) => r.name,
+    sortValue: (r) => r.name,
+    defaultFrozen: true,
+  },
+  { id: 'phone', label: 'Phone', width: 140, render: (r) => r.phone },
+  { id: 'email', label: 'Email', width: 240, render: (r) => r.email, sortValue: (r) => r.email },
+  {
+    id: 'relation',
+    label: 'Relation',
+    width: 110,
+    render: (r) => r.relation,
+    sortValue: (r) => r.relation,
+  },
+  { id: 'type', label: 'Type', width: 122, render: (r) => r.type, sortValue: (r) => r.type },
+  {
+    id: 'modified',
+    label: 'Modified',
+    width: 136,
+    render: (r) => formatDate(r.modified),
+    sortValue: (r) => r.modified,
+  },
+]
+
+function ReferralsTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
+  const { referrals } = detail
+  return (
+    <TableTab
+      title="Referrals"
+      covers={allSites(siteLabel)}
+      add={{ label: 'Add Referral', onClick: () => onNotBuilt('Add Referral') }}
+    >
+      <DataTable
+        label="Referrals"
+        tableId="account-referrals"
+        columns={referralColumns}
+        rows={referrals}
+        getRowId={(r) => r.id}
+        rowLabel={(r) => r.name}
+        searchText={(r) => `${r.name} ${r.email} ${r.phone}`}
+        searchPlaceholder="Search name, email or phone"
+        initialSort={{ columnId: 'modified', direction: 'desc' }}
+        emptyText={whenEmpty(referrals, 'No referrals yet.')}
+      />
+    </TableTab>
+  )
+}
+
+type TableTabId = Exclude<AccountTab, 'details'>
+
+const tabs: Record<TableTabId, (props: AccountTableProps) => ReactElement> = {
+  proposals: ProposalsTab,
+  orders: OrdersTab,
+  files: FilesTab,
+  notes: NotesTab,
+  activity: ActivityTab,
+  contacts: ContactsTab,
+  referrals: ReferralsTab,
+}
+
+/** The table behind each tab except Details, with the live portal's columns in the live order. */
+export function AccountTable({ tab, ...props }: AccountTableProps & { tab: TableTabId }) {
+  const Tab = tabs[tab]
+  return <Tab {...props} />
+}

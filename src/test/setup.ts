@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
+import { resetSampleChanges } from '../mocks/handlers/dealer'
+import { resetSampleSettings } from '../mocks/handlers/settings'
 import { server } from '../mocks/node'
 
 // jsdom has no matchMedia; MUI's color schemes use it to read the system light/dark setting.
@@ -26,7 +28,10 @@ afterAll(() => server.close())
 // Clearing storage and the <html> scheme class resets the light/dark choice between tests.
 afterEach(() => {
   server.resetHandlers()
+  resetSampleChanges()
+  resetSampleSettings()
   cleanup()
   localStorage.clear()
+  sessionStorage.clear()
   document.documentElement.className = ''
 })

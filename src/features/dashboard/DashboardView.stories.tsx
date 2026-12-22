@@ -1,3 +1,4 @@
+import Button from '@mui/material/Button'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { dashboard } from '../../mocks/data/dealer'
 import { withRouter } from '../../test/withRouter'
@@ -7,7 +8,7 @@ import { DashboardView } from './DashboardView'
 const meta = {
   title: 'Pages/Dealer/Dashboard',
   component: DashboardView,
-  args: { data: dashboard, firstName: 'Dana' },
+  args: { data: dashboard, firstName: 'Dana', actions: <Button variant="contained">Add Account</Button> },
   decorators: [withRouter('/dashboard')],
 } satisfies Meta<typeof DashboardView>
 

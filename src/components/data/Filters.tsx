@@ -19,7 +19,7 @@ export function SelectFilter<V extends string>({ label, value, options, onChange
       label={label}
       value={value}
       onChange={(e) => onChange(e.target.value as V)}
-      sx={{ minWidth: 160 }}
+      sx={{ minWidth: { xs: 130, sm: 160 } }}
     >
       {options.map((o) => (
         <MenuItem key={o.value} value={o.value}>
@@ -41,7 +41,17 @@ export function DateRangeFilter({
   onChange: (value: DateRange) => void
 }) {
   return (
-    <Box role="group" aria-label={label} sx={{ display: 'flex', gap: 1 }}>
+    <Box
+      role="group"
+      aria-label={label}
+      // On phones the two dates stack when they don't fit side by side.
+      sx={{
+        display: 'flex',
+        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+        gap: { xs: 1.5, sm: 1 },
+        width: { xs: 1, sm: 'auto' },
+      }}
+    >
       {(['from', 'to'] as const).map((end) => (
         <TextField
           key={end}
@@ -51,7 +61,7 @@ export function DateRangeFilter({
           value={value[end]}
           onChange={(e) => onChange({ ...value, [end]: e.target.value })}
           slotProps={{ inputLabel: { shrink: true } }}
-          sx={{ width: 170 }}
+          sx={{ flex: { xs: '1 1 152px', sm: 'none' }, width: { sm: 152 } }}
         />
       ))}
     </Box>

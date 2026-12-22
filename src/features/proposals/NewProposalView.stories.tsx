@@ -1,0 +1,86 @@
+import type { Meta, StoryObj } from '@storybook/react-vite'
+import { expect, screen, userEvent } from 'storybook/test'
+import { accountDetail, accounts, proposals } from '../../mocks/data/dealer'
+import { detailsFromSite } from '../../mocks/data/projectDetails'
+import { proposalCatalog } from '../../mocks/data/proposalCatalog'
+import { dealerInfo, standardSystemSettings, systemChoices, systemSettings } from '../../mocks/data/settings'
+import { withLeaveRouter } from '../../test/withRouter'
+import { NewProposalView } from './NewProposalView'
+
+const { account, sites } = accountDetail(accounts[0].accountNumber)!
+const setup = {
+  catalog: proposalCatalog,
+  system: { saved: systemSettings, standard: standardSystemSettings, choices: systemChoices },
+  dealer: dealerInfo,
+  details: { ...detailsFromSite(sites[0]), installType: 'Concrete Tile' },
+}
+
+/**
+ * A new proposal for one site (live: /manageSalesProposal/…/proposal/new). Opens from "Add Proposal" on
+ * the account page. Equipment, prices and estimates are made up.
+ */
+const meta = {
+  title: 'Pages/Dealer/Account/Add Proposal',
+  component: NewProposalView,
+  parameters: { layout: 'fullscreen' },
+  args: {
+    customer: account.name,
+    site: sites[0],
+    setup,
+    backTo: '/',
+    onSave: async () => proposals[0],
+  },
+  decorators: [withLeaveRouter],
+} satisfies Meta<typeof NewProposalView>
+
+export default meta
+type Story = StoryObj<typeof meta>
+
+export const Default: Story = {}
+export const WithPanels: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Array' }))
+    await userEvent.type(screen.getByRole('textbox', { name: /^Qty/ }), '20')
+    await expect(screen.getByText('8.2 kW')).toBeInTheDocument()
+  },
+}
+/** Ticking items and how many of each. */
+export const Catalog: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add or change: Adders' }))
+    await expect(await screen.findByRole('dialog', { name: 'Adders' })).toBeInTheDocument()
+  },
+}
+export const Errors: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('radio', { name: /^Service/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add Array' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save proposal' }))
+    await expect(await screen.findByText('Enter how many panels')).toBeInTheDocument()
+  },
+}
+/** Settings → System → "Hide All Equipment Costs from User" is on, so there is no switch for costs. */
+export const CostsHidden: Story = {
+  args: {
+    setup: {
+      ...setup,
+      system: {
+        ...setup.system,
+        saved: {
+          ...systemSettings,
+          own: {
+            residential: { ...systemSettings.own.residential, hideCosts: true },
+            commercial: { ...systemSettings.own.commercial, hideCosts: true },
+          },
+        },
+      },
+    },
+  },
+}
+export const SaveFailed: Story = {
+  args: { onSave: () => Promise.reject(new Error('offline')) },
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Save proposal' }))
+    await expect(await screen.findByText(/Couldn't save the proposal/)).toBeInTheDocument()
+  },
+}
