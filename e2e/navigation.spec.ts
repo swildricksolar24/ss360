@@ -120,15 +120,27 @@ test('the prototype helper sits beside the light/dark button and fills in the lo
   await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in as' })).toBeVisible()
 })
 
-test('opens an account from the list and jumps between its sections', async ({ page }) => {
+test('opens an account from the list and moves between its tabs', async ({ page }) => {
   await page.goto('/accounts')
   const table = page.getByRole('table', { name: 'Accounts' })
   await table.getByRole('link').first().click()
-  await expect(page).toHaveURL(/\/accounts\/C\d+\/overview$/)
-  const menu = page.getByRole('navigation', { name: 'Account sections' })
-  await menu.getByRole('link', { name: /^Files and notes/ }).click()
-  await expect(page).toHaveURL(/\/notes$/)
-  await expect(page.getByRole('heading', { level: 2, name: /^Files and notes/ })).toBeInViewport()
+  await expect(page).toHaveURL(/\/accounts\/C\d+\/details$/)
+  const tabs = page.getByRole('tablist', { name: 'Account' })
+  await tabs.getByRole('tab', { name: /^Proposals/ }).click()
+  await expect(page).toHaveURL(/\/proposals$/)
+  await expect(page.getByRole('table', { name: 'Proposals' })).toBeInViewport()
+  await tabs.getByRole('tab', { name: /^Files/ }).click()
+  await expect(page.getByRole('table', { name: 'Files' })).toBeInViewport()
+  await page.reload()
+  await expect(page.getByRole('table', { name: 'Files' })).toBeInViewport()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/proposals$/)
+  await expect(page.getByRole('table', { name: 'Proposals' })).toBeVisible()
+  // By keyboard: the arrows move along the tabs, Enter opens one.
+  await tabs.getByRole('tab', { name: /^Proposals/ }).focus()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/orders$/)
   await page.getByRole('button', { name: 'STF Credit Check' }).click()
   await expect(page.getByText(/"STF Credit Check" is being rebuilt/)).toBeVisible()
 })
@@ -216,30 +228,26 @@ test('an account with several sites switches between them and remembers the site
     .click()
   await expect(page.getByRole('heading', { name: 'The order needs changes' })).toBeVisible()
 
-  const sites = page.getByRole('list', { name: 'Sites' })
-  await sites.getByRole('link', { name: /6042 Agave Trl/ }).click()
+  const address = page.getByRole('combobox', { name: /^Property address/ })
+  await address.click()
+  await page.getByRole('option', { name: /6042 Agave Trl/ }).click()
   await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
   await page.reload()
-  await expect(sites.getByRole('link', { name: /6042 Agave Trl/ })).toHaveAttribute('aria-current', 'true')
+  await expect(address).toContainText('6042 Agave Trl')
   await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
 })
 
-test('a link to one section of an account lands on it on a phone', async ({ page }) => {
+test('a link to one tab of an account lands on it on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/accounts/C1000130/orders')
   await expect(page.getByRole('heading', { level: 1, name: 'Marlow Finch' })).toBeAttached()
   await page.waitForLoadState('networkidle')
-  const links = page.getByRole('navigation', { name: 'Account sections' })
-  await expect(links.getByRole('link', { name: /^Orders/ })).toHaveAttribute('aria-current', 'location')
-  const strip = (await links.boundingBox())!
-  const orders = (await page.getByRole('region', { name: /^Orders/ }).boundingBox())!
-  // Just under the links that stay on screen.
-  expect(orders.y - (strip.y + strip.height)).toBeGreaterThanOrEqual(0)
-  expect(orders.y - (strip.y + strip.height)).toBeLessThan(40)
+  await expect(page.getByRole('tab', { name: /^Orders/, selected: true })).toBeInViewport()
+  await expect(page.getByRole('table', { name: 'Orders' })).toBeInViewport()
 })
 
 test('a dealer can send a design request from an account', async ({ page }) => {
-  await page.goto('/accounts/C1000130/overview')
+  await page.goto('/accounts/C1000130/details')
   await page.getByRole('button', { name: 'Design Request' }).click()
   const form = page.getByRole('dialog', { name: 'Design Request' })
   await form.getByText('Battery Only', { exact: true }).click()
@@ -247,21 +255,21 @@ test('a dealer can send a design request from an account', async ({ page }) => {
   await form.getByRole('textbox', { name: /^Battery Qty/ }).fill('2')
   await form.getByRole('button', { name: 'Submit Request' }).click()
   await expect(form).toHaveCount(0)
-  await expect(page.getByText('Design request sent for site 130-0030-01')).toBeAttached()
+  await expect(page.getByText('Design request sent for 3318 Cholla St.')).toBeAttached()
 })
 
 test('a dealer can ask for a site survey from an account', async ({ page }) => {
-  await page.goto('/accounts/C1000130/overview')
+  await page.goto('/accounts/C1000130/details')
   await page.getByRole('button', { name: 'Survey Request' }).click()
   const form = page.getByRole('dialog', { name: 'Site Survey Request' })
   await form.getByRole('textbox', { name: /^Note/ }).fill('Call before visiting')
   await form.getByRole('button', { name: 'Submit Request' }).click()
   await expect(form).toHaveCount(0)
-  await expect(page.getByText('Site survey request sent for site 130-0030-01')).toBeAttached()
+  await expect(page.getByText('Site survey request sent for 3318 Cholla St.')).toBeAttached()
 })
 
 test('a dealer can add a site to an account', async ({ page }) => {
-  await page.goto('/accounts/C1000130/overview')
+  await page.goto('/accounts/C1000130/details')
   await page.getByRole('button', { name: 'Add Site' }).click()
   const form = page.getByRole('dialog', { name: 'Add New Site' })
   await form.getByRole('textbox', { name: /^Address/ }).fill('410 Palo Verde Ln')
@@ -274,7 +282,8 @@ test('a dealer can add a site to an account', async ({ page }) => {
   await page.getByRole('option', { name: 'Basic (sample)' }).click()
   await form.getByRole('button', { name: 'Add Site' }).click()
   await expect(page).toHaveURL(/site=130-0030-04$/)
-  await expect(page.getByRole('list', { name: 'Sites' }).getByRole('link')).toHaveCount(4)
+  await page.getByRole('combobox', { name: /^Property address/ }).click()
+  await expect(page.getByRole('option')).toHaveCount(4)
 })
 
 test("a dealer can edit a site's project details", async ({ page }) => {
@@ -287,9 +296,7 @@ test("a dealer can edit a site's project details", async ({ page }) => {
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page).toHaveURL(/\/accounts\/C1000130\/details\?site=130-0030-02$/)
   await expect(page.getByText('Project details saved.')).toBeVisible()
-  await expect(page.getByRole('list', { name: 'Site 130-0030-02' })).toContainText(
-    '77 Copper Ridge Ave, Mesa',
-  )
+  await expect(page.getByRole('region', { name: 'Site Address' })).toContainText('77 Copper Ridge Ave')
 })
 
 test('the monthly usage table scrolls sideways on a phone', async ({ page }) => {
@@ -392,11 +399,13 @@ test('a dealer can add an account and its first site', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Pat Sample' })).toBeVisible()
   await expect(page.getByText('Pat Sample was added, with a site.')).toBeAttached()
   await expect(page.getByText('pat.sample@example.com · (480) 555-0199')).toBeVisible()
-  await expect(page.getByText('410 Palo Verde Ln, Tempe, AZ 85282').first()).toBeAttached()
+  await expect(
+    page.getByRole('region', { name: 'Site Address' }).getByText('410 Palo Verde Ln'),
+  ).toBeAttached()
 })
 
 test('a dealer can add a proposal', async ({ page }) => {
-  await page.goto('/accounts/C1000130/overview?site=130-0030-03')
+  await page.goto('/accounts/C1000130/details?site=130-0030-03')
   await page.getByRole('link', { name: 'Add Proposal' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Add Proposal' })).toBeInViewport()
   await page.getByRole('button', { name: 'Add Array' }).click()
@@ -425,7 +434,7 @@ test('a dealer can add a proposal', async ({ page }) => {
 
 test('a dealer can finish the checklist and submit an order', async ({ page }) => {
   await page.goto('/accounts/C1000130/proposals?site=130-0030-02')
-  await page.getByRole('link', { name: 'View proposal 130-0030-02-01' }).click()
+  await page.getByRole('link', { name: '130-0030-02-01' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '18 panel system' })).toBeInViewport()
   const submit = page.getByRole('button', { name: 'Submit Order' })
   await expect(submit).toBeDisabled()

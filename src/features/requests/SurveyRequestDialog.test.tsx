@@ -77,7 +77,7 @@ describe('Site Survey Request', () => {
   it('opens for the site on screen, and the account shows it was sent', async () => {
     const account = accounts.find((a) => a.siteCount === 3)!
     const second = sites.filter((s) => s.accountNumber === account.accountNumber)[1]
-    renderRoute(`/accounts/${account.accountNumber}/overview?site=${second.siteNumber}`)
+    renderRoute(`/accounts/${account.accountNumber}/details?site=${second.siteNumber}`)
     await userEvent.click(await screen.findByRole('button', { name: 'Survey Request' }))
     expect(screen.getByRole('dialog', { name: 'Site Survey Request' })).toHaveTextContent(second.address)
     await submit()
@@ -85,7 +85,8 @@ describe('Site Survey Request', () => {
     expect(
       screen.getByText(`Site survey request sent for ${second.address.split(',')[0]}.`),
     ).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Activity' })).toHaveTextContent(
+    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(
       `Site survey request sent for site ${second.siteNumber}`,
     )
   })

@@ -51,7 +51,7 @@ function watchSaves() {
 
 describe('Add Proposal', () => {
   it('opens from the account page for the site on screen, with the dealer’s defaults', async () => {
-    const { router } = renderRoute(`/accounts/C1000130/overview?site=${siteNumber}`)
+    const { router } = renderRoute(`/accounts/C1000130/details?site=${siteNumber}`)
     await userEvent.click(await screen.findByRole('link', { name: 'Add Proposal' }))
     await screen.findByRole('heading', { level: 1, name: 'Add Proposal' })
     expect(router.state.location.search).toBe(`?site=${siteNumber}`)
@@ -134,7 +134,8 @@ describe('Add Proposal', () => {
     expect(router.state.location.pathname).toBe(`/accounts/C1000130/proposals/${siteNumber}-01`)
     expect(screen.getByRole('heading', { level: 1, name: 'Roof and garage' })).toBeInTheDocument()
     await act(() => router.navigate(`/accounts/C1000130/proposals?site=${siteNumber}`))
-    expect(await screen.findByText(`${siteNumber}-01, Roof and garage`)).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: `${siteNumber}-01` })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: /^Notes/ }))
     expect(screen.getByText('Call before noon')).toBeInTheDocument()
     expect(saved).toEqual([
       expect.objectContaining({

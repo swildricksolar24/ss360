@@ -175,6 +175,8 @@ export const textStyle = {
   /** The same tables on tablets and phones, where they scroll sideways instead. */
   fitTableNarrow: { fontSize: 12 },
   chip: { fontSize: 12.5, fontWeight: 600, lineHeight: '20px' },
+  /** Not in Round 12: the number in a notification badge. */
+  badge: { fontSize: 11.5, fontWeight: 700, lineHeight: 1 },
   button: { fontSize: 14.5, fontWeight: 500, lineHeight: 1.2 },
 } as const
 
@@ -193,6 +195,8 @@ export const size = {
   tableRow: 40,
   tableRowTwoLines: 60,
   tableRowThreeLines: 80,
+  /** Not in Round 12: a tab's count, as a notification badge. */
+  countBadge: 20,
   /** Not in Round 12: a person's photo or a logo on a settings form. */
   photo: 88,
   logoPreviewWidth: 280,
@@ -214,7 +218,9 @@ export const layout = {
   sideNavCollapsedWidth: 72,
   /** Not in Round 12: the Manage Columns panel. */
   sidePanelWidth: 360,
-  /** Not in Round 12: an account's site boxes, about four, before they scroll. */
+  /** Not in Round 12: the dropdown that switches an account's sites. */
+  sitePickerMaxWidth: 520,
+  /** Not in Round 12: its list, about four sites, before it scrolls. */
   siteListMaxHeight: 264,
 } as const
 

@@ -28,6 +28,7 @@ import { installTypes } from './installTypes'
 import { MainServiceFields } from './MainServiceFields'
 import { fromEntries, hasBadEntry, toEntries } from './monthlyUsage'
 import { MonthlyUsageTable } from './MonthlyUsageTable'
+import type { Signee } from './signees'
 import { siteLimits } from './siteLimits'
 import { UsageFields, UtilityFields } from './UtilityFields'
 import { usageOrEstimate, useUtilityChoice, type UtilityChoice } from './useUtilityChoice'
@@ -78,13 +79,6 @@ function check(v: Values, { utility, ratePlan }: UtilityChoice, usage: string): 
   number('desiredOffset', v.desiredOffset, 'Enter a number, like 100')
   number('demandKw', v.demandKw, 'Enter a number, like 8.5')
   return errors
-}
-
-/** Someone on the account who can sign its documents. */
-export interface Signee {
-  name: string
-  email: string
-  title: string | null
 }
 
 export interface ProjectDetailsViewProps {

@@ -1,91 +1,88 @@
 import Box from '@mui/material/Box'
-import { useEffect, useRef } from 'react'
-import { Link as RouterLink } from 'react-router'
+import MenuItem from '@mui/material/MenuItem'
+import TextField from '@mui/material/TextField'
 import type { Site } from '../../api/types'
 import { StatusChip } from '../../components/data'
-import { layout, radius, textStyle } from '../../theme'
+import { layout, textStyle } from '../../theme'
+
+const label = 'Property address'
 
 export interface SitePickerProps {
   sites: Site[]
   /** The site on screen. */
   picked: string
-  /** Where each site's box leads. */
-  linkTo: (siteNumber: string) => string
+  onPick: (siteNumber: string) => void
   /** Marks a site with an order that was sent back. */
   needsYou?: (siteNumber: string) => boolean
 }
 
-/** One box per site. With several sites each box is a link that switches the page to that site. */
-export function SitePicker({ sites, picked, linkTo, needsYou }: SitePickerProps) {
-  const several = sites.length > 1
-  const list = useRef<HTMLUListElement>(null)
-
-  // With a long list, bring the picked site into view without moving the page.
-  useEffect(() => {
-    const box = list.current?.querySelector<HTMLElement>('[aria-current]')
-    if (!list.current || !box) return
-    const frame = list.current.getBoundingClientRect()
-    const rect = box.getBoundingClientRect()
-    if (rect.top < frame.top) list.current.scrollTop -= frame.top - rect.top
-    else if (rect.bottom > frame.bottom) list.current.scrollTop += rect.bottom - frame.bottom
-  }, [picked])
-
+/** The address, then the site's number and status. */
+function SiteLine({ site, needsYou }: { site: Site; needsYou: boolean }) {
   return (
     <Box
-      component="ul"
-      ref={list}
-      aria-label={several ? 'Sites' : 'Site'}
       sx={{
-        listStyle: 'none',
-        m: 0,
-        p: 0.25,
-        display: 'grid',
-        gap: 0.75,
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))', lg: 'minmax(0, 1fr)' },
-        flex: 'none',
-        maxHeight: layout.siteListMaxHeight,
-        overflowY: 'auto',
-        scrollbarWidth: 'thin',
+        display: 'flex',
+        // On a phone the chip goes underneath, so the address keeps the full width.
+        flexDirection: { xs: 'column', sm: 'row' },
+        alignItems: { xs: 'flex-start', sm: 'center' },
+        gap: { xs: 0.5, sm: 1.5 },
+        width: '100%',
+        whiteSpace: 'normal',
       }}
     >
-      {sites.map((s) => {
-        const current = several && s.siteNumber === picked
-        return (
-          <Box component="li" key={s.siteNumber} sx={{ display: 'flex' }}>
-            <Box
-              {...(several && {
-                component: RouterLink,
-                to: linkTo(s.siteNumber),
-                replace: true,
-                'aria-current': current ? 'true' : undefined,
-              })}
-              sx={{
-                flex: 1,
-                minWidth: 0,
-                px: 1.25,
-                py: 1,
-                borderRadius: `${radius.card}px`,
-                border: 1,
-                borderColor: current ? 'secondary.main' : 'divider',
-                bgcolor: current ? 'st.selected' : 'background.paper',
-                color: 'text.primary',
-                textDecoration: 'none',
-                ...(several && !current && { '&:hover': { bgcolor: 'action.hover' } }),
-              }}
-            >
-              <Box sx={textStyle.label}>{s.address.split(',')[0]}</Box>
-              <Box sx={{ ...textStyle.tiny, fontWeight: 400, color: 'text.secondary' }}>
-                {s.siteNumber}, {several ? s.siteStatus : s.type}
-              </Box>
-              {several && needsYou?.(s.siteNumber) && (
-                <Box sx={{ mt: 0.5 }}>
-                  <StatusChip label="Needs you" tone="warning" />
-                </Box>
-              )}
-            </Box>
-          </Box>
-        )
-      })}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ ...textStyle.label, overflowWrap: 'anywhere' }}>{site.address}</Box>
+        <Box sx={{ ...textStyle.tiny, fontWeight: 400, color: 'text.secondary' }}>
+          {site.siteNumber}, {site.siteStatus}
+        </Box>
+      </Box>
+      {needsYou && <StatusChip label="Needs you" tone="warning" />}
     </Box>
+  )
+}
+
+/**
+ * The property the account page is showing. A dropdown when the account has several, which switches
+ * the page to another one; plain text when it has one.
+ */
+export function SitePicker({ sites, picked, onPick, needsYou = () => false }: SitePickerProps) {
+  const shown = sites.find((s) => s.siteNumber === picked)
+  if (!shown) return null
+  if (sites.length === 1)
+    return (
+      <Box>
+        <Box sx={{ ...textStyle.tiny, color: 'text.secondary' }}>{label}</Box>
+        <Box sx={{ mt: 0.25, overflowWrap: 'anywhere' }}>{shown.address}</Box>
+      </Box>
+    )
+  // The closed dropdown only shows one site, so say when a different one is waiting.
+  const others = sites.filter((s) => s.siteNumber !== picked && needsYou(s.siteNumber)).length
+  return (
+    <TextField
+      select
+      fullWidth
+      label={label}
+      value={picked}
+      onChange={(event) => onPick(event.target.value)}
+      helperText={others ? `${others} other ${others === 1 ? 'site needs' : 'sites need'} you` : undefined}
+      sx={{ maxWidth: layout.sitePickerMaxWidth, '& .MuiFormHelperText-root': { color: 'warning.main' } }}
+      slotProps={{
+        select: {
+          renderValue: () => <SiteLine site={shown} needsYou={needsYou(picked)} />,
+          MenuProps: { slotProps: { paper: { sx: { maxHeight: layout.siteListMaxHeight } } } },
+        },
+      }}
+    >
+      {sites.map((s) => (
+        // The focus ring goes inside the row, or the list's edges would cut it off.
+        <MenuItem
+          key={s.siteNumber}
+          value={s.siteNumber}
+          sx={{ '&.Mui-focusVisible, &:focus-visible': { outlineOffset: -3 } }}
+        >
+          <SiteLine site={s} needsYou={needsYou(s.siteNumber)} />
+        </MenuItem>
+      ))}
+    </TextField>
   )
 }

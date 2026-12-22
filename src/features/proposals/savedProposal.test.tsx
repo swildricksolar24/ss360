@@ -109,8 +109,9 @@ describe('Saved proposal', () => {
     expect(screen.getAllByRole('radio')[0]).toBeDisabled()
 
     // The account shows the same.
-    await act(() => router.navigate('/accounts/C1000130/orders?site=130-0030-02'))
+    await act(() => router.navigate('/accounts/C1000130/details?site=130-0030-02'))
     expect(await screen.findByText(/order 130-0030-02-01\. You will hear back/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
     expect(screen.getByText('Proposal 130-0030-02-01 order submitted')).toBeInTheDocument()
   }, 20_000)
 

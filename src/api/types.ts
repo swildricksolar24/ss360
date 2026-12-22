@@ -346,12 +346,14 @@ export interface UserDetail {
 }
 
 export interface AccountFile {
+  id: string
   name: string
   date: string
   type: 'Utility' | 'Archive' | 'Other'
 }
 
 export interface AccountNote {
+  id: string
   type: 'Site Status' | 'Proposal' | 'General'
   proposalNumber: string | null
   note: string
@@ -360,12 +362,14 @@ export interface AccountNote {
 }
 
 export interface ActivityEntry {
+  id: string
   activity: string
   modifiedBy: string
   modifiedOn: string
 }
 
 export interface Contact {
+  id: string
   name: string
   email: string
   phone: string
@@ -373,6 +377,7 @@ export interface Contact {
 }
 
 export interface Referral {
+  id: string
   name: string
   phone: string
   email: string
@@ -381,7 +386,6 @@ export interface Referral {
   modified: string
 }
 
-/** Everything the account page shows: the header, its sites and the eight tabs. */
 export type ProposalSystem = 'Solar + Battery' | 'Solar Only' | 'Battery Only'
 
 /** What a dealer asks the design team for. Answers that don't apply to the system are left empty. */
@@ -411,6 +415,7 @@ export interface NewSurveyRequest {
   attachments: string[]
 }
 
+/** Everything the account page shows: the header, its sites and the eight tabs. */
 export interface AccountDetail {
   account: Account
   sites: Site[]

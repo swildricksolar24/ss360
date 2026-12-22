@@ -94,15 +94,21 @@ describe('Project Details', () => {
       installationAgreement: { signeeEmail: 'marlow.finch@example.com', autoSend: false },
       utilityPacket: { signeeEmail: '', autoSend: true },
     })
-    const facts = screen.getByRole('list', { name: `Site ${siteNumber}` })
-    expect(facts).toHaveTextContent('77 Copper Ridge Ave, Mesa, AZ 85205')
-    expect(facts).toHaveTextContent('12,000 kWh a year')
-    expect(facts).toHaveTextContent('400 AMP')
-    expect(screen.getByRole('list', { name: 'Activity' })).toHaveTextContent(
+    // Every card on the account page has the new answers.
+    const card = (name: string) => screen.getByRole('region', { name })
+    expect(card('Site Address')).toHaveTextContent(/77 Copper Ridge Ave.*Mesa.*85205.*City of Mesa/)
+    expect(card('Utility')).toHaveTextContent('1,000 kWh a month, 12,000 kWh a year')
+    expect(card('MSP + Install Type')).toHaveTextContent(/400 AMP.*400 AMP.*400 AMP.*Flat Roof/)
+    expect(card('HOA Details')).toHaveTextContent(/Yes.*Juniper Flats \(sample\)/)
+    expect(card('Installation Agreement')).toHaveTextContent(/marlow\.finch@example\.com.*DocumentNo$/)
+    expect(card('Utility Packet Agreement')).toHaveTextContent(/Not given.*DocumentYes$/)
+    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(
       `Project details updated for site ${siteNumber}`,
     )
 
     // Opening it again shows what was saved.
+    await userEvent.click(screen.getByRole('tab', { name: 'Details' }))
     await userEvent.click(screen.getByRole('link', { name: 'Edit details' }))
     await screen.findByRole('heading', { level: 1, name: 'Project Details' })
     expect(box(/^Address/)).toHaveValue('77 Copper Ridge Ave')
@@ -167,7 +173,9 @@ describe('Project Details', () => {
       bill: 130,
       demandKw: null,
     })
-    expect(screen.getByRole('list', { name: `Site ${siteNumber}` })).toHaveTextContent('2,000 kWh a year')
+    expect(screen.getByRole('region', { name: 'Utility' })).toHaveTextContent(
+      '2,000 kWh a year, given by month',
+    )
   })
 
   it('asks before leaving with changes: keep editing, or discard', async () => {

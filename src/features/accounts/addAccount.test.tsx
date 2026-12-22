@@ -98,11 +98,14 @@ describe('the Add Account window', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Open account' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
     expect(screen.getByText('No sites yet.')).toBeInTheDocument()
-    expect(screen.getByText('Account created')).toBeInTheDocument()
     const step = screen.getByRole('heading', { level: 3, name: 'Add a site' })
     const region = within(step.closest('section')!)
     await userEvent.click(region.getByRole('button', { name: 'Add Site' }))
     expect(await screen.findByRole('dialog', { name: 'Add New Site' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent('Account created')
   })
 
   it('Add Site saves the account, then goes on to the site form', async () => {

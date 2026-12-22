@@ -752,11 +752,13 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
   const accountProposals = proposals.filter((p) => p.accountNumber === accountNumber)
 
   const files: AccountFile[] = Array.from({ length: n(3) }, (_, i) => ({
+    id: `F${i + 1}`,
     name: ['utility-bill-october.pdf', 'roof-photos.zip', 'signed-agreement.pdf', 'site-survey.pdf'][i],
     date: daysAgo(age + 10 + i * 7),
     type: (['Utility', 'Other', 'Archive', 'Other'] as const)[i],
   }))
   const notes: AccountNote[] = Array.from({ length: n(3) }, (_, i) => ({
+    id: `N${i + 1}`,
     type: accountProposals[i] ? 'Proposal' : 'Site Status',
     proposalNumber: accountProposals[i]?.proposalNumber ?? null,
     note: noteTexts[(i + n(4)) % noteTexts.length],
@@ -764,8 +766,9 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
     modifiedOn: daysAgo(age + 3 + i * 2),
   }))
   const activity: ActivityEntry[] = [
-    { activity: 'Account created', modifiedBy: account.accountRep, modifiedOn: daysAgo(age + 120) },
+    { id: 'A0', activity: 'Account created', modifiedBy: account.accountRep, modifiedOn: daysAgo(age + 120) },
     ...accountProposals.map((p, i) => ({
+      id: `A${i + 1}`,
       activity: `Proposal ${p.proposalNumber} ${p.status === 'Accepted' ? 'accepted' : 'created'}`,
       modifiedBy: account.accountRep,
       modifiedOn: daysAgo(age + 60 - i * 5),
@@ -774,6 +777,7 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
   const contacts: Contact[] = Array.from({ length: n(2) }, (_, i) => {
     const name = `${firstNames[(firstNames.length - 1 - i) % firstNames.length]} ${account.name.split(' ')[1]}`
     return {
+      id: `C${i + 1}`,
       name,
       email: emailFor(name),
       phone: `(602) 555-01${String(50 + i).padStart(2, '0')}`,
@@ -783,6 +787,7 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
   const referrals: Referral[] = Array.from({ length: n(1) }, () => {
     const name = `${firstNames[(Number(accountNumber.slice(1)) + 5) % firstNames.length]} Oakes`
     return {
+      id: 'R1',
       name,
       phone: '(480) 555-0177',
       email: emailFor(name),

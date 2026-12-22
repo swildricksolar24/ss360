@@ -6,6 +6,7 @@ import { QueryState } from '../../components/data'
 import { accountPath } from '../../lib/paths'
 import { siteToOpen } from '../accounts/accountSites'
 import { ProjectDetailsView } from './ProjectDetailsView'
+import { signeesOf } from './signees'
 
 /** /accounts/:accountNumber/details/edit?site=:siteNumber. Picks a site the way the account page does. */
 export function ProjectDetailsPage() {
@@ -26,13 +27,8 @@ export function ProjectDetailsPage() {
   )
 }
 
-function SiteDetails({
-  account: { account, contacts, sites },
-  site,
-}: {
-  account: AccountDetail
-  site: Site
-}) {
+function SiteDetails({ account: whole, site }: { account: AccountDetail; site: Site }) {
+  const { account, sites } = whole
   const save = useSaveProjectDetails(account.accountNumber, site.siteNumber)
   return (
     <QueryState
@@ -44,10 +40,7 @@ function SiteDetails({
           customer={account.name}
           site={site}
           details={details}
-          signees={[
-            { name: account.name, email: account.email, title: account.title },
-            ...contacts.map((c) => ({ name: c.name, email: c.email, title: null })),
-          ]}
+          signees={signeesOf(whole)}
           backTo={accountPath(
             account.accountNumber,
             'details',

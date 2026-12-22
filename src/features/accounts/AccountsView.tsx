@@ -25,7 +25,7 @@ const columns: Column<Account>[] = [
     id: 'number',
     label: 'Account #',
     width: 115,
-    render: (a) => <TableLink to={`/accounts/${a.accountNumber}/overview`}>{a.accountNumber}</TableLink>,
+    render: (a) => <TableLink to={`/accounts/${a.accountNumber}/details`}>{a.accountNumber}</TableLink>,
     sortValue: (a) => a.accountNumber,
     defaultFrozen: true,
   },

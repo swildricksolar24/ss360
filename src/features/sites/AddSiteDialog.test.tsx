@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { FindUtilities } from '../../api/sites'
@@ -138,7 +138,7 @@ describe('Add New Site', () => {
     const account = accounts.find((a) => a.siteCount === 1 && a.status === 'Active')!
     const first = sites.find((s) => s.accountNumber === account.accountNumber)!
     const added = first.siteNumber.replace(/-01$/, '-02')
-    const { router } = renderRoute(`/accounts/${account.accountNumber}/overview`)
+    const { router } = renderRoute(`/accounts/${account.accountNumber}/details`)
     await userEvent.click(await screen.findByRole('button', { name: 'Add Site' }))
     await fillAddress()
     await fill(/^Unit/, '4')
@@ -149,14 +149,17 @@ describe('Add New Site', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(router.state.location.search).toBe(`?site=${added}`)
     expect(screen.getByText('410 Palo Verde Ln Unit 4 added.')).toBeInTheDocument()
-    const picker = screen.getByRole('list', { name: 'Sites' })
-    expect(within(picker).getAllByRole('link')).toHaveLength(2)
-    await waitFor(() =>
-      expect(within(picker).getByRole('link', { name: /410 Palo Verde Ln/ })).toHaveAttribute('aria-current'),
+    const picker = await screen.findByRole('combobox', { name: /^Property address/ })
+    await waitFor(() => expect(picker).toHaveTextContent('410 Palo Verde Ln'))
+    await userEvent.click(picker)
+    expect(screen.getAllByRole('option')).toHaveLength(2)
+    await userEvent.keyboard('{Escape}')
+    expect(screen.getByRole('region', { name: /^Site 410 Palo Verde Ln/ })).toHaveTextContent(added)
+    expect(await screen.findByRole('region', { name: 'Site Address' })).toHaveTextContent(
+      /Address410 Palo Verde LnUnit #4CityTempeStateArizonaZip85282/,
     )
-    const facts = screen.getByRole('list', { name: `Site ${added}` })
-    expect(facts).toHaveTextContent('410 Palo Verde Ln Unit 4, Tempe, AZ 85282')
-    expect(facts).toHaveTextContent('12,000 kWh a year')
-    expect(screen.getByRole('list', { name: 'Activity' })).toHaveTextContent(`Site ${added} added`)
+    expect(screen.getByRole('region', { name: 'Utility' })).toHaveTextContent('12,000 kWh a year')
+    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(`Site ${added} added`)
   })
 })

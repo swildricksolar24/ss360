@@ -97,6 +97,12 @@ export const theme = createTheme({
     MuiIconButton: {
       styleOverrides: { root: { borderRadius: radius.control } },
     },
+    // MUI's own focus color is the button green, which is too dark to read on a dark card.
+    MuiFormLabel: {
+      styleOverrides: {
+        root: ({ theme }) => ({ '&.Mui-focused:not(.Mui-error)': { color: st(theme).accent } }),
+      },
+    },
     MuiOutlinedInput: {
       styleOverrides: {
         root: ({ theme }) => ({

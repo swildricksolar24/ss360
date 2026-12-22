@@ -24,7 +24,7 @@ Never paste real customer data here. Describe the shape, e.g. "phone, US format"
 | Chat      | separate app on a `-chat` subdomain, opened from the top-bar chat icon        | `/chat`      | Not in the Dealer sidebar                                                 |
 | Requests  | opened from the account page ("Design Request")                               | `/requests`  | Not in the Dealer sidebar; the Design Request dialog is designed in Figma |
 | Orders    | `/salesOrdersList`                                                            | `/orders`    | Mapped; built                                                             |
-| Accounts  | `/manageAccounts`, `/accountSetup/:acct/site/:site/lead`                      | `/accounts`  | Mapped; list and account page built (forms next)                          |
+| Accounts  | `/manageAccounts`, `/accountSetup/:acct/site/:site/lead`                      | `/accounts`  | Built: list, account page with its eight tabs, and forms                  |
 | Sites     | `/siteList`                                                                   | `/sites`     | Mapped; built                                                             |
 | Proposals | `/proposalList`, `/manageSalesProposal/account/:acct/site/:site/proposal/:id` | `/proposals` | Mapped; built                                                             |
 | Sales     | `/commissionList`                                                             | `/sales`     | Mapped; built                                                             |
@@ -285,6 +285,8 @@ Project Details has no always-visible Save: a Save button appears after the firs
 | Activity Log | `/activity`  | Activity, Modified By, Modified On                                                                      |                                                |
 | Contacts     | `/contacts`  | Name, Email, Phone, Modified                                                                            | Add Contact                                    |
 | Referrals    | `/referral`  | Name, Phone, Email, Relation, Type, Modified                                                            | Add Referral                                   |
+
+Proposals has a status filter (All, Active, Expired, Canceled, Hidden), and so does Orders (All, Active, Canceled, Hold). Both start on Active. By the site's code, files, notes and activity are saved per site, and referrals per account.
 
 Each tab title shows a count, e.g. "Notes (n)". Empty tables show "No data found".
 

@@ -133,7 +133,7 @@ describe('Design Request', () => {
   })
 
   it('returns to the button that opened it after discarding', async () => {
-    renderRoute(`/accounts/${accounts[0].accountNumber}/overview`)
+    renderRoute(`/accounts/${accounts[0].accountNumber}/details`)
     const opener = await screen.findByRole('button', { name: 'Design Request' })
     await userEvent.click(opener)
     await userEvent.click(screen.getByRole('radio', { name: 'Solar Only' }))
@@ -146,13 +146,14 @@ describe('Design Request', () => {
   it('opens for the site on screen, and the account shows it was sent', async () => {
     const account = accounts.find((a) => a.siteCount === 3)!
     const second = sites.filter((s) => s.accountNumber === account.accountNumber)[1]
-    renderRoute(`/accounts/${account.accountNumber}/overview?site=${second.siteNumber}`)
+    renderRoute(`/accounts/${account.accountNumber}/details?site=${second.siteNumber}`)
     await userEvent.click(await screen.findByRole('button', { name: 'Design Request' }))
     expect(screen.getByRole('dialog', { name: 'Design Request' })).toHaveTextContent(second.address)
     await submit()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByText(`Design request sent for ${second.address.split(',')[0]}.`)).toBeInTheDocument()
-    expect(screen.getByRole('list', { name: 'Activity' })).toHaveTextContent(
+    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(
       `Design request sent for site ${second.siteNumber}`,
     )
   })

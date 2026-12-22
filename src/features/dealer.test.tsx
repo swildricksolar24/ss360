@@ -1,8 +1,16 @@
-import { fireEvent, act, screen, within } from '@testing-library/react'
+import { fireEvent, act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { accounts, dashboard, orders, salesReport, users } from '../mocks/data/dealer'
+import {
+  accountDetail,
+  accounts,
+  dashboard,
+  orders,
+  proposals,
+  salesReport,
+  users,
+} from '../mocks/data/dealer'
 import { formatDollars } from '../lib/format'
 import { server } from '../mocks/node'
 import { renderRoute } from '../test/renderRoute'
@@ -44,7 +52,7 @@ describe('Dealer dashboard', () => {
   })
 
   it('says when a form is not rebuilt yet', async () => {
-    renderRoute('/accounts/C1000130/overview')
+    renderRoute('/accounts/C1000130/details')
     await userEvent.click(await screen.findByRole('button', { name: 'STF Credit Check' }))
     expect(await screen.findByText(/"STF Credit Check" is being rebuilt/)).toBeInTheDocument()
   })
@@ -70,7 +78,7 @@ describe('Accounts', () => {
     expect(bodyRows(table)).toHaveLength(1)
     await userEvent.click(within(table).getByRole('link', { name: target.accountNumber }))
 
-    expect(router.state.location.pathname).toBe(`/accounts/${target.accountNumber}/overview`)
+    expect(router.state.location.pathname).toBe(`/accounts/${target.accountNumber}/details`)
     expect(await screen.findByRole('heading', { level: 1, name: target.name })).toBeInTheDocument()
   })
 
@@ -124,42 +132,154 @@ describe('Table checkboxes', () => {
 describe('Account page', () => {
   const account = accounts[0]
 
-  it('shows every section on one page, with a menu that links to each', async () => {
+  it('opens on Details, with the live portal tabs and their counts', async () => {
     const { router } = renderRoute(`/accounts/${account.accountNumber}`)
     expect(await screen.findByRole('heading', { level: 1, name: account.name })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/overview`)
+    expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/details`)
     expect(screen.getByText(new RegExp(account.email))).toBeInTheDocument()
-    for (const name of [
-      'Where it stands',
-      /^Proposals/,
-      /^Orders/,
-      'Site and utility',
-      /^Files and notes/,
-      /^Activity/,
-      'Contacts and referrals',
-    ])
+    expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(8)
+    expect(screen.getByRole('tabpanel', { name: 'Details' })).toBeInTheDocument()
+    for (const name of ['Where it stands', 'Site'])
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
-    for (const name of ['Notes', 'Files', 'Contacts', 'Referrals']) {
-      expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument()
-      expect(screen.getByRole('list', { name })).toBeInTheDocument()
-    }
     expect(screen.getByRole('list', { name: 'Progress' })).toBeInTheDocument()
 
-    const menu = screen.getByRole('navigation', { name: 'Account sections' })
-    const requests = screen.getByRole('group', { name: 'Requests' })
+    const requests = screen.getByRole('group', { name: 'Account actions' })
+    expect(within(requests).getByRole('link', { name: 'Add Proposal' })).toBeInTheDocument()
     for (const name of ['Design Request', 'Survey Request', 'STF Credit Check', 'Add Site'])
       expect(within(requests).getByRole('button', { name })).toBeInTheDocument()
-    expect(within(menu).queryByRole('button')).not.toBeInTheDocument()
-    await userEvent.click(within(menu).getByRole('link', { name: /^Activity/ }))
-    expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/activity`)
-    expect(within(menu).getByRole('link', { name: /^Activity/ })).toHaveAttribute('aria-current', 'location')
-    expect(screen.getByText(/Account created/)).toBeInTheDocument()
   })
 
-  it('sends the old tab addresses to their section', async () => {
-    const { router } = renderRoute(`/accounts/${account.accountNumber}/referrals`)
-    expect(await screen.findByRole('heading', { level: 1, name: account.name })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/people`)
+  it('shows the site in the live portal Details cards, and says what is missing', async () => {
+    renderRoute('/accounts/C1000130/details?site=130-0030-02')
+    const address = await screen.findByRole('region', { name: 'Site Address' })
+    expect(address).toHaveTextContent('6042 Agave Trl')
+    expect(address).toHaveTextContent('CountyNot given')
+    const cards = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(cards).toEqual([
+      'Where it stands6042 Agave Trl',
+      'Site6042 Agave Trl',
+      'Site Address',
+      'Utility',
+      'MSP + Install Type',
+      'HOA Details',
+      'Installation Agreement',
+      'Utility Packet Agreement',
+    ])
+    await userEvent.click(screen.getByRole('combobox', { name: /^Property address/ }))
+    await userEvent.click(await screen.findByRole('option', { name: /3318 Cholla St/ }))
+    await waitFor(() =>
+      expect(screen.getByRole('region', { name: 'Site Address' })).toHaveTextContent('3318 Cholla St'),
+    )
+  })
+
+  it('offers to try again when the site details do not load', async () => {
+    server.use(
+      http.get('/api/accounts/:account/sites/:site/details', () => new HttpResponse(null, { status: 500 })),
+    )
+    renderRoute(`/accounts/${account.accountNumber}/details`)
+    expect(
+      await screen.findByText(/Couldn't load this site's details/, {}, { timeout: 3000 }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit details' })).toBeInTheDocument()
+  })
+
+  it('shows one table for each of the other tabs', async () => {
+    const detail = accountDetail(account.accountNumber)!
+    const { router } = renderRoute(`/accounts/${account.accountNumber}/details`)
+    await screen.findByRole('tablist')
+    const expected = [
+      [
+        'proposals',
+        'Proposals',
+        'Proposal #, Type, kW (DC), Panel, Panel Qty, Battery, Battery Qty, Status, Design Status, Last Modified',
+      ],
+      [
+        'orders',
+        'Orders',
+        'Proposal #, Type, Plan Name, Submitted On, Document Status, Engineering Status, Order Status',
+      ],
+      ['files', 'Files', 'Name, Date, Type'],
+      ['notes', 'Notes', 'Type, Proposal #, Note, Created by, Modified On'],
+      ['activity', 'Activity Log', 'Activity, Modified By, Modified On'],
+      ['contacts', 'Contacts', 'Name, Email, Phone, Modified'],
+      ['referrals', 'Referrals', 'Name, Phone, Email, Relation, Type, Modified'],
+    ] as const
+    for (const [id, name, columns] of expected) {
+      const tab = screen.getByRole('tab', { name: new RegExp(`^${name} \\(${detail[id].length}\\)`) })
+      await userEvent.click(tab)
+      expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/${id}`)
+      expect(tab).toHaveAttribute('aria-selected', 'true')
+      const [table, ...others] = screen.getAllByRole('table')
+      expect(others).toHaveLength(0)
+      expect(table).toHaveAccessibleName(name)
+      expect(
+        within(table)
+          .getAllByRole('columnheader')
+          .map((h) => h.textContent)
+          .join(', '),
+      ).toBe(columns)
+    }
+    expect(screen.queryByText('Where it stands')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['overview', 'details', 'Details'],
+    ['people', 'contacts', 'Contacts'],
+    ['nonsense', 'details', 'Details'],
+  ])('sends /%s to /%s', async (old, now, title) => {
+    const { router } = renderRoute(`/accounts/${account.accountNumber}/${old}`)
+    expect(await screen.findByRole('tab', { name: new RegExp(`^${title}`) })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/${now}`)
+  })
+
+  it('hides canceled proposals until they are asked for', async () => {
+    const canceled = proposals.find((p) => p.status === 'Canceled' && p.siteNumber.startsWith('130-'))!
+    renderRoute(`/accounts/${canceled.accountNumber}/proposals?site=${canceled.siteNumber}`)
+    const link = () => screen.queryByRole('link', { name: canceled.proposalNumber })
+    const show = async (option: string) => {
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Status' }))
+      await userEvent.click(await screen.findByRole('option', { name: option }))
+    }
+    await screen.findByRole('table', { name: 'Proposals' })
+    expect(link()).not.toBeInTheDocument()
+    await show('Canceled')
+    expect(link()).toBeInTheDocument()
+    expect(bodyRows(screen.getByRole('table', { name: 'Proposals' }))).toHaveLength(1)
+    await show('All')
+    expect(bodyRows(screen.getByRole('table', { name: 'Proposals' }))).toHaveLength(2)
+  })
+
+  it('filters files by type', async () => {
+    const files = accountDetail('C1000130')!.files
+    renderRoute('/accounts/C1000130/files')
+    const table = await screen.findByRole('table', { name: 'Files' })
+    expect(bodyRows(table)).toHaveLength(files.length)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Utility' }))
+    expect(bodyRows(table)).toHaveLength(files.filter((f) => f.type === 'Utility').length)
+  })
+
+  it('says so when a tab has nothing in it, but not when a search finds nothing', async () => {
+    const empty = accounts.find((a) => accountDetail(a.accountNumber)!.orders.length === 0)!
+    renderRoute(`/accounts/${empty.accountNumber}/orders`)
+    expect(await screen.findByText(/^No orders yet/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search activity log' }), 'zzz')
+    expect(screen.getByText('No data found')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['files', 'Add File'],
+    ['notes', 'Add Note'],
+    ['contacts', 'Add Contact'],
+    ['referrals', 'Add Referral'],
+  ])('%s has %s, which is still to come', async (tab, label) => {
+    renderRoute(`/accounts/${account.accountNumber}/${tab}`)
+    await userEvent.click(await screen.findByRole('button', { name: label }))
+    expect(await screen.findByText(new RegExp(`"${label}" is being rebuilt`))).toBeInTheDocument()
   })
 
   it('leads with an order that needs changes', async () => {
@@ -168,6 +288,7 @@ describe('Account page', () => {
     expect(
       await screen.findByRole('heading', { level: 3, name: 'The order needs changes' }),
     ).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /^Orders .*needs changes/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See the order' })).toHaveAttribute(
       'href',
       `/accounts/${order.accountNumber}/proposals/${order.proposalNumber}`,

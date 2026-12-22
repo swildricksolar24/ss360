@@ -53,7 +53,7 @@ export function AddAccountButton({ startIcon }: { startIcon?: ReactNode }) {
           findUtilities={findUtilities}
           onSubmit={async (values) => {
             const site = await addSite.mutateAsync(values)
-            void navigate(accountPath(siteFor.accountNumber, 'overview', site.siteNumber), {
+            void navigate(accountPath(siteFor.accountNumber, 'details', site.siteNumber), {
               state: { notice: `${siteFor.name} was added, with a site.` },
             })
           }}
@@ -74,7 +74,7 @@ export function AddAccountButton({ startIcon }: { startIcon?: ReactNode }) {
               size="small"
               color="inherit"
               component={RouterLink}
-              to={accountPath(added.accountNumber, 'overview')}
+              to={accountPath(added.accountNumber, 'details')}
             >
               Open account
             </Button>

@@ -86,9 +86,15 @@ const current = (account: Account): Account => ({
 })
 
 export function addActivity(account: Account, activity: string) {
+  const earlier = newActivity.get(account.accountNumber) ?? []
   newActivity.set(account.accountNumber, [
-    ...(newActivity.get(account.accountNumber) ?? []),
-    { activity, modifiedBy: current(account).accountRep, modifiedOn: new Date().toISOString() },
+    ...earlier,
+    {
+      id: `new-${earlier.length}`,
+      activity,
+      modifiedBy: current(account).accountRep,
+      modifiedOn: new Date().toISOString(),
+    },
   ])
 }
 
@@ -96,9 +102,11 @@ export function addActivity(account: Account, activity: string) {
 export function addNote({ accountNumber }: Account, note: string, proposalNumber: string) {
   if (!note) return
   const { name, email } = signedInUser()
+  const earlier = newNotes.get(accountNumber) ?? []
   newNotes.set(accountNumber, [
-    ...(newNotes.get(accountNumber) ?? []),
+    ...earlier,
     {
+      id: `new-${earlier.length}`,
       type: 'Proposal',
       proposalNumber,
       note,
