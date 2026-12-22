@@ -43,7 +43,7 @@ function formatSize(bytes: number) {
 
 /**
  * Drop files on the box or click it to browse; each file is listed under it with a remove button.
- * Too-large files and files over the limit are left out, with a message saying why.
+ * Files of another type, too-large files and files over the limit are left out, with a message saying why.
  */
 export function AttachmentDropzone({
   label,
@@ -66,16 +66,25 @@ export function AttachmentDropzone({
   const [rejected, setRejected] = useState<string>()
   const message = error ?? rejected
 
+  // The browse window filters by type, but dropped files can be anything.
+  const allowed = accept?.split(',').map((type) => type.trim().toLowerCase())
+  const isAllowed = (name: string) =>
+    !allowed || allowed.some((type) => !type.startsWith('.') || name.toLowerCase().endsWith(type))
+
   function addFiles(list: FileList | null) {
     if (!list?.length) return
     const incoming = Array.from(list)
     const limit = maxSizeMb ? maxSizeMb * 1024 * 1024 : Infinity
-    const tooBig = incoming.filter((f) => f.size > limit)
+    const wrongType = incoming.filter((f) => !isAllowed(f.name))
+    const usable = incoming.filter((f) => isAllowed(f.name))
+    const tooBig = usable.filter((f) => f.size > limit)
     let next = [
       ...files,
-      ...incoming.filter((f) => f.size <= limit).map((f) => ({ name: f.name, size: f.size })),
+      ...usable.filter((f) => f.size <= limit).map((f) => ({ name: f.name, size: f.size })),
     ]
     let problem: string | undefined
+    if (wrongType.length)
+      problem = `${wrongType.map((f) => f.name).join(', ')} ${wrongType.length === 1 ? "isn't a file type" : "aren't file types"} we can take.`
     if (tooBig.length) {
       problem = `${tooBig.map((f) => f.name).join(', ')} ${tooBig.length === 1 ? 'is' : 'are'} over ${maxSizeMb} MB.`
     }
@@ -141,7 +150,7 @@ export function AttachmentDropzone({
           or drag and drop them here
         </Typography>
         {helperText && (
-          <Typography id={hintId} variant="body2" color="text.secondary">
+          <Typography id={hintId} variant="body2" color="textSecondary">
             {helperText}
           </Typography>
         )}
@@ -192,7 +201,7 @@ export function AttachmentDropzone({
                 <Typography variant="subtitle1" noWrap>
                   {file.name}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="textSecondary">
                   {formatSize(file.size)}
                 </Typography>
               </Box>

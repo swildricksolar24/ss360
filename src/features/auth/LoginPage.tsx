@@ -9,13 +9,8 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import { AuthCard, AuthLayout, AuthLinks } from './AuthLayout'
 import { EmailField, PasswordField } from './AuthFields'
 import { emailProblem } from './authRules'
-import {
-  sampleAccounts,
-  type TypedEmailState,
-  type LoginPrefill,
-  type PasswordChangedState,
-  type SignInState,
-} from './sampleAccounts'
+import type { LoginPrefill, PasswordChangedState, TypedEmailState } from './sampleAccounts'
+import { rememberUser } from './signedInUser'
 
 /**
  * Login form, with the live portal's fields (Email, Password, Remember Me, Forgot password), plus
@@ -46,11 +41,8 @@ function LoginForm({ prefill, passwordChanged }: Partial<LoginPrefill & Password
     const problem = emailProblem(email)
     setEmailError(problem)
     if (problem || !ready) return
-    // A sample account's name lets the dashboard greet it; any other email signs in unnamed.
-    const sample = sampleAccounts.find((a) => a.email === email.trim().toLowerCase())
-    navigate('/dashboard', {
-      state: { email: email.trim(), name: sample?.name, role: sample?.role } satisfies SignInState,
-    })
+    rememberUser(email.trim())
+    navigate('/dashboard')
   }
 
   return (
@@ -90,7 +82,7 @@ function LoginForm({ prefill, passwordChanged }: Partial<LoginPrefill & Password
         >
           Forgot password?
         </Link>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="body2" color="textSecondary">
           New to Solar Suite 360?{' '}
           <Link
             component={RouterLink}

@@ -70,6 +70,7 @@ export function SideNav() {
         borderRight: 1,
         borderColor: 'divider',
         display: 'flex',
+        displayPrint: 'none',
         flexDirection: 'column',
       }}
     >

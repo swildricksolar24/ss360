@@ -30,6 +30,7 @@ const tones: Record<string, StatusTone> = {
   Invalid: 'error',
   Canceled: 'error',
   Lost: 'error',
+  Locked: 'error',
 }
 
 /** Round 12 chip colors: green tint for done, green outline for in flight, orange for waiting. */

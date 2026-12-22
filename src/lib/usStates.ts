@@ -52,3 +52,12 @@ export const usStates = [
   'Wisconsin',
   'Wyoming',
 ]
+
+/** Two-letter postal codes, in the same order. */
+const codes =
+  'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(
+    ' ',
+  )
+
+/** "AZ" for "Arizona". */
+export const stateCode = (name: string) => codes[usStates.indexOf(name)] ?? name

@@ -125,7 +125,7 @@ export function RadioCards({
                     id={descriptionId}
                     variant="body2"
                     component="span"
-                    color="text.secondary"
+                    color="textSecondary"
                     sx={{ display: 'block' }}
                   >
                     {option.description}

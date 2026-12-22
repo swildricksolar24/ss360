@@ -7,7 +7,8 @@ export interface FieldGridProps {
   columns?: 1 | 2 | 3
 }
 
-const repeat = (n: number) => (n === 1 ? '1fr' : `repeat(${n}, minmax(0, 1fr))`)
+/** The 0 keeps wide content, like a table, from stretching its column past the screen. */
+const repeat = (n: number) => `repeat(${n}, minmax(0, 1fr))`
 
 /**
  * Lays fields out in 1 column on phones, 2 from the `sm` breakpoint (600px) and 3 from `lg`

@@ -3,17 +3,37 @@ import ArrowBack from '@mui/icons-material/ArrowBack'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Link from '@mui/material/Link'
+import Snackbar from '@mui/material/Snackbar'
+import type { Theme } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link as RouterLink } from 'react-router'
-import type { AccountDetail, DocumentStatus, Proposal } from '../../api/types'
-import { ListBox, ListRow, SectionTitle, StatusChip, useNotYetBuilt } from '../../components/data'
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
+import type { FindUtilities } from '../../api/sites'
+import type {
+  AccountDetail,
+  DocumentStatus,
+  NewDesignRequest,
+  NewSite,
+  NewSurveyRequest,
+  Proposal,
+  Site,
+} from '../../api/types'
+import { RowList, ListRow, SectionTitle, StatusChip, useNotYetBuilt } from '../../components/data'
+import { visuallyHiddenSx } from '../../components/form/fieldLayout'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
-import { radius, textStyle } from '../../theme'
+import { accountPath, newProposalPath, proposalPath, projectDetailsPath } from '../../lib/paths'
+import { layout, radius, textStyle } from '../../theme'
+import { DesignRequestDialog } from '../requests/DesignRequestDialog'
+import { SurveyRequestDialog } from '../requests/SurveyRequestDialog'
+import { AddSiteDialog } from '../sites/AddSiteDialog'
+import { siteDetail, siteNeedsYou } from './accountSites'
 import { accountStages, mainProposal, nextStep, type StageState } from './accountStatus'
 import { accountSections, type AccountSection } from './accountTabs'
+import { SitePicker } from './SitePicker'
 
-const requestForms = ['Design Request', 'Survey Request', 'STF Credit Check', 'Add Site']
+/** Request forms still to be rebuilt. */
+const comingRequests = ['STF Credit Check']
 
 /** Round 12 progress bar colors. */
 const stageColor: Record<StageState, { bar: string; text: string }> = {
@@ -33,6 +53,15 @@ const muted = (text: ReactNode) => (
     {text}
   </Box>
 )
+
+/** The page's white cards: the section menu, the contact details, and one for each section. */
+const card = {
+  bgcolor: 'background.paper',
+  border: 1,
+  borderColor: 'divider',
+  borderRadius: `${radius.card}px`,
+}
+const cardPadding = { xs: 2, sm: 3 }
 
 const menuLabel = { ...textStyle.tiny, color: 'text.secondary', px: 1.5, mt: 2, mb: 0.5 }
 
@@ -76,7 +105,15 @@ function Section(props: {
       component="section"
       id={`sec-${props.id}`}
       aria-labelledby={`sec-${props.id}-title`}
-      sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, scrollMarginTop: { xs: 84, lg: 16 } }}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.25,
+        ...card,
+        p: cardPadding,
+        // Lands level with the menu card, or just under the sticky links on small screens.
+        scrollMarginTop: { xs: 74, lg: 24 },
+      }}
     >
       <SectionTitle id={`sec-${props.id}-title`} title={props.title} aside={props.aside} help={props.help} />
       {props.children}
@@ -88,22 +125,52 @@ export interface AccountViewProps {
   detail: AccountDetail
   /** The section the address points to; the page scrolls there. */
   section: AccountSection
+  /** The site on screen, for accounts with more than one. */
+  siteNumber: string
+  /** Sends a design request for one of the sites. */
+  onDesignRequest: (request: NewDesignRequest) => Promise<void>
+  /** Asks for a survey of one of the sites. */
+  onSurveyRequest: (request: NewSurveyRequest) => Promise<void>
+  findUtilities: FindUtilities
+  /** Adds a site to the account and returns it. */
+  onAddSite: (site: NewSite) => Promise<Site>
 }
 
 /**
  * One account as Round 12's single long page: a section menu on the left, then where the account
  * stands, its proposals, orders, site, files and notes, activity, and people. Each section has its
- * own address (/accounts/:account/:section), so a link lands on it.
+ * own address (/accounts/:account/:section), so a link lands on it. An
+ * account with several sites shows one at a time; the site boxes switch between them.
  */
-export function AccountView({ detail, section }: AccountViewProps) {
+export function AccountView({
+  detail: whole,
+  section,
+  siteNumber,
+  onDesignRequest,
+  onSurveyRequest,
+  findUtilities,
+  onAddSite,
+}: AccountViewProps) {
+  const detail = siteDetail(whole, siteNumber)
   const { account, sites } = detail
+  const several = whole.sites.length > 1
+  const siteAddress = sites[0]?.address.split(',')[0]
+  const wide = useMediaQuery((theme: Theme) => theme.breakpoints.up('lg'), { noSsr: true })
   const { show, notice } = useNotYetBuilt()
+  const [requesting, setRequesting] = useState<'design' | 'survey' | 'site' | null>(null)
+  const navigate = useNavigate()
+  const location = useLocation()
+  // A page that was just left can hand over a message, e.g. "Project details saved."
+  const handedOver = (location.state as { notice?: string } | null)?.notice
+  const [done, setDone] = useState<string | null>(handedOver ?? null)
   // The section being read. It starts at the one the address names and follows the scroll.
   const [spied, setSpied] = useState<{ from: AccountSection; id: AccountSection } | null>(null)
   const spy = spied?.from === section ? spied.id : section
   const [allActivity, setAllActivity] = useState(false)
   const top = useRef<HTMLDivElement>(null)
-  const base = `/accounts/${account.accountNumber}`
+  const landed = useRef(false)
+  const pathTo = (id: AccountSection, site = siteNumber) =>
+    accountPath(account.accountNumber, id, several ? site : undefined)
 
   const next = nextStep(detail)
   const stages = accountStages(detail)
@@ -120,11 +187,19 @@ export function AccountView({ detail, section }: AccountViewProps) {
     people: { n: detail.contacts.length + detail.referrals.length },
   }
 
-  // Land on the section the address names. The top section scrolls back to the page title.
+  // Shown once: reloading the page shouldn't bring the message back.
+  useEffect(() => {
+    if (handedOver) void navigate(location.pathname + location.search, { replace: true })
+  }, [handedOver, navigate, location.pathname, location.search])
+
+  // Land on the section the address names, also after switching sites. The top section scrolls back
+  // to the page title. Opening the page jumps there: a smooth scroll aims while fonts are still
+  // loading, and stops short once the text wraps differently.
   useEffect(() => {
     const el = section === 'overview' ? top.current : document.getElementById(`sec-${section}`)
-    el?.scrollIntoView?.({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' })
-  }, [section])
+    el?.scrollIntoView?.({ behavior: landed.current && !reduceMotion() ? 'smooth' : 'auto', block: 'start' })
+    landed.current = true
+  }, [section, siteNumber])
 
   // Highlight the section being read: the last one whose heading has scrolled past the top band.
   useEffect(() => {
@@ -170,7 +245,13 @@ export function AccountView({ detail, section }: AccountViewProps) {
               }
               tone={p.status === 'Accepted' ? 'success' : undefined}
             />
-            <Button size="small" variant="outlined" onClick={() => show('Proposal')}>
+            <Button
+              size="small"
+              variant="outlined"
+              component={RouterLink}
+              to={proposalPath(p)}
+              aria-label={`View proposal ${p.proposalNumber}`}
+            >
               View
             </Button>
           </>
@@ -195,35 +276,47 @@ export function AccountView({ detail, section }: AccountViewProps) {
     return rows
   }
 
+  // Switching keeps the section being read, so the sites are easy to compare.
+  const picker = (
+    <SitePicker
+      sites={whole.sites}
+      picked={siteNumber}
+      linkTo={(site) => pathTo(spy, site)}
+      needsYou={(site) => siteNeedsYou(whole, site)}
+    />
+  )
+
   return (
     <Box
       ref={top}
       sx={{
         scrollMarginTop: 24,
         display: 'grid',
-        gap: { xs: 2, lg: 4 },
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: '220px minmax(0, 1fr)' },
+        gap: { xs: 2, lg: 3 },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: '240px minmax(0, 1fr)' },
         alignItems: 'start',
         maxWidth: 1180,
       }}
     >
-      {/* Round 12's second menu: back, the account, its sections, its site and its requests. */}
+      {/* Round 12's second menu: back, the account, its site(s) and its sections. */}
       <Box
         component="nav"
         aria-label="Account sections"
         sx={{
+          ...card,
           position: 'sticky',
-          top: 0,
+          // Small screens: right under the top bar, so nothing shows above it (the page has 24px on top).
+          top: { xs: -24, lg: 0 },
           zIndex: 2,
-          bgcolor: { xs: 'background.default', lg: 'transparent' },
-          borderBottom: { xs: 1, lg: 0 },
-          borderColor: 'divider',
-          py: { xs: 1, lg: 0 },
+          p: 1,
+          // As tall as the window allows: below the top bar, with the page's 24px above and below.
+          maxHeight: { lg: `calc(100vh - ${layout.topBarHeight + 48}px)` },
+          overflowY: { lg: 'auto' },
           display: 'flex',
           flexDirection: { xs: 'row', lg: 'column' },
-          gap: 0.5,
-          overflowX: { xs: 'auto', lg: 'visible' },
-          scrollbarWidth: 'none',
+          gap: { xs: 0.5, lg: 0.25 },
+          overflowX: { xs: 'auto', lg: 'hidden' },
+          scrollbarWidth: { xs: 'none', lg: 'thin' },
         }}
       >
         <Link
@@ -250,6 +343,12 @@ export function AccountView({ detail, section }: AccountViewProps) {
             Account {account.accountNumber}
           </Box>
         </Box>
+        {wide && whole.sites.length > 0 && (
+          <Box sx={{ flex: 'none', mb: 1 }}>
+            <Box sx={{ ...menuLabel, mt: 0 }}>{several ? 'Sites' : 'Site'}</Box>
+            {picker}
+          </Box>
+        )}
         {accountSections.map((s) => {
           const c = counts[s.id]
           const current = spy === s.id
@@ -257,7 +356,7 @@ export function AccountView({ detail, section }: AccountViewProps) {
             <Box
               key={s.id}
               component={RouterLink}
-              to={`${base}/${s.id}`}
+              to={pathTo(s.id)}
               replace
               aria-current={current ? 'location' : undefined}
               sx={{
@@ -265,7 +364,7 @@ export function AccountView({ detail, section }: AccountViewProps) {
                 display: 'flex',
                 alignItems: 'center',
                 gap: 1,
-                minHeight: 40,
+                minHeight: { xs: 40, lg: 36 },
                 px: 1.5,
                 borderRadius: `${radius.control}px`,
                 textDecoration: 'none',
@@ -300,53 +399,24 @@ export function AccountView({ detail, section }: AccountViewProps) {
             </Box>
           )
         })}
-        <Box sx={{ display: { xs: 'none', lg: 'flex' }, flexDirection: 'column', gap: 0.5 }}>
-          <Box sx={menuLabel}>{sites.length > 1 ? 'Sites' : 'Site'}</Box>
-          {sites.map((s) => (
-            <Box
-              key={s.siteNumber}
-              sx={{
-                mx: 0.25,
-                px: 1.5,
-                py: 1.25,
-                borderRadius: `${radius.card}px`,
-                bgcolor: 'background.paper',
-                border: 1,
-                borderColor: 'divider',
-              }}
-            >
-              <Box sx={{ ...textStyle.label }}>{s.address.split(',')[0]}</Box>
-              <Box sx={{ ...textStyle.tiny, fontWeight: 400, color: 'text.secondary' }}>
-                {s.siteNumber}, {s.type}
-              </Box>
-            </Box>
-          ))}
-          <Box sx={menuLabel}>Requests</Box>
-          {requestForms.map((f) => (
-            <Button
-              key={f}
-              onClick={() => show(f)}
-              sx={{
-                justifyContent: 'flex-start',
-                minHeight: 40,
-                px: 1.5,
-                color: 'st.soft',
-                ...textStyle.small,
-                fontWeight: 500,
-              }}
-            >
-              {f}
-            </Button>
-          ))}
-        </Box>
       </Box>
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3.5, minWidth: 0 }}>
-        <Box component="header" sx={{ display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0 }}>
+        <Box
+          component="header"
+          sx={{
+            ...card,
+            p: cardPadding,
+            display: 'flex',
+            alignItems: 'flex-start',
+            flexWrap: 'wrap',
+            gap: 2,
+          }}
+        >
           <Box sx={{ flex: '1 1 300px', minWidth: 0 }}>
             <Typography variant="h1">{account.name}</Typography>
             <Typography sx={{ color: 'st.soft', mt: 0.5, overflowWrap: 'anywhere' }}>
-              {account.email} · {account.phone}
+              {[account.email, account.phone].filter(Boolean).join(' · ')}
             </Typography>
             <Box
               sx={{
@@ -382,24 +452,51 @@ export function AccountView({ detail, section }: AccountViewProps) {
               </Box>
             </Box>
           </Box>
-          <Button variant="contained" startIcon={<Add />} onClick={() => show('Add Proposal')}>
+          {/* A proposal is for a site, so an account without one can't have a proposal yet. */}
+          <Button
+            component={RouterLink}
+            to={newProposalPath(account.accountNumber, siteNumber)}
+            variant="contained"
+            startIcon={<Add />}
+            disabled={!sites.length}
+          >
             Add Proposal
           </Button>
-          {/* Below the wide layout the request forms leave the side menu and sit here. */}
+          {/* Smaller screens have no side menu, so the sites to switch between sit here. */}
+          {!wide && several && <Box sx={{ flexBasis: '100%' }}>{picker}</Box>}
           <Box
             role="group"
             aria-label="Requests"
-            sx={{ display: { xs: 'flex', lg: 'none' }, flexWrap: 'wrap', gap: 1, flexBasis: '100%' }}
+            sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, flexBasis: '100%' }}
           >
-            {requestForms.map((f) => (
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={!sites.length}
+              onClick={() => setRequesting('design')}
+            >
+              Design Request
+            </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={!sites.length}
+              onClick={() => setRequesting('survey')}
+            >
+              Survey Request
+            </Button>
+            {comingRequests.map((f) => (
               <Button key={f} size="small" variant="outlined" onClick={() => show(f)}>
                 {f}
               </Button>
             ))}
+            <Button size="small" variant="outlined" onClick={() => setRequesting('site')}>
+              Add Site
+            </Button>
           </Box>
         </Box>
 
-        <Section id="overview" title="Where it stands">
+        <Section id="overview" title="Where it stands" aside={several ? siteAddress : undefined}>
           <Box
             sx={{
               display: 'flex',
@@ -426,18 +523,24 @@ export function AccountView({ detail, section }: AccountViewProps) {
                 {next.text}
               </Typography>
             </Box>
-            {next.action?.section && (
+            {next.action?.proposal && (
               <Button
                 component={RouterLink}
-                to={`${base}/${next.action.section}`}
-                replace
+                to={proposalPath(next.action.proposal)}
                 variant={next.tone === 'need' ? 'contained' : 'outlined'}
               >
                 {next.action.label}
               </Button>
             )}
             {next.action?.form && (
-              <Button variant="contained" onClick={() => show(next.action!.form!)}>
+              <Button
+                variant="contained"
+                onClick={() =>
+                  sites.length
+                    ? void navigate(newProposalPath(account.accountNumber, siteNumber))
+                    : setRequesting('site')
+                }
+              >
                 {next.action.label}
               </Button>
             )}
@@ -448,16 +551,12 @@ export function AccountView({ detail, section }: AccountViewProps) {
             sx={{
               listStyle: 'none',
               m: 0,
-              px: 2,
-              py: 1.75,
+              p: 0,
+              pt: 1,
               display: 'grid',
               gap: 1,
               gridTemplateColumns: 'repeat(7, minmax(84px, 1fr))',
               overflowX: 'auto',
-              bgcolor: 'background.paper',
-              border: 1,
-              borderColor: 'divider',
-              borderRadius: `${radius.card}px`,
             }}
           >
             {stages.map((g) => (
@@ -484,13 +583,13 @@ export function AccountView({ detail, section }: AccountViewProps) {
         </Section>
 
         <Section id="proposals" title="Proposals" aside={detail.proposals.length}>
-          <ListBox label="Proposals">
+          <RowList label="Proposals">
             {proposals.length === 0 ? (
               <ListRow detail={muted('No proposals yet.')} dense />
             ) : (
               proposals.flatMap(proposalRows)
             )}
-          </ListBox>
+          </RowList>
         </Section>
 
         <Section
@@ -499,7 +598,7 @@ export function AccountView({ detail, section }: AccountViewProps) {
           aside={detail.orders.length}
           help={detail.orders.length ? undefined : 'An order starts when an accepted proposal is submitted.'}
         >
-          <ListBox label="Orders">
+          <RowList label="Orders">
             {detail.orders.length === 0 ? (
               <ListRow detail={muted('No orders yet.')} dense />
             ) : (
@@ -509,32 +608,47 @@ export function AccountView({ detail, section }: AccountViewProps) {
                   title={`${o.proposalNumber}, ${o.planName}`}
                   detail={`${o.submittedOn ? `Submitted ${formatDate(o.submittedOn)}` : 'Not submitted yet'}. Documents ${o.documentStatus.toLowerCase()}, engineering ${o.engineeringStatus.toLowerCase()}.`}
                   end={
-                    <StatusChip
-                      label={o.orderStatus}
-                      tone={o.orderStatus === 'Requires Attention' ? 'warning' : undefined}
-                    />
+                    <>
+                      <StatusChip
+                        label={o.orderStatus}
+                        tone={o.orderStatus === 'Requires Attention' ? 'warning' : undefined}
+                      />
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        component={RouterLink}
+                        to={proposalPath(o)}
+                        aria-label={`View order ${o.proposalNumber}`}
+                      >
+                        View
+                      </Button>
+                    </>
                   }
                 />
               ))
             )}
-          </ListBox>
+          </RowList>
         </Section>
 
-        <Section
-          id="details"
-          title="Site and utility"
-          aside={sites.length > 1 ? `${sites.length} sites` : undefined}
-        >
+        <Section id="details" title="Site and utility" aside={several ? siteAddress : undefined}>
+          {sites.length === 0 && (
+            <RowList label="Sites">
+              <ListRow detail={muted('No sites yet.')} dense />
+            </RowList>
+          )}
           {sites.map((s) => (
-            <ListBox key={s.siteNumber} label={`Site ${s.siteNumber}`}>
+            <RowList key={s.siteNumber} label={`Site ${s.siteNumber}`}>
               <Box component="li">
                 <Facts
                   items={[
                     ['Address', s.address],
-                    ['Site', `${s.siteNumber}, ${s.type}`],
+                    ['Site', [s.siteNumber, s.type, s.siteName].filter(Boolean).join(', ')],
+                    ...(s.companyName ? [['Company', s.companyName] as [string, string]] : []),
                     ['Status', <StatusChip key="status" label={s.siteStatus} />],
                     ['Utility', s.utility],
-                    ['Usage', `${formatNumber(s.usageKwh)} kWh a year`],
+                    ...(s.ratePlan ? [['Rate plan', s.ratePlan] as [string, string]] : []),
+                    ['Usage', s.usageKwh ? `${formatNumber(s.usageKwh)} kWh a year` : 'Not given'],
+                    ['Main service', `${s.mainService.serviceRating} AMP`],
                     ['Rep', s.accountRep],
                   ]}
                 />
@@ -542,27 +656,31 @@ export function AccountView({ detail, section }: AccountViewProps) {
               <ListRow
                 detail={
                   <Box component="span" sx={{ color: 'st.soft' }}>
-                    The full Project Details form (main service, HOA and signers) is being rebuilt on the new
-                    form template.
+                    Address, permit office, usage, main service, HOA and who signs.
                   </Box>
                 }
                 end={
-                  <Button size="small" variant="outlined" onClick={() => show('Project Details')}>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    component={RouterLink}
+                    to={projectDetailsPath(account.accountNumber, s.siteNumber)}
+                  >
                     Edit details
                   </Button>
                 }
                 dense
               />
-            </ListBox>
+            </RowList>
           ))}
         </Section>
 
         <Section
           id="notes"
           title="Files and notes"
-          aside={`${detail.files.length} files, ${detail.notes.length} notes`}
+          aside={`${detail.files.length} files, ${detail.notes.length} notes${several ? ' · All sites' : ''}`}
         >
-          <ListBox label="Notes">
+          <RowList label="Notes" showLabel>
             {notes.length === 0 ? (
               <ListRow detail={muted('No notes yet.')} dense />
             ) : (
@@ -579,8 +697,8 @@ export function AccountView({ detail, section }: AccountViewProps) {
                 />
               ))
             )}
-          </ListBox>
-          <ListBox label="Files">
+          </RowList>
+          <RowList label="Files" showLabel>
             {detail.files.map((f) => (
               <ListRow key={f.name} title={f.name} detail={`${f.type} file, ${formatDate(f.date)}`} dense />
             ))}
@@ -598,11 +716,15 @@ export function AccountView({ detail, section }: AccountViewProps) {
               }
               dense
             />
-          </ListBox>
+          </RowList>
         </Section>
 
-        <Section id="activity" title="Activity" aside={activity.length}>
-          <ListBox label="Activity">
+        <Section
+          id="activity"
+          title="Activity"
+          aside={several ? `${activity.length} · All sites` : activity.length}
+        >
+          <RowList label="Activity">
             {activity.length === 0 && <ListRow detail={muted('No activity yet.')} dense />}
             {(allActivity ? activity : activity.slice(0, 6)).map((a, i) => (
               <ListRow
@@ -631,7 +753,7 @@ export function AccountView({ detail, section }: AccountViewProps) {
                 dense
               />
             ))}
-          </ListBox>
+          </RowList>
           {activity.length > 6 && (
             <Box>
               <Button size="small" variant="outlined" onClick={() => setAllActivity((v) => !v)}>
@@ -641,8 +763,8 @@ export function AccountView({ detail, section }: AccountViewProps) {
           )}
         </Section>
 
-        <Section id="people" title="Contacts and referrals">
-          <ListBox label="Contacts">
+        <Section id="people" title="Contacts and referrals" aside={several ? 'All sites' : undefined}>
+          <RowList label="Contacts" showLabel>
             {detail.contacts.map((c) => (
               <ListRow key={c.email} title={c.name} detail={`${c.email} · ${c.phone}`} dense />
             ))}
@@ -657,8 +779,8 @@ export function AccountView({ detail, section }: AccountViewProps) {
               }
               dense
             />
-          </ListBox>
-          <ListBox label="Referrals">
+          </RowList>
+          <RowList label="Referrals" showLabel>
             {detail.referrals.map((r) => (
               <ListRow
                 key={r.email}
@@ -678,10 +800,54 @@ export function AccountView({ detail, section }: AccountViewProps) {
               }
               dense
             />
-          </ListBox>
+          </RowList>
         </Section>
       </Box>
+      {several && (
+        <Box role="status" sx={visuallyHiddenSx}>
+          Showing {siteAddress}
+        </Box>
+      )}
       {notice}
+      {requesting === 'design' && sites[0] && (
+        <DesignRequestDialog
+          customer={account.name}
+          site={sites[0]}
+          onSubmit={async (request) => {
+            await onDesignRequest(request)
+            setRequesting(null)
+            setDone(`Design request sent for ${siteAddress}.`)
+          }}
+          onClose={() => setRequesting(null)}
+        />
+      )}
+      {requesting === 'survey' && sites[0] && (
+        <SurveyRequestDialog
+          customer={account.name}
+          site={sites[0]}
+          onSubmit={async (request) => {
+            await onSurveyRequest(request)
+            setRequesting(null)
+            setDone(`Site survey request sent for ${siteAddress}.`)
+          }}
+          onClose={() => setRequesting(null)}
+        />
+      )}
+      {requesting === 'site' && (
+        <AddSiteDialog
+          customer={account.name}
+          accountNumber={account.accountNumber}
+          findUtilities={findUtilities}
+          onSubmit={async (added) => {
+            const site = await onAddSite(added)
+            setRequesting(null)
+            setDone(`${site.address.split(',')[0]} added.`)
+            void navigate(accountPath(account.accountNumber, 'overview', site.siteNumber))
+          }}
+          onClose={() => setRequesting(null)}
+        />
+      )}
+      <Snackbar open={done !== null} autoHideDuration={4000} onClose={() => setDone(null)} message={done} />
     </Box>
   )
 }

@@ -1,0 +1,105 @@
+import DownloadIcon from '@mui/icons-material/FileDownloadOutlined'
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
+import ViewColumnIcon from '@mui/icons-material/ViewColumnOutlined'
+import Button from '@mui/material/Button'
+import Divider from '@mui/material/Divider'
+import ListItemIcon from '@mui/material/ListItemIcon'
+import ListItemText from '@mui/material/ListItemText'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
+import { useId, useRef, useState, type ReactNode } from 'react'
+
+/** Something that can be done to the checked rows, e.g. "Deactivate". */
+export interface TableAction {
+  label: string
+  icon: ReactNode
+  onSelect: () => void
+  disabled?: boolean
+}
+
+export interface TableActionsMenuProps {
+  /** How many rows are checked. Shown on the button. */
+  selectedCount: number
+  /** The page's own actions, above Download and Manage Columns. */
+  actions?: TableAction[]
+  onDownload: () => void
+  downloadDisabled?: boolean
+  onManageColumns: () => void
+}
+
+/**
+ * The "Actions" button at the end of a table's search row. It turns green and counts the checked
+ * rows, and is always the same width so nothing beside it moves.
+ */
+export function TableActionsMenu({
+  selectedCount,
+  actions = [],
+  onDownload,
+  downloadDisabled = false,
+  onManageColumns,
+}: TableActionsMenuProps) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  const chosen = useRef<(() => void) | null>(null)
+  const id = useId()
+
+  // Runs once the menu has closed and focus is back on the button, so that a window opened by the
+  // action returns focus there too.
+  function choose(action: () => void) {
+    chosen.current = action
+    setAnchor(null)
+  }
+
+  const items: TableAction[] = [
+    {
+      label: 'Download',
+      icon: <DownloadIcon fontSize="small" />,
+      onSelect: onDownload,
+      disabled: downloadDisabled,
+    },
+    { label: 'Manage Columns', icon: <ViewColumnIcon fontSize="small" />, onSelect: onManageColumns },
+  ]
+  const item = (a: TableAction) => (
+    <MenuItem key={a.label} disabled={a.disabled} onClick={() => choose(a.onSelect)}>
+      <ListItemIcon>{a.icon}</ListItemIcon>
+      <ListItemText>{a.label}</ListItemText>
+    </MenuItem>
+  )
+
+  return (
+    <>
+      <Button
+        id={`${id}-button`}
+        variant={selectedCount > 0 ? 'contained' : 'outlined'}
+        endIcon={<KeyboardArrowDownIcon />}
+        aria-haspopup="menu"
+        aria-expanded={anchor !== null}
+        aria-controls={anchor ? `${id}-menu` : undefined}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        sx={{ width: 140, ml: 'auto', displayPrint: 'none' }}
+      >
+        {selectedCount > 0 ? `Actions (${selectedCount})` : 'Actions'}
+      </Button>
+      <Menu
+        id={`${id}-menu`}
+        anchorEl={anchor}
+        open={anchor !== null}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{
+          list: { 'aria-labelledby': `${id}-button` },
+          transition: {
+            onExited: () => {
+              chosen.current?.()
+              chosen.current = null
+            },
+          },
+        }}
+      >
+        {actions.map(item)}
+        {actions.length > 0 && <Divider />}
+        {items.map(item)}
+      </Menu>
+    </>
+  )
+}

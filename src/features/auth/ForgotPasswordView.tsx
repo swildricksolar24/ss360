@@ -85,7 +85,7 @@ export function CheckEmailView({
       >
         {failed && sendFailed}
         {resent && !failed && !sending && <Alert severity="success">We sent the link again.</Alert>}
-        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+        <Typography variant="body2" color="textSecondary" sx={{ textAlign: 'center' }}>
           Can't find it? Check your spam folder, or send it again.
         </Typography>
         <Button variant="outlined" size="large" fullWidth disabled={sending} onClick={onResend}>

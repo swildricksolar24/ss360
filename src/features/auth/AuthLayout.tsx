@@ -138,7 +138,7 @@ export function PrototypeNote({ children }: { children: ReactNode }) {
         bgcolor: 'background.default',
       }}
     >
-      <Typography variant="body2" color="text.secondary">
+      <Typography variant="body2" color="textSecondary">
         {children}
       </Typography>
     </Box>

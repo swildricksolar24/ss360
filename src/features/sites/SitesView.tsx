@@ -10,24 +10,72 @@ import {
   type Column,
 } from '../../components/data'
 import { formatDate } from '../../lib/format'
+import { accountPath } from '../../lib/paths'
 
+/** The street on one line, then the city, state and ZIP. */
+function Address({ value }: { value: string }) {
+  const [street, ...rest] = value.split(', ')
+  return (
+    <>
+      {street}
+      {rest.length > 0 && (
+        <>
+          <br />
+          {rest.join(', ')}
+        </>
+      )}
+    </>
+  )
+}
+
+/** Laid out like Accounts: number, name, details, then date and status. */
 const columns: Column<Site>[] = [
   {
     id: 'number',
     label: 'Site #',
-    render: (s) => <TableLink to={`/accounts/${s.accountNumber}/details`}>{s.siteNumber}</TableLink>,
+    width: 129,
+    render: (s) => (
+      <TableLink to={accountPath(s.accountNumber, 'details', s.siteNumber)}>{s.siteNumber}</TableLink>
+    ),
     sortValue: (s) => s.siteNumber,
+    defaultFrozen: true,
   },
-  { id: 'name', label: 'Name', render: (s) => s.name, sortValue: (s) => s.name },
-  { id: 'address', label: 'Address', render: (s) => s.address },
-  { id: 'status', label: 'Site Status', render: (s) => <StatusChip label={s.siteStatus} /> },
-  { id: 'rep', label: 'Account Rep', render: (s) => s.accountRep, sortValue: (s) => s.accountRep },
-  { id: 'type', label: 'Type', render: (s) => s.type, sortValue: (s) => s.type },
+  {
+    id: 'name',
+    label: 'Name',
+    width: 126,
+    render: (s) => s.name,
+    sortValue: (s) => s.name,
+    defaultFrozen: true,
+  },
+  {
+    id: 'address',
+    label: 'Address',
+    width: 205,
+    exportValue: (s) => s.address,
+    render: (s) => <Address value={s.address} />,
+  },
+  {
+    id: 'rep',
+    label: 'Account Rep',
+    width: 112,
+    render: (s) => s.accountRep,
+    sortValue: (s) => s.accountRep,
+  },
+  { id: 'type', label: 'Type', width: 115, render: (s) => s.type, sortValue: (s) => s.type },
   {
     id: 'modified',
     label: 'Last Modified',
+    width: 128,
     render: (s) => formatDate(s.lastModified),
     sortValue: (s) => s.lastModified,
+  },
+  {
+    id: 'status',
+    label: 'Site Status',
+    width: 130,
+    render: (s) => <StatusChip label={s.siteStatus} />,
+    sortValue: (s) => s.siteStatus,
   },
 ]
 
@@ -49,9 +97,12 @@ export function SitesView({ sites }: { sites: Site[] }) {
         label="Sites"
         columns={columns}
         rows={rows}
+        allRows={sites}
+        tableId="sites"
         getRowId={(s) => s.siteNumber}
         searchText={(s) => `${s.siteNumber} ${s.name} ${s.address} ${s.accountRep}`}
         searchPlaceholder="Search name, address or #"
+        rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         filters={<SelectFilter label="Type" value={type} options={typeOptions} onChange={setType} />}
         filtersActive={type !== 'all'}

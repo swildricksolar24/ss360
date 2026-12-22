@@ -1,7 +1,7 @@
 /**
  * Made-up accounts for the prototype's "Sign in as…" helper. Not real people or credentials:
  * picking one fills in the login form, and the prototype checks nothing, so the password is a
- * placeholder and the account only decides who the dashboard greets. The prototype
+ * placeholder and the account only decides whose name the app shows. The prototype
  * shows the Dealer view; other UAT roles are added as they are mapped.
  */
 export interface SampleAccount {
@@ -29,11 +29,4 @@ export interface TypedEmailState {
 /** Tells the login page that a new password was just saved. */
 export interface PasswordChangedState {
   passwordChanged: true
-}
-
-/** What the login page hands the dashboard through router state. */
-export interface SignInState {
-  email: string
-  name?: string
-  role?: string
 }

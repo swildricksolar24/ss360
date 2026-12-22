@@ -10,52 +10,83 @@ import {
   PageTabs,
   StatCard,
   StatusChip,
+  TableLink,
   type Column,
   type DateRange,
 } from '../../components/data'
 import { formatCurrency, formatDate } from '../../lib/format'
+import { proposalPath } from '../../lib/paths'
 
 const money = (
   value: (row: Commission) => number,
-): Pick<Column<Commission>, 'render' | 'sortValue' | 'align'> => ({
+): Pick<Column<Commission>, 'render' | 'sortValue' | 'exportValue' | 'align'> => ({
   render: (c) => formatCurrency(value(c)),
   sortValue: value,
+  exportValue: value,
   align: 'right',
 })
 
-const summaryColumns: Column<Commission>[] = [
+/** The first two columns of both tables, as on Accounts. The number opens the proposal it came from. */
+const agreementColumns = <T extends Commission | CommissionEntry>(): Column<T>[] => [
   {
     id: 'agreement',
     label: 'Agreement #',
-    render: (c) => c.agreementNumber,
-    sortValue: (c) => c.agreementNumber,
+    width: 132,
+    render: (row) => <TableLink to={proposalPath(row)}>{row.agreementNumber}</TableLink>,
+    sortValue: (row) => row.agreementNumber,
+    defaultFrozen: true,
   },
-  { id: 'rep', label: 'Account Rep', render: (c) => c.accountRep, sortValue: (c) => c.accountRep },
-  { id: 'name', label: 'Name', render: (c) => c.name, sortValue: (c) => c.name },
-  { id: 'net', label: 'Net Commission', ...money((c) => c.netCommission) },
-  { id: 'paid', label: 'Paid', ...money((c) => c.paid) },
-  { id: 'pending', label: 'Pending', ...money((c) => c.pending) },
-  { id: 'status', label: 'Commission Status', render: (c) => <StatusChip label={c.status} /> },
+  {
+    id: 'name',
+    label: 'Name',
+    width: 130,
+    render: (row) => row.name,
+    sortValue: (row) => row.name,
+    defaultFrozen: true,
+  },
+]
+
+const summaryColumns: Column<Commission>[] = [
+  ...agreementColumns<Commission>(),
+  {
+    id: 'rep',
+    label: 'Account Rep',
+    width: 120,
+    render: (c) => c.accountRep,
+    sortValue: (c) => c.accountRep,
+  },
+  { id: 'net', label: 'Net Commission', width: 154, ...money((c) => c.netCommission) },
+  { id: 'paid', label: 'Paid', width: 116, ...money((c) => c.paid) },
+  { id: 'pending', label: 'Pending', width: 106, ...money((c) => c.pending) },
+  {
+    id: 'status',
+    label: 'Commission Status',
+    width: 167,
+    render: (c) => <StatusChip label={c.status} />,
+    sortValue: (c) => c.status,
+  },
 ]
 
 // Entries columns are not on the Dealer map yet; these show one line per commission movement.
 const entryColumns: Column<CommissionEntry>[] = [
-  {
-    id: 'agreement',
-    label: 'Agreement #',
-    render: (e) => e.agreementNumber,
-    sortValue: (e) => e.agreementNumber,
-  },
-  { id: 'name', label: 'Name', render: (e) => e.name, sortValue: (e) => e.name },
-  { id: 'description', label: 'Entry', render: (e) => e.description },
+  ...agreementColumns<CommissionEntry>(),
+  { id: 'description', label: 'Entry', width: 177, render: (e) => e.description },
   {
     id: 'amount',
     label: 'Amount',
+    width: 109,
     render: (e) => formatCurrency(e.amount),
     sortValue: (e) => e.amount,
+    exportValue: (e) => e.amount,
     align: 'right',
   },
-  { id: 'posted', label: 'Posted On', render: (e) => formatDate(e.postedOn), sortValue: (e) => e.postedOn },
+  {
+    id: 'posted',
+    label: 'Posted On',
+    width: 129,
+    render: (e) => formatDate(e.postedOn),
+    sortValue: (e) => e.postedOn,
+  },
 ]
 
 type SalesTab = 'summary' | 'entries'
@@ -91,24 +122,37 @@ export function SalesView({ data }: { data: SalesData }) {
       />
       {tab === 'summary' ? (
         <DataTable
+          // Keys keep each tab's sort, search and checked rows apart.
+          key="summary"
           label="Commission summary"
           columns={summaryColumns}
           rows={summary}
+          allRows={data.summary}
+          tableId="sales-summary"
           getRowId={(c) => c.agreementNumber}
           searchText={(c) => `${c.agreementNumber} ${c.name} ${c.accountRep}`}
           searchPlaceholder="Search name or agreement #"
+          shortSearch
+          rowLines={2}
+          initialSort={{ columnId: 'agreement', direction: 'desc' }}
           filters={dateFilter}
           filtersActive={rangeSet}
           onClearFilters={() => setRange(emptyRange)}
         />
       ) : (
         <DataTable
+          key="entries"
           label="Commission entries"
           columns={entryColumns}
           rows={entries}
+          allRows={data.entries}
+          tableId="sales-entries"
           getRowId={(e) => e.id}
+          rowLabel={(e) => `${e.agreementNumber}, ${e.name}`}
           searchText={(e) => `${e.agreementNumber} ${e.name}`}
           searchPlaceholder="Search name or agreement #"
+          shortSearch
+          rowLines={2}
           initialSort={{ columnId: 'posted', direction: 'desc' }}
           filters={dateFilter}
           filtersActive={rangeSet}

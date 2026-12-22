@@ -1,0 +1,162 @@
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { FindUtilities } from '../../api/sites'
+import { Providers } from '../../app/providers'
+import { accounts, sites } from '../../mocks/data/dealer'
+import { utilitiesFor } from '../../mocks/data/utilities'
+import { renderRoute } from '../../test/renderRoute'
+import { AddSiteDialog } from './AddSiteDialog'
+
+const find: FindUtilities = async ({ state, zip }) => utilitiesFor(state, zip)
+
+function open({ onSubmit = vi.fn(async () => {}), findUtilities = find } = {}) {
+  const onClose = vi.fn()
+  render(
+    <Providers>
+      <AddSiteDialog
+        customer="Avery Quinn"
+        accountNumber="C1000101"
+        findUtilities={findUtilities}
+        onSubmit={onSubmit}
+        onClose={onClose}
+      />
+    </Providers>,
+  )
+  return { onSubmit, onClose }
+}
+
+const box = (name: RegExp) => screen.getByRole('textbox', { name })
+const list = (name: RegExp) => screen.getByRole('combobox', { name })
+const submit = () => userEvent.click(screen.getByRole('button', { name: 'Add Site' }))
+async function fill(field: RegExp, value: string) {
+  await userEvent.click(box(field))
+  await userEvent.paste(value)
+}
+async function pick(field: RegExp, option: string) {
+  await userEvent.click(list(field))
+  await userEvent.click(await screen.findByRole('option', { name: option }))
+}
+async function fillAddress(zip = '85282') {
+  await fill(/^Address/, '410 Palo Verde Ln')
+  await fill(/^City/, 'Tempe')
+  await pick(/^State/, 'Arizona')
+  await fill(/^Zip/, zip)
+}
+
+describe('Add New Site', () => {
+  it('sends the site, with the utility picked from the address', async () => {
+    const { onSubmit } = open()
+    expect(screen.getByRole('dialog', { name: 'Add New Site' })).toHaveTextContent('Avery Quinn')
+    await fillAddress()
+    await waitFor(() => expect(list(/^Utility/)).toHaveTextContent('Salt River Project'))
+    await pick(/^Rate Plan/, 'Basic (sample)')
+    await submit()
+    expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
+      type: 'Residential',
+      siteName: '',
+      companyName: '',
+      address: '410 Palo Verde Ln',
+      unit: '',
+      city: 'Tempe',
+      state: 'Arizona',
+      zip: '85282',
+      county: '',
+      utility: 'Salt River Project',
+      ratePlan: 'Basic (sample)',
+      usagePeriod: 'Monthly',
+      energyBill: null,
+      usageKwh: null,
+    })
+  })
+
+  it('shows what to fix, and goes to the first field with a problem', async () => {
+    const { onSubmit } = open()
+    expect(list(/^Utility/)).toHaveAccessibleDescription('Enter the state and ZIP code first.')
+    await submit()
+    for (const message of ['Enter the street address', 'Enter the city', 'Pick a state'])
+      expect(screen.getByText(message)).toBeInTheDocument()
+    expect(box(/^Zip/)).toHaveAccessibleDescription('Enter a 5-digit ZIP code')
+    await waitFor(() => expect(box(/^Address/)).toHaveFocus())
+    await fillAddress()
+    await submit()
+    expect(await screen.findByText('Pick a rate plan')).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it('asks for the company name only for a commercial site', async () => {
+    open()
+    expect(screen.queryByRole('textbox', { name: /^Site Company Name/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Commercial' }))
+    expect(box(/^Site Company Name/)).toBeRequired()
+    await submit()
+    expect(screen.getByText("Enter the site's company name")).toBeInTheDocument()
+  })
+
+  it('clears the rate plan when the utility changes', async () => {
+    open()
+    await fillAddress('85004')
+    await waitFor(() => expect(list(/^Utility/)).toHaveTextContent('Arizona Public Service Co'))
+    await pick(/^Rate Plan/, 'Fixed (R-1)')
+    await pick(/^Utility/, 'Salt River Project')
+    expect(list(/^Rate Plan/)).not.toHaveTextContent('Fixed (R-1)')
+  })
+
+  it('estimates usage from the bill until usage is typed', async () => {
+    open()
+    await fillAddress()
+    await waitFor(() => expect(list(/^Utility/)).toHaveTextContent('Salt River Project'))
+    await fill(/^Energy Bill/, '130')
+    expect(box(/^Usage/)).toHaveValue('1000')
+    expect(box(/^Usage/)).toHaveAccessibleDescription(/Estimated from the bill/)
+    await userEvent.clear(box(/^Usage/))
+    expect(box(/^Usage/)).toHaveValue('')
+    await fill(/^Usage/, '1,240')
+    expect(box(/^Usage/)).toHaveValue('1,240')
+  })
+
+  it('says when utilities cannot be found, and looks again on submit', async () => {
+    const findUtilities = vi.fn<FindUtilities>(() => Promise.reject(new Error('offline')))
+    open({ findUtilities })
+    await fillAddress()
+    expect(await screen.findByText(/Couldn't find utilities/, {}, { timeout: 5000 })).toBeInTheDocument()
+    findUtilities.mockImplementation(find)
+    await submit()
+    await waitFor(() => expect(list(/^Utility/)).toHaveTextContent('Salt River Project'))
+  })
+
+  it('asks before throwing away answers, and only then', async () => {
+    const { onClose } = open()
+    await fill(/^City/, 'Mesa')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onClose).not.toHaveBeenCalled()
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  })
+
+  it('adds the site to the account and opens it', async () => {
+    const account = accounts.find((a) => a.siteCount === 1 && a.status === 'Active')!
+    const first = sites.find((s) => s.accountNumber === account.accountNumber)!
+    const added = first.siteNumber.replace(/-01$/, '-02')
+    const { router } = renderRoute(`/accounts/${account.accountNumber}/overview`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Site' }))
+    await fillAddress()
+    await fill(/^Unit/, '4')
+    await waitFor(() => expect(list(/^Utility/)).toHaveTextContent('Salt River Project'))
+    await pick(/^Rate Plan/, 'Basic (sample)')
+    await fill(/^Usage/, '1000')
+    await submit()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(router.state.location.search).toBe(`?site=${added}`)
+    expect(screen.getByText('410 Palo Verde Ln Unit 4 added.')).toBeInTheDocument()
+    const picker = screen.getByRole('list', { name: 'Sites' })
+    expect(within(picker).getAllByRole('link')).toHaveLength(2)
+    await waitFor(() =>
+      expect(within(picker).getByRole('link', { name: /410 Palo Verde Ln/ })).toHaveAttribute('aria-current'),
+    )
+    const facts = screen.getByRole('list', { name: `Site ${added}` })
+    expect(facts).toHaveTextContent('410 Palo Verde Ln Unit 4, Tempe, AZ 85282')
+    expect(facts).toHaveTextContent('12,000 kWh a year')
+    expect(screen.getByRole('list', { name: 'Activity' })).toHaveTextContent(`Site ${added} added`)
+  })
+})

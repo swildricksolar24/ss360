@@ -95,7 +95,7 @@ export function RegisterView({ initial, sending, failed, onSubmit }: RegisterVie
         <Typography variant="body1" sx={{ color: 'st.soft', mt: 0.5 }}>
           Tell us about your business to apply for a Solar Suite 360 account.
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+        <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
           <Box component="span" sx={{ color: 'error.main' }}>
             *
           </Box>
@@ -175,7 +175,7 @@ export function RegisterView({ initial, sending, failed, onSubmit }: RegisterVie
         <Button type="submit" variant="contained" size="large" fullWidth disabled={sending}>
           {sending ? 'Submitting…' : 'Submit application'}
         </Button>
-        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center' }}>
+        <Typography variant="body2" color="textSecondary" sx={{ textAlign: 'center' }}>
           Already have an account? <BackToSignIn email={values.email.trim()} />
         </Typography>
       </FormSection>

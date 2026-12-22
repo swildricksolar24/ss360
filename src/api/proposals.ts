@@ -1,6 +1,16 @@
-import { useQuery } from '@tanstack/react-query'
-import { apiGet } from './client'
-import type { Proposal } from './types'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiCreate, apiGet } from './client'
+import type { SystemSettingsAnswer } from './settings'
+import type {
+  Checklist,
+  DealerInfo,
+  NewProposal,
+  ProjectDetails,
+  Proposal,
+  ProposalCatalog,
+  ProposalDocument,
+  SavedProposal,
+} from './types'
 
 export function useProposals() {
   return useQuery({
@@ -8,3 +18,77 @@ export function useProposals() {
     queryFn: () => apiGet<Proposal[]>('/proposals'),
   })
 }
+
+const sitePath = (accountNumber: string, siteNumber: string) =>
+  `/accounts/${accountNumber}/sites/${siteNumber}`
+
+/** Everything a new proposal starts from: the equipment on offer, the dealer's defaults and the site. */
+export function useProposalSetup(accountNumber: string, siteNumber: string) {
+  return useQuery({
+    queryKey: ['proposal-setup', siteNumber],
+    queryFn: async () => {
+      const [catalog, system, dealer, details] = await Promise.all([
+        apiGet<ProposalCatalog>('/proposal-catalog'),
+        apiGet<SystemSettingsAnswer>('/settings/system'),
+        apiGet<DealerInfo>('/settings/dealer'),
+        apiGet<ProjectDetails>(`${sitePath(accountNumber, siteNumber)}/details`),
+      ])
+      return { catalog, system, dealer, details }
+    },
+    // Read again each time the page opens, so it never starts from settings that have since changed.
+    gcTime: 0,
+  })
+}
+
+/** Saves a new proposal. Finishes once the account on screen has it. */
+export function useAddProposal(accountNumber: string, siteNumber: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (proposal: NewProposal) =>
+      apiCreate<Proposal>(`${sitePath(accountNumber, siteNumber)}/proposals`, proposal),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['proposals'] })
+      return queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
+  })
+}
+
+const savedKey = (proposalNumber: string) => ['proposals', proposalNumber]
+
+/** One proposal, with its plans, documents and order checklist. */
+export function useSavedProposal(proposalNumber: string) {
+  return useQuery({
+    queryKey: savedKey(proposalNumber),
+    queryFn: () => apiGet<SavedProposal>(`/proposals/${proposalNumber}`),
+  })
+}
+
+/** What can be done to a saved proposal. Each one finishes once the page shows the change. */
+export function useProposalActions(proposalNumber: string) {
+  const queryClient = useQueryClient()
+  const { mutateAsync } = useMutation({
+    // Answers with the proposal as it is now, so the page doesn't have to ask again.
+    mutationFn: ({ path, body }: { path: string; body: unknown }) =>
+      apiCreate<SavedProposal>(`/proposals/${proposalNumber}/${path}`, body),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(savedKey(proposalNumber), saved)
+      // The lists, the account and the dashboard all show parts of it.
+      void queryClient.invalidateQueries({ queryKey: ['proposals'], exact: true })
+      for (const key of ['accounts', 'orders', 'dashboard'])
+        void queryClient.invalidateQueries({ queryKey: [key] })
+    },
+  })
+  const act = (path: string, body: unknown = {}) => mutateAsync({ path, body })
+  return {
+    saveContent: (content: NewProposal) => act('content', content),
+    generatePlans: () => act('plans'),
+    sendPlan: (plan: string) => act('send', { plan }),
+    acceptPlan: (plan: string) => act('accept', { plan }),
+    sendDocument: (document: ProposalDocument) => act('documents', { document }),
+    saveChecklist: (checklist: Checklist) => act('checklist', checklist),
+    uploadFiles: (files: string[]) => act('files', { files }),
+    submitOrder: () => act('submit'),
+    cancel: () => act('cancel'),
+  }
+}
+export type ProposalActions = ReturnType<typeof useProposalActions>

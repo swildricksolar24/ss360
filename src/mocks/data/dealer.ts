@@ -1,4 +1,5 @@
 import type {
+  BonusTier,
   Account,
   AccountDetail,
   AccountFile,
@@ -12,16 +13,19 @@ import type {
   DashboardFilter,
   DashboardRow,
   DocumentStatus,
+  MainService,
   Order,
   PortalUser,
   Proposal,
   Referral,
   Resource,
   SalesData,
+  SalesReport,
   SalesReportRow,
   Site,
   SiteStatus,
 } from '../../api/types'
+import { samplePlanFor } from './utilities'
 
 /**
  * Made-up sample data for the Dealer view. Shapes and formats copy the live portal
@@ -42,8 +46,8 @@ function seeded(seed: number) {
 }
 
 const random = seeded(360)
-const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]
-const between = (min: number, max: number) => Math.floor(min + random() * (max - min + 1))
+const pick = <T>(list: readonly T[], from = random): T => list[Math.floor(from() * list.length)]
+const between = (min: number, max: number, from = random) => Math.floor(min + from() * (max - min + 1))
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** The prototype's "today", so dates stay put: Dec 21, 2026. */
@@ -157,9 +161,44 @@ const emailFor = (name: string) => `${name.toLowerCase().replace(/[^a-z]+/g, '.'
 const signedOrderStatuses = ['Pending Submission', 'Requires Attention', 'Submitted', 'Approved'] as const
 let signedOrders = 0
 
+/** Panel ratings that go together on the live portal. Sites take them in turn. */
+const mainServices: MainService[] = [
+  { serviceRating: 200, mainBreaker: 200, busbarRating: 200 },
+  { serviceRating: 200, mainBreaker: 200, busbarRating: 225 },
+  { serviceRating: 100, mainBreaker: 100, busbarRating: 125 },
+  { serviceRating: 400, mainBreaker: 200, busbarRating: 400 },
+]
+const nextMainService = () => mainServices[sites.length % mainServices.length]
+
 export const accounts: Account[] = []
 export const sites: Site[] = []
 export const proposals: Proposal[] = []
+
+/**
+ * The rest of an account's fields. Worked out from its other records rather than drawn at random,
+ * so adding them leaves the rest of the sample data as it was.
+ */
+function withExtras(account: AccountBasics, index: number): Account {
+  const own = proposals.filter((p) => p.accountNumber === account.accountNumber)
+  const isBusiness = sites.some((s) => s.accountNumber === account.accountNumber && s.type === 'Commercial')
+  const created = new Date(today)
+  created.setDate(created.getDate() - 130 - index * 9)
+  return {
+    ...account,
+    company: isBusiness ? `${account.name.split(' ')[1]} Holdings LLC` : null,
+    title: isBusiness ? (index % 2 ? 'Facilities Manager' : 'Owner') : null,
+    proposalCount: own.length,
+    orderCount: own.filter((p) => p.orderStatus !== null).length,
+    role: 'Energy Consultant',
+    referralName:
+      account.source === 'Referral' ? `${firstNames[(index + 9) % firstNames.length]} Oakes` : null,
+    createdOn: created.toISOString(),
+  }
+}
+type AccountBasics = Omit<
+  Account,
+  'company' | 'title' | 'proposalCount' | 'orderCount' | 'role' | 'referralName' | 'createdOn'
+>
 
 firstNames.forEach((first, i) => {
   const name = `${first} ${lastNames[i]}`
@@ -187,6 +226,7 @@ firstNames.forEach((first, i) => {
       type: random() < 0.85 ? 'Residential' : 'Commercial',
       utility: pick(utilities),
       usageKwh: between(60, 240) * 100,
+      mainService: nextMainService(),
       lastModified: daysAgo(siteModified),
     })
 
@@ -230,7 +270,7 @@ firstNames.forEach((first, i) => {
     }
   }
 
-  accounts.push({
+  const account: AccountBasics = {
     accountNumber,
     name,
     phone: phone(),
@@ -240,33 +280,293 @@ firstNames.forEach((first, i) => {
     siteCount,
     lastModified: daysAgo(lastModified),
     status: random() < 0.9 ? 'Active' : 'Inactive',
-  })
+  }
+  accounts.push(withExtras(account, i))
 })
+
+/**
+ * Accounts that have been deactivated, each with one site and no proposals. Written out in full,
+ * not generated, so adding them leaves the rest of the sample data as it was.
+ */
+const deactivated = [
+  [
+    'Briar Stonebrook',
+    'Jordan Avery',
+    'Website',
+    '2026-12-18T10:12:00',
+    '4120 Cholla St, Mesa, AZ 85204',
+    'Lost',
+  ],
+  ['Linden Marsh', 'Riley Chen', 'Event', '2026-12-15T14:40:00', '7315 Agave Trl, Tempe, AZ 85281', 'Lost'],
+  [
+    'Robin Ashdown',
+    'Casey Morgan',
+    'Referral',
+    '2026-12-09T09:05:00',
+    '2208 Ocotillo Rd, Peoria, AZ 85345',
+    'Contacted',
+  ],
+  [
+    'Sage Holloway',
+    'Taylor Brooks',
+    'Canvassing',
+    '2026-12-07T16:22:00',
+    '5960 Saguaro Way, Gilbert, AZ 85233',
+    'Lost',
+  ],
+  [
+    'Wren Larkin',
+    'Morgan Ellis',
+    'Office',
+    '2026-11-24T11:48:00',
+    '1874 Mesquite Ln, Chandler, AZ 85224',
+    'Contacted',
+  ],
+] as const
+
+deactivated.forEach(([name, accountRep, source, modified, address, siteStatus], i) => {
+  const n = firstNames.length + i + 1
+  const accountNumber = `C${1000100 + n}`
+  const lastModified = new Date(modified).toISOString()
+  sites.push({
+    siteNumber: `${100 + n}-${String(n).padStart(4, '0')}-01`,
+    accountNumber,
+    name,
+    address,
+    siteStatus,
+    accountRep,
+    type: 'Residential',
+    utility: utilities[i % utilities.length],
+    usageKwh: 9600 + i * 1200,
+    mainService: nextMainService(),
+    lastModified,
+  })
+  const account: AccountBasics = {
+    accountNumber,
+    name,
+    phone: `(${areaCodes[i % areaCodes.length]}) 555-${String(150 + i).padStart(4, '0')}`,
+    email: emailFor(name),
+    accountRep,
+    source,
+    siteCount: 1,
+    lastModified,
+    status: 'Inactive',
+  }
+  accounts.push(withExtras(account, n - 1))
+})
+
+/**
+ * One account with three sites at different points: an order that needs changes, documents to send,
+ * and a new lead. Written out in full, like the deactivated accounts, for the same reason.
+ */
+function addSeveralSitesAccount() {
+  const n = firstNames.length + deactivated.length + 1
+  const accountNumber = `C${1000100 + n}`
+  const name = 'Marlow Finch'
+  const accountRep = 'Casey Morgan'
+  const site = (s: number) => `${100 + n}-${String(n).padStart(4, '0')}-${String(s).padStart(2, '0')}`
+  const day = (iso: string) => new Date(`${iso}T10:30:00`).toISOString()
+
+  const siteBasics = { accountNumber, name, accountRep, type: 'Residential' as const, utility: utilities[1] }
+  sites.push(
+    {
+      ...siteBasics,
+      siteNumber: site(1),
+      address: '3318 Cholla St, Tempe, AZ 85282',
+      siteStatus: 'Sold',
+      usageKwh: 15400,
+      mainService: mainServices[0],
+      lastModified: day('2026-12-08'),
+    },
+    {
+      ...siteBasics,
+      siteNumber: site(2),
+      address: '6042 Agave Trl, Mesa, AZ 85205',
+      siteStatus: 'Sold',
+      usageKwh: 11800,
+      mainService: mainServices[1],
+      lastModified: day('2026-12-11'),
+    },
+    {
+      ...siteBasics,
+      siteNumber: site(3),
+      address: '1507 Ironwood Pl, Gilbert, AZ 85234',
+      siteStatus: 'New Lead',
+      usageKwh: 9200,
+      mainService: mainServices[2],
+      lastModified: day('2026-12-02'),
+    },
+  )
+
+  const proposalBasics = { accountNumber, name, accountRep, type: 'Solar' as const, panel: panels[2] }
+  proposals.push(
+    {
+      ...proposalBasics,
+      proposalNumber: `${site(1)}-01`,
+      siteNumber: site(1),
+      proposalName: '20 panel system',
+      status: 'Canceled',
+      designStatus: 'Invalid',
+      kwDc: 8.2,
+      panelQty: 20,
+      battery: null,
+      batteryQty: null,
+      agreement: 'Not Sent',
+      utilityPacket: 'Not Sent',
+      orderStatus: null,
+      acceptedOn: null,
+      lastModified: day('2026-11-06'),
+    },
+    {
+      ...proposalBasics,
+      proposalNumber: `${site(1)}-02`,
+      siteNumber: site(1),
+      proposalName: '24 panel system',
+      status: 'Accepted',
+      designStatus: 'Completed',
+      kwDc: 9.84,
+      panelQty: 24,
+      battery: batteries[0],
+      batteryQty: 1,
+      agreement: 'Signed',
+      utilityPacket: 'Signed',
+      orderStatus: 'Requires Attention',
+      acceptedOn: day('2026-11-20'),
+      lastModified: day('2026-12-08'),
+    },
+    {
+      ...proposalBasics,
+      proposalNumber: `${site(2)}-01`,
+      siteNumber: site(2),
+      proposalName: '18 panel system',
+      status: 'Accepted',
+      designStatus: 'Completed',
+      kwDc: 7.38,
+      panelQty: 18,
+      battery: null,
+      batteryQty: null,
+      agreement: 'Not Sent',
+      utilityPacket: 'Not Sent',
+      orderStatus: 'Pending Submission',
+      acceptedOn: day('2026-12-11'),
+      lastModified: day('2026-12-11'),
+    },
+  )
+
+  const account: AccountBasics = {
+    accountNumber,
+    name,
+    phone: '(480) 555-0156',
+    email: emailFor(name),
+    accountRep,
+    source: 'Referral',
+    siteCount: 3,
+    lastModified: day('2026-12-11'),
+    status: 'Active',
+  }
+  accounts.push(withExtras(account, n - 1))
+}
+addSeveralSitesAccount()
+
+/**
+ * Customers whose projects were approved earlier in 2026, so the yearly report has every month.
+ * They use their own random numbers, so adding them leaves the rest of the sample data as it was.
+ */
+const pastRandom = seeded(2026)
+const projectsPerMonth = [2, 2, 3, 2, 3, 3, 2, 3, 2, 2] // January to October
+const pastAccounts = new Set<string>()
+const randomFor = (accountNumber: string) => (pastAccounts.has(accountNumber) ? pastRandom : random)
+
+projectsPerMonth.forEach((count, month) => {
+  for (let i = 0; i < count; i++) {
+    const k = pastAccounts.size
+    const n = firstNames.length + deactivated.length + 2 + k
+    const accountNumber = `C${1000100 + n}`
+    const siteNumber = `${100 + n}-${String(n).padStart(4, '0')}-01`
+    const name = `${firstNames[k % firstNames.length]} ${lastNames[(k + 7) % lastNames.length]}`
+    const accountRep = pick(reps, pastRandom)
+    const day = 3 + i * 9 + between(0, 6, pastRandom)
+    const before = (days: number) => new Date(2026, month, day - days, 10, 30).toISOString()
+    const panelQty = between(16, 40, pastRandom)
+    pastAccounts.add(accountNumber)
+    sites.push({
+      siteNumber,
+      accountNumber,
+      name,
+      address: `${between(1200, 9800, pastRandom)} ${pick(streets, pastRandom)}, ${pick(cities, pastRandom)}, AZ ${between(85003, 85396, pastRandom)}`,
+      siteStatus: 'Sold',
+      accountRep,
+      type: pastRandom() < 0.85 ? 'Residential' : 'Commercial',
+      utility: pick(utilities, pastRandom),
+      usageKwh: between(80, 240, pastRandom) * 100,
+      mainService: nextMainService(),
+      lastModified: before(0),
+    })
+    proposals.push({
+      proposalNumber: `${siteNumber}-01`,
+      accountNumber,
+      siteNumber,
+      name,
+      proposalName: `${panelQty} panel system`,
+      accountRep,
+      type: 'Solar',
+      status: 'Accepted',
+      designStatus: 'Completed',
+      kwDc: round2(panelQty * 0.41),
+      panel: pick(panels, pastRandom),
+      panelQty,
+      battery: pastRandom() < 0.5 ? pick(batteries, pastRandom) : null,
+      batteryQty: 1,
+      agreement: 'Signed',
+      utilityPacket: 'Signed',
+      orderStatus: 'Approved',
+      acceptedOn: before(12),
+      lastModified: before(0),
+    })
+    const account: AccountBasics = {
+      accountNumber,
+      name,
+      phone: `(${areaCodes[k % areaCodes.length]}) 555-${String(160 + k).padStart(4, '0')}`,
+      email: emailFor(name),
+      accountRep,
+      source: pick(sources, pastRandom),
+      siteCount: 1,
+      lastModified: before(0),
+      status: 'Active',
+    }
+    accounts.push({ ...withExtras(account, n - 1), createdOn: before(120) })
+  }
+})
+
+for (const site of sites) site.ratePlan = samplePlanFor(site.utility)
+
+export function makeOrder(p: Proposal, planName: string): Order {
+  const submitted = p.orderStatus !== 'Pending Submission'
+  return {
+    proposalNumber: p.proposalNumber,
+    accountNumber: p.accountNumber,
+    siteNumber: p.siteNumber,
+    accountRep: p.accountRep,
+    name: p.name,
+    type: p.type,
+    planName,
+    acceptedOn: p.acceptedOn!,
+    submittedOn: submitted ? p.lastModified : null,
+    agreement: p.agreement,
+    utilityPacket: p.utilityPacket,
+    documentStatus: p.agreement === 'Signed' && p.utilityPacket === 'Signed' ? 'Complete' : 'Incomplete',
+    engineeringStatus: !submitted
+      ? 'Not Started'
+      : p.orderStatus === 'Approved'
+        ? 'Completed'
+        : 'In Progress',
+    orderStatus: p.orderStatus!,
+  }
+}
 
 export const orders: Order[] = proposals
   .filter((p) => p.orderStatus !== null && p.acceptedOn !== null)
-  .map((p) => {
-    const submitted = p.orderStatus !== 'Pending Submission'
-    return {
-      proposalNumber: p.proposalNumber,
-      accountNumber: p.accountNumber,
-      accountRep: p.accountRep,
-      name: p.name,
-      type: p.type,
-      planName: pick(plans),
-      acceptedOn: p.acceptedOn!,
-      submittedOn: submitted ? p.lastModified : null,
-      agreement: p.agreement,
-      utilityPacket: p.utilityPacket,
-      documentStatus: p.agreement === 'Signed' && p.utilityPacket === 'Signed' ? 'Complete' : 'Incomplete',
-      engineeringStatus: !submitted
-        ? 'Not Started'
-        : p.orderStatus === 'Approved'
-          ? 'Completed'
-          : 'In Progress',
-      orderStatus: p.orderStatus!,
-    }
-  })
+  .map((p) => makeOrder(p, pick(plans, randomFor(p.accountNumber))))
 
 function dashboardFilters(p: Proposal): DashboardFilter[] {
   const filters: DashboardFilter[] = []
@@ -279,26 +579,35 @@ function dashboardFilters(p: Proposal): DashboardFilter[] {
   return filters
 }
 
-const dashboardRows: DashboardRow[] = proposals
-  .map((p) => ({
-    proposalNumber: p.proposalNumber,
-    accountNumber: p.accountNumber,
-    accountRep: p.accountRep,
-    accountName: p.name,
-    acceptedOn: p.acceptedOn,
-    agreement: p.agreement,
-    utilityPacket: p.utilityPacket,
-    filters: dashboardFilters(p),
-  }))
-  .filter((r) => r.filters.length > 0)
+/** The proposals waiting on something, for the dashboard's cards. */
+export const dashboardRows = (all: Proposal[]): DashboardRow[] =>
+  all
+    .map((p) => ({
+      proposalNumber: p.proposalNumber,
+      accountNumber: p.accountNumber,
+      siteNumber: p.siteNumber,
+      accountRep: p.accountRep,
+      accountName: p.name,
+      acceptedOn: p.acceptedOn,
+      agreement: p.agreement,
+      utilityPacket: p.utilityPacket,
+      filters: dashboardFilters(p),
+    }))
+    .filter((r) => r.filters.length > 0)
 
 const commissions: Commission[] = orders
   .filter((o) => o.orderStatus !== 'Pending Submission')
   .map((o, i) => {
-    const net = between(15, 60) * 100
-    const paid = o.orderStatus === 'Approved' ? (random() < 0.5 ? net : net / 2) : 0
+    const from = randomFor(o.accountNumber)
+    const isPast = pastAccounts.has(o.accountNumber)
+    const net = between(15, 60, from) * 100
+    // Commissions from before September have been paid in full.
+    const settled = isPast && new Date(o.submittedOn!).getMonth() < 8
+    const paid = settled ? net : o.orderStatus === 'Approved' ? (from() < 0.5 ? net : net / 2) : 0
     return {
-      agreementNumber: `AG-${20401 + i}`,
+      agreementNumber: `AG-${(isPast ? 20300 : 20401) + i}`,
+      proposalNumber: o.proposalNumber,
+      accountNumber: o.accountNumber,
       accountRep: o.accountRep,
       name: o.name,
       netCommission: net,
@@ -314,6 +623,8 @@ const commissionEntries: CommissionEntry[] = commissions.flatMap((c, i) => {
     {
       id: `E${i}-1`,
       agreementNumber: c.agreementNumber,
+      proposalNumber: c.proposalNumber,
+      accountNumber: c.accountNumber,
       name: c.name,
       description: 'Commission earned',
       amount: c.netCommission,
@@ -324,10 +635,14 @@ const commissionEntries: CommissionEntry[] = commissions.flatMap((c, i) => {
     entries.push({
       id: `E${i}-2`,
       agreementNumber: c.agreementNumber,
+      proposalNumber: c.proposalNumber,
+      accountNumber: c.accountNumber,
       name: c.name,
       description: c.paid === c.netCommission ? 'Paid in full' : 'Advance paid',
       amount: -c.paid,
-      postedOn: daysAgo(between(1, 10)),
+      postedOn: pastAccounts.has(c.accountNumber)
+        ? new Date(new Date(c.approvedOn).getTime() + 14 * 86_400_000).toISOString()
+        : daysAgo(between(1, 10)),
     })
   return entries
 })
@@ -338,34 +653,49 @@ export const dashboard: DashboardData = {
   commissionsLast30Days: commissions
     .filter((c) => new Date(c.approvedOn) >= new Date('2026-11-21'))
     .reduce((sum, c) => sum + c.netCommission, 0),
-  rows: dashboardRows,
+  rows: dashboardRows(proposals),
 }
 
-export const salesReport: SalesReportRow[] = orders
+/** Made up, and low enough for the sample months to reach. The live tiers are set by Solar Topps. */
+const bonusTiers: BonusTier[] = [
+  { name: 'Tier 5', overKw: 100, perWatt: 0.05 },
+  { name: 'Tier 4', overKw: 75, perWatt: 0.04 },
+  { name: 'Tier 3', overKw: 50, perWatt: 0.03 },
+  { name: 'Tier 2', overKw: 25, perWatt: 0.02 },
+  { name: 'Tier 1', overKw: 10, perWatt: 0.01 },
+]
+
+const reportProjects: SalesReportRow[] = orders
   .filter((o) => o.orderStatus !== 'Pending Submission')
   .map((o) => {
     const proposal = proposals.find((p) => p.proposalNumber === o.proposalNumber)!
     const site = sites.find((s) => s.siteNumber === proposal.siteNumber)!
-    const commission = commissions.find((c) => c.name === o.name)!
+    const commission = commissions.find((c) => c.proposalNumber === o.proposalNumber)!
+    const from = randomFor(o.accountNumber)
     const kw = proposal.kwDc ?? 0
-    const gross = round2(kw * 1000 * 3.1 + (proposal.battery ? 14500 : 0))
+    const gross = Math.round(kw * 1000 * 3.1 + (proposal.battery ? 14500 : 0))
     return {
-      projectDetails: `${o.name} · ${o.proposalNumber}`,
+      proposalNumber: o.proposalNumber,
+      accountNumber: o.accountNumber,
+      name: o.name,
+      address: site.address,
       siteCompanyName: site.type === 'Commercial' ? `${o.name.split(' ')[1]} Holdings LLC` : null,
       energyConsultant: o.accountRep,
       approvedOn: o.submittedOn ?? o.acceptedOn,
       kw,
       grossSale: gross,
       planType: o.planName,
-      markup: round2(gross * 0.08),
-      cos: round2(gross * 0.62),
-      discount: between(0, 4) * 250,
-      backCharge: random() < 0.2 ? 350 : 0,
+      markup: Math.round(gross * 0.08),
+      cos: Math.round(gross * 0.62),
+      discount: between(0, 4, from) * 250,
+      backCharge: from() < 0.2 ? 350 : 0,
       netCommission: commission.netCommission,
       paid: commission.paid,
       pending: commission.pending,
     }
   })
+
+export const salesReport: SalesReport = { projects: reportProjects, bonusTiers }
 
 export const resources: Resource[] = [
   ['Library', 'Dealer Onboarding Guide', 'PDF', 210],
@@ -415,11 +745,15 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
   if (!account) return undefined
   const local = seeded(Number(accountNumber.slice(1)))
   const n = (max: number) => Math.floor(local() * (max + 1))
+  // Past customers' history ends when their project was approved.
+  const age = pastAccounts.has(accountNumber)
+    ? Math.floor((today.getTime() - new Date(account.lastModified).getTime()) / 86_400_000)
+    : 0
   const accountProposals = proposals.filter((p) => p.accountNumber === accountNumber)
 
   const files: AccountFile[] = Array.from({ length: n(3) }, (_, i) => ({
     name: ['utility-bill-october.pdf', 'roof-photos.zip', 'signed-agreement.pdf', 'site-survey.pdf'][i],
-    date: daysAgo(10 + i * 7),
+    date: daysAgo(age + 10 + i * 7),
     type: (['Utility', 'Other', 'Archive', 'Other'] as const)[i],
   }))
   const notes: AccountNote[] = Array.from({ length: n(3) }, (_, i) => ({
@@ -427,14 +761,14 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
     proposalNumber: accountProposals[i]?.proposalNumber ?? null,
     note: noteTexts[(i + n(4)) % noteTexts.length],
     createdBy: account.accountRep,
-    modifiedOn: daysAgo(3 + i * 2),
+    modifiedOn: daysAgo(age + 3 + i * 2),
   }))
   const activity: ActivityEntry[] = [
-    { activity: 'Account created', modifiedBy: account.accountRep, modifiedOn: daysAgo(120) },
+    { activity: 'Account created', modifiedBy: account.accountRep, modifiedOn: daysAgo(age + 120) },
     ...accountProposals.map((p, i) => ({
       activity: `Proposal ${p.proposalNumber} ${p.status === 'Accepted' ? 'accepted' : 'created'}`,
       modifiedBy: account.accountRep,
-      modifiedOn: daysAgo(60 - i * 5),
+      modifiedOn: daysAgo(age + 60 - i * 5),
     })),
   ]
   const contacts: Contact[] = Array.from({ length: n(2) }, (_, i) => {
@@ -443,7 +777,7 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
       name,
       email: emailFor(name),
       phone: `(602) 555-01${String(50 + i).padStart(2, '0')}`,
-      modified: daysAgo(20 + i),
+      modified: daysAgo(age + 20 + i),
     }
   })
   const referrals: Referral[] = Array.from({ length: n(1) }, () => {
@@ -454,7 +788,7 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
       email: emailFor(name),
       relation: 'Friend',
       type: 'Homeowner',
-      modified: daysAgo(14),
+      modified: daysAgo(age + 14),
     }
   })
 

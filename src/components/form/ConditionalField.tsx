@@ -42,7 +42,7 @@ export function ConditionalField<T>({ value, showWhen, title, children }: Condit
         }}
       >
         {title && (
-          <Typography id={titleId} variant="overline" component="p" color="text.secondary">
+          <Typography id={titleId} variant="overline" component="p" color="textSecondary">
             {title}
           </Typography>
         )}

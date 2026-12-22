@@ -8,23 +8,32 @@ import { SelectFilter } from './Filters'
 import { StatusChip } from './StatusChip'
 
 const columns: Column<Account>[] = [
-  { id: 'number', label: 'Account #', render: (a) => a.accountNumber, sortValue: (a) => a.accountNumber },
-  { id: 'name', label: 'Name', render: (a) => a.name, sortValue: (a) => a.name },
-  { id: 'rep', label: 'Account Rep', render: (a) => a.accountRep },
+  {
+    id: 'number',
+    label: 'Account #',
+    width: 115,
+    render: (a) => a.accountNumber,
+    sortValue: (a) => a.accountNumber,
+  },
+  { id: 'name', label: 'Name', width: 182, render: (a) => a.name, sortValue: (a) => a.name },
+  { id: 'rep', label: 'Account Rep', width: 134, render: (a) => a.accountRep },
   {
     id: 'modified',
     label: 'Last Modified',
+    width: 136,
     render: (a) => formatDate(a.lastModified),
     sortValue: (a) => a.lastModified,
   },
-  { id: 'status', label: 'Status', render: (a) => <StatusChip label={a.status} /> },
+  { id: 'status', label: 'Status', width: 87, render: (a) => <StatusChip label={a.status} /> },
 ]
 
-function Demo({ rows }: { rows: Account[] }) {
+function Demo({ rows, tableId }: { rows: Account[]; tableId?: string }) {
   const [status, setStatus] = useState<'all' | 'Active' | 'Inactive'>('all')
   return (
     <DataTable
       label="Accounts"
+      tableId={tableId}
+      allRows={rows}
       columns={columns}
       rows={rows.filter((a) => status === 'all' || a.status === status)}
       getRowId={(a) => a.accountNumber}
@@ -63,3 +72,28 @@ type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
 export const Empty: Story = { args: { rows: [] } }
+export const WithActions: Story = { args: { tableId: 'story' } }
+/** In a narrow space the frozen columns stay put while the rest scroll under them. */
+export const FrozenColumns: Story = {
+  args: { tableId: 'story-frozen' },
+  decorators: [
+    (Story) => (
+      <div style={{ maxWidth: 520 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  beforeEach: () => {
+    localStorage.setItem(
+      'ss360-columns-story-frozen',
+      JSON.stringify([
+        { id: 'number', visible: true, frozen: true },
+        { id: 'name', visible: true, frozen: false },
+      ]),
+    )
+    return () => localStorage.removeItem('ss360-columns-story-frozen')
+  },
+  play: ({ canvas }) => {
+    canvas.getByRole('table').parentElement!.scrollLeft = 120
+  },
+}

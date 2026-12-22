@@ -9,10 +9,14 @@ import { RegisterPage } from '../features/auth/RegisterPage'
 import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { OrdersPage } from '../features/orders/OrdersPage'
+import { NewProposalPage } from '../features/proposals/NewProposalPage'
+import { SavedProposalPage } from '../features/proposals/SavedProposalPage'
 import { ProposalsPage } from '../features/proposals/ProposalsPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { ResourcesPage } from '../features/resources/ResourcesPage'
 import { SalesPage } from '../features/sales/SalesPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
+import { ProjectDetailsPage } from '../features/sites/ProjectDetailsPage'
 import { SitesPage } from '../features/sites/SitesPage'
 import { UsersPage } from '../features/users/UsersPage'
 import { AppShell } from '../layout/AppShell'
@@ -51,6 +55,14 @@ export const routes: RouteObject[] = [
           { index: true, element: <Navigate to="/login" replace /> },
           ...sections.map((s) => ({ path: s.path.slice(1), element: pages[s.id] })),
           { path: 'accounts/:accountNumber/:tab?', element: <AccountPage /> },
+          { path: 'accounts/:accountNumber/details/edit', element: <ProjectDetailsPage /> },
+          { path: 'accounts/:accountNumber/proposals/new', element: <NewProposalPage /> },
+          { path: 'accounts/:accountNumber/proposals/:proposalNumber', element: <SavedProposalPage /> },
+          {
+            path: 'accounts/:accountNumber/proposals/:proposalNumber/edit',
+            element: <SavedProposalPage edit />,
+          },
+          { path: 'settings/:tab?', element: <SettingsPage /> },
           { path: '*', element: <PlaceholderPage title="Page not found" /> },
         ],
       },

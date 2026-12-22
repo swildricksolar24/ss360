@@ -9,8 +9,10 @@
 
 /** One color scheme. Names follow the canvas's CSS variables (in brackets). */
 export interface SchemeColors {
-  /** Page background [--bg]. */
+  /** Background of the top bar and sign-in screens [--bg]. */
   bg: string
+  /** Not in Round 12: the area behind each page's tables and cards, set apart from the menu and tables. */
+  page: string
   /** Left menu background [--rail]. */
   rail: string
   /** Second-level panel background [--rail2]. */
@@ -41,6 +43,8 @@ export interface SchemeColors {
   accentBg: string
   /** Green border on hover and on picked items [--bln]. */
   accentLine: string
+  /** Not in Round 12: a table's Total row, a step darker than `page` so it doesn't look like a gap. */
+  total: string
   /** Orange text for "waiting" and "needs you" [--org]. */
   warn: string
   /** Orange chip background [--obg]. */
@@ -68,6 +72,7 @@ export const color: {
 } = {
   light: {
     bg: '#f6f6f4',
+    page: '#dde6e1',
     rail: '#f6f6f4',
     panel: '#ffffff',
     surface: '#ffffff',
@@ -83,6 +88,7 @@ export const color: {
     accent: '#015030',
     accentBg: '#e6eeea',
     accentLine: '#a9c7b9',
+    total: '#c8d9d0',
     warn: '#a85200',
     warnBg: '#fdf0e3',
     warnLine: '#f0be8e',
@@ -95,6 +101,7 @@ export const color: {
   },
   dark: {
     bg: '#0e1210',
+    page: '#1f2a24',
     rail: '#0b0e0c',
     panel: '#121714',
     surface: '#18201c',
@@ -110,6 +117,7 @@ export const color: {
     accent: '#d3e6da',
     accentBg: '#14382a',
     accentLine: '#2b5a43',
+    total: '#223d31',
     warn: '#ffa552',
     warnBg: '#33230f',
     warnLine: '#7a4a1e',
@@ -159,6 +167,13 @@ export const textStyle = {
   label: { fontSize: 14, fontWeight: 600, lineHeight: '20px' },
   /** Menu group labels and dl terms. */
   tiny: { fontSize: 13, fontWeight: 500, lineHeight: '17px' },
+  /**
+   * Not in Round 12: tables with too many columns for normal text. Grows with the table, from 9px
+   * when it's 735px wide to 10.5px at 990px and 12px on big screens.
+   */
+  fitTable: { fontSize: 'clamp(9px, calc(0.586cqi + 4.69px), 12px)', lineHeight: 1.4 },
+  /** The same tables on tablets and phones, where they scroll sideways instead. */
+  fitTableNarrow: { fontSize: 12 },
   chip: { fontSize: 12.5, fontWeight: 600, lineHeight: '20px' },
   button: { fontSize: 14.5, fontWeight: 500, lineHeight: 1.2 },
 } as const
@@ -170,9 +185,38 @@ export const radius = { control: 8, card: 10, pill: 999 } as const
 export const shadow = { panel: '-16px 0 48px rgba(17, 21, 27, 0.14)' } as const
 
 /** Control sizes from Round 12: 44px touch targets, 48px inputs. */
-export const size = { control: 44, controlSmall: 38, input: 48 } as const
+export const size = {
+  control: 44,
+  controlSmall: 38,
+  input: 48,
+  /** Not in Round 12: list table rows, with room for one to three lines of text. */
+  tableRow: 40,
+  tableRowTwoLines: 60,
+  tableRowThreeLines: 80,
+  /** Not in Round 12: a person's photo or a logo on a settings form. */
+  photo: 88,
+  logoPreviewWidth: 280,
+  /** Not in Round 12: a window with tabs keeps this height, so the tabs stay put. */
+  tabbedDialog: 760,
+  /** Not in Round 12: a brand color to pick. */
+  swatch: 56,
+  colorTile: 130,
+  colorField: 240,
+  /** Not in Round 12: a proposal cover or background to pick. */
+  coverTile: 200,
+  /** Not in Round 12: a box for "how many" in a row. */
+  quantity: 112,
+} as const
 
-export const layout = { topBarHeight: 60, sideNavWidth: 216, sideNavCollapsedWidth: 72 } as const
+export const layout = {
+  topBarHeight: 60,
+  sideNavWidth: 216,
+  sideNavCollapsedWidth: 72,
+  /** Not in Round 12: the Manage Columns panel. */
+  sidePanelWidth: 360,
+  /** Not in Round 12: an account's site boxes, about four, before they scroll. */
+  siteListMaxHeight: 264,
+} as const
 
-/** Animation times in ms. `menu` is Round 12's left-menu slide (0.18s). */
-export const motion = { menu: 180 } as const
+/** Animation times in ms. `menu` is Round 12's left-menu slide (0.18s); `filter` matches it. */
+export const motion = { menu: 180, filter: 180 } as const

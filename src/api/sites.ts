@@ -1,10 +1,58 @@
-import { useQuery } from '@tanstack/react-query'
-import { apiGet } from './client'
-import type { Site } from './types'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiCreate, apiGet, apiPut } from './client'
+import type { AreaChoices, NewSite, ProjectDetails, Site, Utility } from './types'
 
 export function useSites() {
   return useQuery({
     queryKey: ['sites'],
     queryFn: () => apiGet<Site[]>('/sites'),
+  })
+}
+
+/** Adds a site to an account. Finishes once the account on screen has it. */
+export function useAddSite(accountNumber: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (site: NewSite) => apiCreate<Site>(`/accounts/${accountNumber}/sites`, site),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['sites'] })
+      return queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
+  })
+}
+
+/** Finds the power companies that serve an area, best match first. */
+export type FindUtilities = (area: { state: string; zip: string }) => Promise<Utility[]>
+
+export const findUtilities: FindUtilities = ({ state, zip }) =>
+  apiGet<Utility[]>(`/utilities?${new URLSearchParams({ state, zip })}`)
+
+/** Finds the permit offices and HOA communities for an area. */
+export type FindAreaChoices = (area: { state: string; city: string }) => Promise<AreaChoices>
+
+export const findAreaChoices: FindAreaChoices = ({ state, city }) =>
+  apiGet<AreaChoices>(`/area-choices?${new URLSearchParams({ state, city })}`)
+
+const detailsKey = (siteNumber: string) => ['project-details', siteNumber]
+const detailsPath = (accountNumber: string, siteNumber: string) =>
+  `/accounts/${accountNumber}/sites/${siteNumber}/details`
+
+export function useProjectDetails(accountNumber: string, siteNumber: string) {
+  return useQuery({
+    queryKey: detailsKey(siteNumber),
+    queryFn: () => apiGet<ProjectDetails>(detailsPath(accountNumber, siteNumber)),
+  })
+}
+
+/** Saves a site's details. Finishes once the account page has them too. */
+export function useSaveProjectDetails(accountNumber: string, siteNumber: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (details: ProjectDetails) => apiPut(detailsPath(accountNumber, siteNumber), details),
+    onSuccess: (_, details) => {
+      queryClient.setQueryData(detailsKey(siteNumber), details)
+      void queryClient.invalidateQueries({ queryKey: ['sites'] })
+      return queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
   })
 }

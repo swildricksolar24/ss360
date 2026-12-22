@@ -1,0 +1,252 @@
+import type {
+  CatalogItem,
+  NewProposal,
+  ProposalCatalog,
+  ProposalDefaults,
+  ProposalPart,
+  SystemChoices,
+  WarrantyType,
+} from '../../api/types'
+import { parseNumber } from '../../lib/parseNumber'
+
+/** How many of each catalog item, by its id, as typed. */
+export type Quantities = Record<string, string>
+export const itemLists = ['batteries', 'adders', 'mainService'] as const
+export type ItemList = (typeof itemLists)[number]
+
+export interface ArrayRow {
+  id: number
+  assembly: string
+  installType: string
+  azimuth: string
+  pitch: string
+  qty: string
+}
+export interface AllowanceRow {
+  id: number
+  type: string
+  amount: string
+}
+export const amounts = ['perWatt', 'lumpSum', 'downPayment', 'consultantDiscount', 'dealerDiscount'] as const
+export type Amount = (typeof amounts)[number]
+
+export interface ProposalForm extends Record<ItemList, Quantities>, Record<Amount, string> {
+  proposalName: string
+  kind: NewProposal['kind']
+  /** Service proposals only: whether Solar Topps installed the system. */
+  customer: '' | 'existing' | 'new'
+  panelMaker: string
+  panelModel: string
+  inverterMaker: string
+  inverterModel: string
+  autoInverter: boolean
+  arrays: ArrayRow[]
+  allowances: AllowanceRow[]
+  rebateCode: string
+  show: ProposalPart[]
+  roofWarranty: WarrantyType
+  workmanshipWarranty: WarrantyType
+  note: string
+}
+
+export const proposalLimits = { proposalName: 250, note: 2400 }
+
+export function startingForm(
+  defaults: ProposalDefaults,
+  catalog: ProposalCatalog,
+  show: ProposalPart[],
+): ProposalForm {
+  const on = defaults.useForNew
+  return {
+    proposalName: '',
+    kind: 'solar',
+    customer: '',
+    panelMaker: on ? defaults.panelMaker : '',
+    panelModel: on ? defaults.panelModel : '',
+    inverterMaker: on ? defaults.inverterMaker : '',
+    inverterModel: on ? defaults.inverterModel : '',
+    autoInverter: true,
+    arrays: [],
+    batteries: {},
+    adders: Object.fromEntries(catalog.startingAdders.map((id) => [id, '1'])),
+    mainService: {},
+    perWatt: '',
+    lumpSum: '',
+    downPayment: '',
+    consultantDiscount: '',
+    dealerDiscount: '',
+    allowances: [],
+    rebateCode: '',
+    show,
+    roofWarranty: 'Standard',
+    workmanshipWarranty: 'Standard',
+    note: '',
+  }
+}
+
+const typedAmount = (n: number | null) => (n === null ? '' : String(n))
+const typedQuantities = (items: NewProposal['adders']): Quantities =>
+  Object.fromEntries(items.map((i) => [i.id, String(i.qty)]))
+
+/** A saved proposal's answers, as the form holds them. The note starts empty: saving adds another. */
+export const formFromProposal = (p: NewProposal): ProposalForm => ({
+  proposalName: p.proposalName,
+  kind: p.kind,
+  customer: p.existingCustomer === null ? '' : p.existingCustomer ? 'existing' : 'new',
+  panelMaker: p.panelMaker,
+  panelModel: p.panelModel,
+  inverterMaker: p.inverterMaker,
+  inverterModel: p.inverterModel,
+  autoInverter: p.autoInverter,
+  arrays: p.arrays.map((row, i) => ({
+    id: i + 1,
+    assembly: row.assembly,
+    installType: row.installType,
+    azimuth: String(row.azimuth),
+    pitch: String(row.pitch),
+    qty: String(row.qty),
+  })),
+  batteries: typedQuantities(p.batteries),
+  adders: typedQuantities(p.adders),
+  mainService: typedQuantities(p.mainService),
+  perWatt: typedAmount(p.commissionPerWatt),
+  lumpSum: typedAmount(p.commissionLumpSum),
+  downPayment: typedAmount(p.downPayment),
+  consultantDiscount: typedAmount(p.consultantDiscount),
+  dealerDiscount: typedAmount(p.dealerDiscount),
+  allowances: p.allowances.map((a, i) => ({ id: i + 1, type: a.type, amount: String(a.amount) })),
+  rebateCode: p.rebateCode ?? '',
+  show: p.show,
+  roofWarranty: p.roofWarranty,
+  workmanshipWarranty: p.workmanshipWarranty,
+  note: '',
+})
+
+/** The assemblies for a pair of manufacturers. */
+export const assembliesFor = (choices: SystemChoices, form: ProposalForm) =>
+  choices.assemblies
+    .filter((a) => a.panelMaker === form.panelMaker && a.inverterMaker === form.inverterMaker)
+    .map((a) => a.name)
+
+/** Models and assemblies belong to a manufacturer, so a new one starts on its first of each. */
+export function changeMaker(
+  form: ProposalForm,
+  maker: Partial<Pick<ProposalForm, 'panelMaker' | 'inverterMaker'>>,
+  choices: SystemChoices,
+): ProposalForm {
+  const next = { ...form, ...maker }
+  if (maker.panelMaker) next.panelModel = choices.panels[maker.panelMaker]?.[0] ?? ''
+  if (maker.inverterMaker) next.inverterModel = choices.inverters[maker.inverterMaker]?.[0] ?? ''
+  const [assembly = ''] = assembliesFor(choices, next)
+  return { ...next, arrays: next.arrays.map((row) => ({ ...row, assembly })) }
+}
+
+export const nextId = (rows: { id: number }[]) => Math.max(0, ...rows.map((r) => r.id)) + 1
+
+/** Picked items with how many of each, in the catalog's order. */
+export const pickedItems = (items: CatalogItem[], picked: Quantities) =>
+  items.filter((i) => i.id in picked).map((item) => ({ item, qty: Number(picked[item.id]) }))
+
+export type RowErrors = Partial<Record<keyof ArrayRow, string>>
+export interface ProposalErrors extends Partial<Record<Amount, string>> {
+  customer?: string
+  panelMaker?: string
+  inverterMaker?: string
+  arrays?: Record<number, RowErrors>
+  allowances?: Record<number, { type?: string; amount?: string }>
+  /** By catalog item. */
+  items?: Record<string, string>
+}
+
+const clean = <T extends object>(errors: T) =>
+  Object.fromEntries(Object.entries(errors).filter(([, problem]) => problem)) as T
+const byId = <T extends object>(rows: { id: number; errors: T }[]) => {
+  const bad = rows.map((r) => [r.id, clean(r.errors)] as const).filter(([, e]) => Object.keys(e).length)
+  return bad.length ? (Object.fromEntries(bad) as Record<number, T>) : undefined
+}
+const between = (text: string, max: number) => {
+  const n = parseNumber(text)
+  return n !== null && n >= 0 && n <= max
+}
+
+/** Items picked without saying how many, by id. */
+export function itemErrors(picked: Quantities): Record<string, string> | undefined {
+  const missing = Object.keys(picked).filter((id) => !Number(picked[id]))
+  return missing.length ? Object.fromEntries(missing.map((id) => [id, 'Enter how many'])) : undefined
+}
+
+/** What to fix before saving. Empty when all is well. */
+export function proposalErrors(v: ProposalForm): ProposalErrors {
+  const hasArrays = v.arrays.length > 0
+  return clean<ProposalErrors>({
+    customer: v.kind === 'service' && !v.customer ? 'Pick one' : undefined,
+    panelMaker: hasArrays && !v.panelMaker ? 'Pick a manufacturer' : undefined,
+    inverterMaker: hasArrays && !v.inverterMaker ? 'Pick a manufacturer' : undefined,
+    arrays: byId(
+      v.arrays.map((row) => ({
+        id: row.id,
+        errors: {
+          assembly: row.assembly ? undefined : 'Pick an assembly',
+          installType: row.installType ? undefined : 'Pick an install type',
+          azimuth: between(row.azimuth, 360) ? undefined : 'Enter 0 to 360',
+          pitch: between(row.pitch, 90) ? undefined : 'Enter 0 to 90',
+          qty: Number(row.qty) > 0 ? undefined : 'Enter how many panels',
+        },
+      })),
+    ),
+    allowances: byId(
+      v.allowances.map((row) => ({
+        id: row.id,
+        errors: {
+          type: row.type ? undefined : 'Pick an allowance',
+          amount: parseNumber(row.amount) ? undefined : 'Enter an amount, like 500',
+        },
+      })),
+    ),
+    items: itemErrors({ ...v.batteries, ...v.adders, ...v.mainService }),
+    ...Object.fromEntries(
+      amounts.map((a) => [a, Number.isNaN(parseNumber(v[a])) ? 'Enter an amount, like 500' : undefined]),
+    ),
+  })
+}
+
+const quantities = (picked: Quantities) =>
+  Object.entries(picked)
+    .map(([id, qty]) => ({ id, qty: Number(qty) }))
+    .filter((i) => i.qty > 0)
+
+/** The form's answers as they are saved. Call once there are no errors. */
+export function proposalFromForm(v: ProposalForm, inverterModel: string): NewProposal {
+  const amount = (a: Amount) => parseNumber(v[a])
+  return {
+    proposalName: v.proposalName.trim(),
+    kind: v.kind,
+    existingCustomer: v.kind === 'service' ? v.customer === 'existing' : null,
+    panelMaker: v.panelMaker,
+    panelModel: v.panelModel,
+    inverterMaker: v.inverterMaker,
+    inverterModel,
+    autoInverter: v.autoInverter,
+    arrays: v.arrays.map((row) => ({
+      assembly: row.assembly,
+      installType: row.installType,
+      azimuth: Number(row.azimuth),
+      pitch: Number(row.pitch),
+      qty: Number(row.qty),
+    })),
+    batteries: quantities(v.batteries),
+    adders: quantities(v.adders),
+    mainService: quantities(v.mainService),
+    commissionPerWatt: amount('perWatt'),
+    commissionLumpSum: amount('lumpSum'),
+    allowances: v.allowances.map((row) => ({ type: row.type, amount: parseNumber(row.amount) ?? 0 })),
+    downPayment: amount('downPayment'),
+    consultantDiscount: amount('consultantDiscount'),
+    dealerDiscount: amount('dealerDiscount'),
+    rebateCode: v.rebateCode || null,
+    show: v.show,
+    roofWarranty: v.roofWarranty,
+    workmanshipWarranty: v.workmanshipWarranty,
+    note: v.note.trim(),
+  }
+}

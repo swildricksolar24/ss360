@@ -1,0 +1,68 @@
+import type { ProposalCatalog } from '../../api/types'
+import { parseNumber } from '../../lib/parseNumber'
+import { itemLists, pickedItems, type ArrayRow, type ProposalForm } from './newProposal'
+
+// The prototype's own estimates, so the numbers move as the form is filled in. When the real API is
+// connected, use the portal's figures: it works them out with rules this doesn't know.
+
+const typed = (text: string) => parseNumber(text) || 0
+
+/** Most sun facing south (180°). The steeper the panels, the more their direction matters. */
+function sunShare(azimuth: number, pitch: number) {
+  const awayFromSouth = (1 - Math.cos(((azimuth - 180) * Math.PI) / 180)) / 2
+  return 1 - 0.3 * awayFromSouth * Math.min(pitch / 20, 1.5)
+}
+
+export function arrayTotals(row: ArrayRow, panelModel: string, catalog: ProposalCatalog) {
+  const qty = Number(row.qty)
+  const kw = (qty * (catalog.panelWatts[panelModel] ?? 0)) / 1000
+  return {
+    qty,
+    kw,
+    kwh: Math.round(kw * catalog.kwhPerKw * sunShare(typed(row.azimuth), typed(row.pitch))),
+    cost: qty * (catalog.assemblyPrice[row.assembly] ?? 0),
+  }
+}
+
+export function proposalTotals(form: ProposalForm, catalog: ProposalCatalog) {
+  const arrays = form.arrays.map((row) => arrayTotals(row, form.panelModel, catalog))
+  const sum = (part: 'qty' | 'kw' | 'kwh' | 'cost') => arrays.reduce((total, a) => total + a[part], 0)
+  const items = itemLists
+    .flatMap((list) => pickedItems(catalog[list], form[list]))
+    .reduce((total, { item, qty }) => total + item.price * qty, 0)
+  const kw = sum('kw')
+  const watts = kw * 1000
+  const baseCost = sum('cost') + items
+  const commission = typed(form.perWatt) * watts + typed(form.lumpSum)
+  return {
+    panels: sum('qty'),
+    kw,
+    kwh: sum('kwh'),
+    baseCost,
+    commission,
+    /** Per watt, or null without panels. */
+    basePpw: watts ? baseCost / watts : null,
+    systemPpw: watts ? (baseCost + commission) / watts : null,
+  }
+}
+export type ProposalTotals = ReturnType<typeof proposalTotals>
+
+/** How many panels would make a share of the site's yearly usage. null when there's nothing to go on. */
+export function recommendedPanels(
+  form: ProposalForm,
+  catalog: ProposalCatalog,
+  usageKwh: number,
+  offset: number,
+) {
+  const each = ((catalog.panelWatts[form.panelModel] ?? 0) / 1000) * catalog.kwhPerKw
+  return each && usageKwh ? Math.ceil((usageKwh * offset) / 100 / each) : null
+}
+
+/** The inverter in use: the one picked, or the smallest that is big enough for the panels. */
+export function inverterFor(form: ProposalForm, models: string[], catalog: ProposalCatalog, kw: number) {
+  if (!form.autoInverter || !kw) return form.inverterModel
+  // Panels rarely all peak at once, so an inverter can be about 30% smaller than they are.
+  return (
+    models.find((m) => (catalog.inverterKw[m] ?? Infinity) * 1.3 >= kw) ?? models.at(-1) ?? form.inverterModel
+  )
+}

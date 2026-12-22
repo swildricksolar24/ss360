@@ -27,7 +27,7 @@ export function PageHeader({ title, count, subtitle, actions }: PageHeaderProps)
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5 }}>
           <Typography variant="h1">{title}</Typography>
           {count !== undefined && (
-            <Typography variant="body2" component="span" color="text.secondary" sx={{ fontWeight: 500 }}>
+            <Typography variant="body2" component="span" color="textSecondary" sx={{ fontWeight: 500 }}>
               {count.toLocaleString('en-US')} total
             </Typography>
           )}
@@ -38,7 +38,9 @@ export function PageHeader({ title, count, subtitle, actions }: PageHeaderProps)
           </Typography>
         )}
       </Box>
-      {actions && <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>{actions}</Box>}
+      {actions && (
+        <Box sx={{ display: 'flex', displayPrint: 'none', flexWrap: 'wrap', gap: 1.5 }}>{actions}</Box>
+      )}
     </Box>
   )
 }

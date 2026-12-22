@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { accounts, dashboard, orders, users } from '../mocks/data/dealer'
+import { accounts, dashboard, orders, salesReport, users } from '../mocks/data/dealer'
+import { formatDollars } from '../lib/format'
 import { server } from '../mocks/node'
 import { renderRoute } from '../test/renderRoute'
 
@@ -37,15 +38,15 @@ describe('Dealer dashboard', () => {
     ).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Fix order' })[0]).toHaveAttribute(
       'href',
-      `/accounts/${first.accountNumber}/orders`,
+      `/accounts/${first.accountNumber}/proposals/${first.proposalNumber}`,
     )
     expect(screen.getAllByRole('link', { name: 'Send documents' }).length).toBeGreaterThan(0)
   })
 
   it('says when a form is not rebuilt yet', async () => {
-    renderRoute('/dashboard')
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Account' }))
-    expect(await screen.findByText(/"Add Account" is being rebuilt/)).toBeInTheDocument()
+    renderRoute('/accounts/C1000130/overview')
+    await userEvent.click(await screen.findByRole('button', { name: 'STF Credit Check' }))
+    expect(await screen.findByText(/"STF Credit Check" is being rebuilt/)).toBeInTheDocument()
   })
 
   it('shows an error with a retry when the data fails to load', async () => {
@@ -73,6 +74,18 @@ describe('Accounts', () => {
     expect(await screen.findByRole('heading', { level: 1, name: target.name })).toBeInTheDocument()
   })
 
+  it('sorts by status, both ways', async () => {
+    renderRoute('/accounts')
+    const table = await screen.findByRole('table', { name: 'Accounts' })
+    const first = () => bodyRows(table)[0]
+    const status = within(table).getByRole('button', { name: 'Status' })
+
+    await userEvent.click(status)
+    expect(within(first()).getByText('Active')).toBeInTheDocument()
+    await userEvent.click(status)
+    expect(within(first()).getByText('Inactive')).toBeInTheDocument()
+  })
+
   it('clears the search and status filter with "Clear All"', async () => {
     renderRoute('/accounts')
     await userEvent.type(await screen.findByRole('searchbox', { name: 'Search accounts' }), 'zzz')
@@ -80,6 +93,31 @@ describe('Accounts', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear All' }))
     expect(screen.getByRole('searchbox', { name: 'Search accounts' })).toHaveValue('')
     expect(screen.queryByRole('button', { name: 'Clear All' })).not.toBeInTheDocument()
+  })
+})
+
+describe('Table checkboxes', () => {
+  it('checks lines, keeps them checked through a search, and clears them', async () => {
+    renderRoute('/accounts')
+    const table = await screen.findByRole('table', { name: 'Accounts' })
+    // One per line, and none in the header row.
+    expect(within(table).getAllByRole('checkbox')).toHaveLength(bodyRows(table).length)
+
+    const [first, second] = within(table).getAllByRole('checkbox')
+    const name = first.getAttribute('aria-label')!
+    await userEvent.click(first)
+    await userEvent.click(second)
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+
+    const search = screen.getByRole('searchbox', { name: 'Search accounts' })
+    await userEvent.type(search, 'zzz')
+    expect(screen.getByText('2 selected')).toBeInTheDocument()
+    await userEvent.clear(search)
+    expect(screen.getByRole('checkbox', { name })).toBeChecked()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(screen.getByRole('checkbox', { name })).not.toBeChecked()
+    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
   })
 })
 
@@ -101,9 +139,17 @@ describe('Account page', () => {
       'Contacts and referrals',
     ])
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
+    for (const name of ['Notes', 'Files', 'Contacts', 'Referrals']) {
+      expect(screen.getByRole('heading', { level: 3, name })).toBeInTheDocument()
+      expect(screen.getByRole('list', { name })).toBeInTheDocument()
+    }
     expect(screen.getByRole('list', { name: 'Progress' })).toBeInTheDocument()
 
     const menu = screen.getByRole('navigation', { name: 'Account sections' })
+    const requests = screen.getByRole('group', { name: 'Requests' })
+    for (const name of ['Design Request', 'Survey Request', 'STF Credit Check', 'Add Site'])
+      expect(within(requests).getByRole('button', { name })).toBeInTheDocument()
+    expect(within(menu).queryByRole('button')).not.toBeInTheDocument()
     await userEvent.click(within(menu).getByRole('link', { name: /^Activity/ }))
     expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/activity`)
     expect(within(menu).getByRole('link', { name: /^Activity/ })).toHaveAttribute('aria-current', 'location')
@@ -124,7 +170,7 @@ describe('Account page', () => {
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See the order' })).toHaveAttribute(
       'href',
-      `/accounts/${order.accountNumber}/orders`,
+      `/accounts/${order.accountNumber}/proposals/${order.proposalNumber}`,
     )
   })
 })
@@ -138,6 +184,52 @@ describe('Orders', () => {
     expect(pendingTab).toHaveAttribute('aria-selected', 'true')
     await userEvent.click(screen.getByRole('tab', { name: `Submitted (${submitted})` }))
     expect(screen.getByRole('table', { name: 'Submitted orders' })).toBeInTheDocument()
+  })
+})
+
+describe('Tables laid out like Accounts', () => {
+  const headings = () => screen.getAllByRole('columnheader').map((h) => h.textContent)
+
+  it.each([
+    ['/sites', ['Site #', 'Name', 'Address', 'Account Rep', 'Type', 'Last Modified', 'Site Status']],
+    [
+      '/proposals',
+      ['Proposal #', 'Name', 'Proposal Name', 'Account Rep', 'Order Status', 'Last Modified', 'Status'],
+    ],
+    [
+      '/orders',
+      ['Proposal #', 'Name', 'Account Rep', 'Agreement', 'Utility Packet', 'Accepted', 'Order Status'],
+    ],
+    [
+      '/sales',
+      ['Agreement #', 'Name', 'Account Rep', 'Net Commission', 'Paid', 'Pending', 'Commission Status'],
+    ],
+  ])('%s starts with the number and the name, and ends with the status', async (path, expected) => {
+    renderRoute(path)
+    const [table] = await screen.findAllByRole('table')
+    expect(headings()).toEqual(expected)
+    // The number is the row's one link, and opens the site or proposal.
+    const row = within(bodyRows(table)[0])
+    expect(row.getAllByRole('link')).toHaveLength(1)
+    expect(row.getByRole('link')).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^\/accounts\/C\d+\/(proposals\/|details\?site=)[\d-]+$/),
+    )
+  })
+
+  it('opens the Sales entries newest first, whatever the summary is sorted by', async () => {
+    renderRoute('/sales')
+    await userEvent.click(await screen.findByRole('tab', { name: /^Entries/ }))
+    expect(screen.getByRole('columnheader', { name: 'Posted On' })).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('columnheader', { name: 'Agreement #' })).not.toHaveAttribute('aria-sort')
+  })
+
+  it('keeps the other proposal columns in Manage Columns', async () => {
+    renderRoute('/proposals')
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Manage Columns' }))
+    for (const name of ['Type', 'Design Status', 'Agreement', 'Utility Packet'])
+      expect((await screen.findAllByText(name)).length).toBeGreaterThan(0)
   })
 })
 
@@ -163,6 +255,115 @@ describe('Reports', () => {
     expect(screen.getByLabelText('Month')).toHaveValue('2026-12')
     await userEvent.click(screen.getByRole('button', { name: 'Annually' }))
     expect(screen.getByRole('combobox', { name: 'Year' })).toHaveTextContent('2026')
+  })
+
+  const { projects, bonusTiers } = salesReport
+  const headings = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole('columnheader')
+      .map((h) => h.textContent)
+  const cells = (row: HTMLElement) =>
+    within(row)
+      .getAllByRole('cell')
+      .slice(1)
+      .map((c) => c.textContent)
+  const month = '2026-11'
+  const inMonth = projects.filter((p) => p.approvedOn.startsWith(month))
+  const openMonth = async () => {
+    renderRoute('/reports')
+    await userEvent.click(await screen.findByRole('button', { name: 'Annually' }))
+    await userEvent.click(screen.getByRole('button', { name: 'November' }))
+    return screen.getByRole('table', { name: 'Sales report details' })
+  }
+
+  it("shows the live portal's 14 columns and formats for a month", async () => {
+    const table = await openMonth()
+    expect(screen.getByLabelText('Month')).toHaveValue(month)
+    expect(headings(table)).toEqual([
+      'Project Details',
+      'Site Company Name',
+      'Energy Consultant',
+      'Approved On',
+      'kW',
+      'Gross Sale',
+      'Plan Type',
+      'Markup',
+      'COS',
+      'Discount',
+      'Back Charge',
+      'Net Commission',
+      'Paid',
+      'Pending',
+    ])
+    const [project] = inMonth
+    const row = within(table).getByRole('row', { name: new RegExp(project.proposalNumber) })
+    expect(row).toHaveTextContent(project.name)
+    expect(row).toHaveTextContent(project.address)
+    expect(cells(row)[4]).toBe(project.kw.toFixed(2))
+    expect(cells(row)[5]).toBe(formatDollars(project.grossSale))
+    expect(cells(row)[5]).toMatch(/^\$[\d,]+$/)
+  })
+
+  it('adds up the projects that match the search', async () => {
+    const table = await openMonth()
+    const sum = (key: 'kw' | 'grossSale', rows = inMonth) => rows.reduce((t, r) => t + r[key], 0)
+    const total = () => cells(within(table).getByRole('row', { name: /^Total/ }))
+    expect(total()[4]).toBe(sum('kw').toFixed(2))
+    expect(total()[5]).toBe(formatDollars(sum('grossSale')))
+
+    fireEvent.change(await screen.findByRole('searchbox'), {
+      target: { value: inMonth[0].proposalNumber },
+    })
+    expect(total()[5]).toBe(formatDollars(inMonth[0].grossSale))
+  })
+
+  it('prints every project, not just the page on screen', async () => {
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      ...projects[0],
+      proposalNumber: `900-0001-01-${i + 10}`,
+      approvedOn: '2026-12-08T12:00:00',
+    }))
+    server.use(http.get('/api/reports/sales', () => HttpResponse.json({ ...salesReport, projects: many })))
+    renderRoute('/reports')
+    const table = await screen.findByRole('table', { name: 'Sales report details' })
+    const shown = () => within(table).getAllByRole('checkbox')
+    expect(shown()).toHaveLength(10)
+    act(() => void window.dispatchEvent(new Event('beforeprint')))
+    expect(shown()).toHaveLength(12)
+    act(() => void window.dispatchEvent(new Event('afterprint')))
+    expect(shown()).toHaveLength(10)
+  })
+
+  it('shows one row for each month of a year', async () => {
+    renderRoute('/reports')
+    await userEvent.click(await screen.findByRole('button', { name: 'Annually' }))
+    const table = screen.getByRole('table', { name: 'Report summary' })
+    expect(headings(table)).toEqual([
+      'Month',
+      'kW',
+      'Gross Sale',
+      'Markup',
+      'COS',
+      'Discount',
+      'Back Charge',
+      'Net Commission',
+      'Monthly Bonus',
+      'Paid',
+      'Pending',
+    ])
+    const year = projects.filter((p) => p.approvedOn.startsWith('2026'))
+    const inYear = new Set(year.map((p) => p.approvedOn.slice(0, 7)))
+    expect(inYear.size).toBe(12)
+    // Plus the headings and the total.
+    expect(within(table).getAllByRole('row')).toHaveLength(inYear.size + 2)
+    const kw = inMonth.reduce((t, r) => t + r.kw, 0)
+    const tier = bonusTiers.find((t) => kw > t.overKw)!
+    expect(cells(within(table).getByRole('row', { name: /November/ }))[8]).toBe(
+      formatDollars(kw * 1000 * tier.perWatt),
+    )
+    expect(cells(within(table).getByRole('row', { name: /^Total/ }))[2]).toBe(
+      formatDollars(year.reduce((t, r) => t + r.grossSale, 0)),
+    )
   })
 })
 

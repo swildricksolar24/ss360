@@ -1,3 +1,4 @@
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 
@@ -6,12 +7,16 @@ export interface FormActionsProps {
   primaryLabel: string
   onPrimary?: () => void
   primaryDisabled?: boolean
+  /** Shows a spinner on the main action and turns the buttons off while the form is being sent. */
+  busy?: boolean
   /** Optional second action, e.g. "Save draft". */
   secondaryLabel?: string
   onSecondary?: () => void
   /** Optional way out, e.g. "Cancel". */
   cancelLabel?: string
   onCancel?: () => void
+  /** Why sending failed, shown right above the buttons. */
+  error?: string
   /** Pin the bar to the bottom of the screen while the form scrolls. Default true. */
   sticky?: boolean
 }
@@ -24,10 +29,12 @@ export function FormActions({
   primaryLabel,
   onPrimary,
   primaryDisabled,
+  busy = false,
   secondaryLabel,
   onSecondary,
   cancelLabel,
   onCancel,
+  error,
   sticky = true,
 }: FormActionsProps) {
   return (
@@ -36,19 +43,25 @@ export function FormActions({
       aria-label="Form actions"
       sx={(theme) => ({
         position: sticky ? 'sticky' : 'static',
-        bottom: 0,
+        // The page's own bottom padding (AppShell) would leave a gap under the bar.
+        bottom: 'calc(-1 * var(--page-pad-bottom, 0px))',
         zIndex: theme.zIndex.appBar,
         bgcolor: 'background.paper',
         borderTop: 1,
         borderColor: 'divider',
-        px: { xs: 2, sm: 3 },
-        py: { xs: 1.5, sm: 2 },
       })}
     >
+      {error && (
+        <Alert severity="error" sx={{ borderRadius: 0 }}>
+          {error}
+        </Alert>
+      )}
       <Box
         sx={{
           maxWidth: 'lg',
           mx: 'auto',
+          px: { xs: 2, sm: 3 },
+          py: { xs: 1.5, sm: 2 },
           display: 'flex',
           flexDirection: { xs: 'column-reverse', sm: 'row' },
           alignItems: { sm: 'center' },
@@ -56,7 +69,13 @@ export function FormActions({
         }}
       >
         {cancelLabel && (
-          <Button variant="text" color="inherit" onClick={onCancel} sx={{ mr: { sm: 'auto' } }}>
+          <Button
+            variant="text"
+            color="inherit"
+            onClick={onCancel}
+            disabled={busy}
+            sx={{ mr: { sm: 'auto' } }}
+          >
             {cancelLabel}
           </Button>
         )}
@@ -69,7 +88,7 @@ export function FormActions({
           }}
         >
           {secondaryLabel && (
-            <Button variant="outlined" onClick={onSecondary}>
+            <Button variant="outlined" onClick={onSecondary} disabled={busy}>
               {secondaryLabel}
             </Button>
           )}
@@ -77,6 +96,7 @@ export function FormActions({
             type={onPrimary ? 'button' : 'submit'}
             variant="contained"
             disabled={primaryDisabled}
+            loading={busy}
             onClick={onPrimary}
           >
             {primaryLabel}

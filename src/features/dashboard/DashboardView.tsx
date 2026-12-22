@@ -1,20 +1,13 @@
-import Add from '@mui/icons-material/Add'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link as RouterLink } from 'react-router'
 import type { DashboardData, DashboardFilter, DashboardRow } from '../../api/types'
-import {
-  RecordList,
-  SectionTitle,
-  StatCard,
-  StatusChip,
-  useNotYetBuilt,
-  type RecordListItem,
-} from '../../components/data'
+import { RecordList, SectionTitle, StatCard, StatusChip, type RecordListItem } from '../../components/data'
 import { formatCurrency, formatDate } from '../../lib/format'
 import { radius } from '../../theme'
+import { proposalPath } from '../../lib/paths'
 
 interface Queue {
   id: DashboardFilter
@@ -89,7 +82,7 @@ function needsFrom(rows: DashboardRow[]): Need[] {
       title: `Fix the order for ${r.accountName}`,
       text: `Order ${r.proposalNumber} has an issue with Documents or Engineering. Fix it so the order can be approved.`,
       action: 'Fix order',
-      to: `/accounts/${r.accountNumber}/orders`,
+      to: proposalPath(r),
       primary: true,
     }))
   const documents = rows
@@ -107,7 +100,7 @@ function needsFrom(rows: DashboardRow[]): Need[] {
           missing.length > 1 ? 'have' : 'has'
         } not gone out.`,
         action: 'Send documents',
-        to: `/accounts/${r.accountNumber}/proposals`,
+        to: proposalPath(r),
         primary: false,
       }
     })
@@ -118,15 +111,16 @@ export interface DashboardViewProps {
   data: DashboardData
   /** The signed-in person's first name, for the greeting. */
   firstName?: string
+  /** Buttons beside the greeting. */
+  actions?: ReactNode
 }
 
 /**
  * Dealer home, laid out as Round 12's Home: a greeting, five count cards that pick the list at
  * the bottom, and a "Needs you" list of the things waiting on the dealer.
  */
-export function DashboardView({ data, firstName }: DashboardViewProps) {
+export function DashboardView({ data, firstName, actions }: DashboardViewProps) {
   const [filter, setFilter] = useState<DashboardFilter>('requiresAttention')
-  const { show, notice } = useNotYetBuilt()
   const queue = queues.find((q) => q.id === filter)!
   const needs = needsFrom(data.rows)
   const count = (id: DashboardFilter) => data.rows.filter((r) => r.filters.includes(id)).length
@@ -140,7 +134,7 @@ export function DashboardView({ data, firstName }: DashboardViewProps) {
       detail: `${r.accountRep} · Agreement ${lower(r.agreement)}, utility packet ${lower(r.utilityPacket)}`,
       meta: r.acceptedOn ? `Accepted ${formatDate(r.acceptedOn)}` : 'Not accepted yet',
       status: <StatusChip label={queue.chip.label} tone={queue.chip.tone} />,
-      to: `/accounts/${r.accountNumber}/${filter === 'requiresAttention' || filter === 'readyToSubmit' ? 'orders' : 'proposals'}`,
+      to: proposalPath(r),
     }))
 
   return (
@@ -159,9 +153,7 @@ export function DashboardView({ data, firstName }: DashboardViewProps) {
                 : `${needs.length} things need you today.`}
           </Typography>
         </Box>
-        <Button variant="contained" startIcon={<Add />} onClick={() => show('Add Account')}>
-          Add Account
-        </Button>
+        {actions}
       </Box>
 
       <Box
@@ -256,7 +248,6 @@ export function DashboardView({ data, firstName }: DashboardViewProps) {
         <SectionTitle title={queue.label} help={queue.hint} />
         <RecordList label={queue.label} items={items} emptyText={queue.empty} />
       </Box>
-      {notice}
     </Box>
   )
 }

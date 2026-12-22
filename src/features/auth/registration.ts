@@ -1,3 +1,4 @@
+import { isPhone } from '../../lib/phone'
 import type { Registration } from '../../api/types'
 import { emailProblem } from './authRules'
 
@@ -59,7 +60,7 @@ export function registrationProblems(r: Registration): RegistrationErrors {
     firstName: blank('firstName') ? 'Enter your first name' : undefined,
     lastName: blank('lastName') ? 'Enter your last name' : undefined,
     email: emailProblem(r.email),
-    phone: digits(r.phone) === 10 ? undefined : 'Enter a 10-digit phone number',
+    phone: isPhone(r.phone) ? undefined : 'Enter a 10-digit phone number',
   }
   return Object.fromEntries(Object.entries(problems).filter(([, problem]) => problem))
 }

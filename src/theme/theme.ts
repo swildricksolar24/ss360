@@ -1,5 +1,14 @@
 import { createTheme, type Theme } from '@mui/material/styles'
-import { color, fontFamily, headingFontFamily, radius, size, textStyle, type SchemeColors } from './tokens'
+import {
+  color,
+  fontFamily,
+  headingFontFamily,
+  motion,
+  radius,
+  size,
+  textStyle,
+  type SchemeColors,
+} from './tokens'
 
 declare module '@mui/material/styles' {
   interface Palette {
@@ -120,6 +129,40 @@ export const theme = createTheme({
         body: { ...textStyle.small, fontSize: 15 },
       },
     },
+    MuiTableRow: {
+      styleOverrides: {
+        // Checked rows. Lighter than `selected`, which would hide the pale green status chips.
+        root: ({ theme }) => ({
+          '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: st(theme).hover },
+        }),
+      },
+    },
+    MuiTableSortLabel: {
+      styleOverrides: {
+        root: {
+          transition: `color ${motion.filter}ms ease`,
+          '& .MuiTableSortLabel-icon': {
+            transition: `opacity ${motion.filter}ms ease, transform ${motion.filter}ms ease`,
+          },
+          '@media (prefers-reduced-motion: reduce)': {
+            '&, & .MuiTableSortLabel-icon': { transition: 'none' },
+          },
+        },
+      },
+    },
+    MuiBackdrop: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          '&:not(.MuiBackdrop-invisible)': { backgroundColor: st(theme).scrim },
+        }),
+      },
+    },
+    MuiDialogTitle: {
+      styleOverrides: { root: { ...textStyle.sectionTitle, padding: '20px 24px 12px' } },
+    },
+    MuiDialogActions: {
+      styleOverrides: { root: { padding: '12px 24px 20px' } },
+    },
     MuiTabs: {
       defaultProps: { textColor: 'secondary', indicatorColor: 'secondary' },
     },
@@ -155,6 +198,11 @@ export const theme = createTheme({
     },
     MuiCheckbox: {
       defaultProps: { color: 'secondary' },
+      styleOverrides: {
+        root: ({ theme }) => ({
+          '&:not(.Mui-checked)': { color: st(theme).muted },
+        }),
+      },
     },
     MuiLink: {
       defaultProps: { color: 'secondary' },

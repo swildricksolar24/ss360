@@ -1,38 +1,32 @@
 import Box from '@mui/material/Box'
-import type { SxProps, Theme } from '@mui/material/styles'
-import type { ReactNode } from 'react'
-import { radius } from '../../theme'
+import { useId, type ReactNode } from 'react'
+import { textStyle } from '../../theme'
 
-/** Round 12 list box: a white card whose rows are split by thin lines. */
-export function ListBox({
-  label,
-  children,
-  sx,
-}: {
-  label?: string
+export interface RowListProps {
+  label: string
+  /** Shows the label above the rows. Otherwise only screen readers get it. */
+  showLabel?: boolean
   children: ReactNode
-  sx?: SxProps<Theme>
-}) {
+}
+
+/** Rows split by thin lines, for use inside a card. */
+export function RowList({ label, showLabel = false, children }: RowListProps) {
+  const id = useId()
   return (
-    <Box
-      component="ul"
-      aria-label={label}
-      sx={[
-        {
-          listStyle: 'none',
-          m: 0,
-          px: 2,
-          py: 0.25,
-          bgcolor: 'background.paper',
-          border: 1,
-          borderColor: 'divider',
-          borderRadius: `${radius.card}px`,
-          '& > li + li': { borderTop: 1, borderColor: 'divider' },
-        },
-        ...(Array.isArray(sx) ? sx : [sx]),
-      ]}
-    >
-      {children}
+    <Box>
+      {showLabel && (
+        <Box component="h3" id={id} sx={{ ...textStyle.label, m: 0, mt: 1 }}>
+          {label}
+        </Box>
+      )}
+      <Box
+        component="ul"
+        aria-label={showLabel ? undefined : label}
+        aria-labelledby={showLabel ? id : undefined}
+        sx={{ listStyle: 'none', m: 0, p: 0, '& > li + li': { borderTop: 1, borderColor: 'divider' } }}
+      >
+        {children}
+      </Box>
     </Box>
   )
 }
@@ -49,7 +43,7 @@ export interface ListRowProps {
   dense?: boolean
 }
 
-/** One row in a ListBox. */
+/** One row in a RowList. */
 export function ListRow({ title, detail, lead, end, dense = false }: ListRowProps) {
   return (
     <Box

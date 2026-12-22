@@ -16,7 +16,7 @@ export function PlaceholderPage({ title, description, children }: PlaceholderPag
       <Box>
         <Typography variant="h1">{title}</Typography>
         {description && (
-          <Typography variant="body1" color="text.secondary">
+          <Typography variant="body1" color="textSecondary">
             {description}
           </Typography>
         )}
@@ -25,7 +25,7 @@ export function PlaceholderPage({ title, description, children }: PlaceholderPag
         <Typography variant="overline" color="secondary">
           Not redesigned yet
         </Typography>
-        <Typography variant="body1" color="text.secondary">
+        <Typography variant="body1" color="textSecondary">
           This page is a placeholder. It will be rebuilt from the live portal and the ST - Design System.
         </Typography>
         {children}
