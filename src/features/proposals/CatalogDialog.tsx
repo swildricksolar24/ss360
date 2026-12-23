@@ -4,10 +4,10 @@ import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import MuiTextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { CatalogItem } from '../../api/types'
 import { ListRow, RowList } from '../../components/data'
-import { FormDialog, FormSection } from '../../components/form'
+import { FormDialog, FormSection, type SendingState } from '../../components/form'
 import { formatCurrency } from '../../lib/format'
 import { itemErrors, type Quantities } from './newProposal'
 import { QuantityField } from './QuantityField'
@@ -18,12 +18,25 @@ export interface CatalogDialogProps {
   items: CatalogItem[]
   picked: Quantities
   hideCosts?: boolean
+  /** Above the list, e.g. what saving does to the plans. */
+  children?: ReactNode
+  /** From useFormSending, when saving goes to the portal. */
+  state?: SendingState
   onSave: (picked: Quantities) => void
   onClose: () => void
 }
 
 /** Everything of one kind that can go in a proposal. Tick items and say how many. */
-export function CatalogDialog({ title, items, picked, hideCosts, onSave, onClose }: CatalogDialogProps) {
+export function CatalogDialog({
+  title,
+  items,
+  picked,
+  hideCosts,
+  children,
+  state,
+  onSave,
+  onClose,
+}: CatalogDialogProps) {
   const [chosen, setChosen] = useState(picked)
   const [search, setSearch] = useState('')
   const [tried, setTried] = useState(false)
@@ -50,11 +63,14 @@ export function CatalogDialog({ title, items, picked, hideCosts, onSave, onClose
       requiredNote={false}
       dirty={JSON.stringify(chosen) !== JSON.stringify(picked)}
       onClose={onClose}
+      state={state}
+      failedMessage="Couldn't save the proposal. Check your connection and try again."
       onSubmit={() => {
         setTried(true)
         if (!itemErrors(chosen)) onSave(chosen)
       }}
     >
+      {children}
       <MuiTextField
         fullWidth
         placeholder="Search"

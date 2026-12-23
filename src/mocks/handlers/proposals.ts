@@ -1,5 +1,13 @@
 import { http, HttpResponse } from 'msw'
-import type { Checklist, NewProposal, ProposalDocument, SavedProposal, Site } from '../../api/types'
+import type {
+  Checklist,
+  NewProposal,
+  PlanChoice,
+  ProposalDocument,
+  ProposalPlan,
+  SavedProposal,
+  Site,
+} from '../../api/types'
 // The same rules the page follows, so an old tab can't skip a step.
 import {
   canGeneratePlans,
@@ -7,11 +15,13 @@ import {
   isOpen,
   orderWithDealer,
 } from '../../features/proposals/savedProposal'
+import { orderDetail } from '../data/orderDetail'
 import { proposalCatalog } from '../data/proposalCatalog'
 import {
   currentOrders,
   currentProposals,
   findProposal,
+  joinNotes,
   keepProposal,
   makePlans,
   newRecord,
@@ -39,6 +49,13 @@ const now = () => new Date().toISOString()
 const documentNames = { agreement: 'Installation agreement', utilityPacket: 'Utility packet' }
 const kindOf = (site: Site) => (site.type === 'Commercial' ? 'commercial' : 'residential')
 
+/** In order of their letters. A proposal is only "Sent" while one of its plans is. */
+const withPlans = (record: ProposalRecord, plans: ProposalPlan[]): ProposalRecord => ({
+  ...record,
+  plans: plans.toSorted((a, b) => a.letter.localeCompare(b.letter)),
+  proposal: { ...record.proposal, status: plans.some((p) => p.status === 'Sent') ? 'Sent' : 'Created' },
+})
+
 interface Change {
   /** Left out when the change isn't allowed right now. */
   record?: ProposalRecord
@@ -65,6 +82,13 @@ const action = <T>(path: string, change: (record: ProposalRecord, sent: T) => Ch
 export const proposalHandlers = [
   http.get('/api/proposals', () => HttpResponse.json(currentProposals())),
   http.get('/api/orders', () => HttpResponse.json(currentOrders())),
+  http.get('/api/orders/:proposalNumber', ({ params }) => {
+    const order = currentOrders().find((o) => o.proposalNumber === params.proposalNumber)
+    const record = findProposal(params.proposalNumber)
+    return order?.submittedOn && record
+      ? HttpResponse.json(orderDetail(order, record))
+      : new HttpResponse(null, { status: 404 })
+  }),
   http.get('/api/proposal-catalog', () => HttpResponse.json(proposalCatalog)),
   http.get('/api/proposals/:proposalNumber', ({ params }) => {
     const record = findProposal(params.proposalNumber)
@@ -87,6 +111,34 @@ export const proposalHandlers = [
     addNote(findAccount(record.proposal.accountNumber)!, content.note, record.proposal.proposalNumber)
     return { record: withContent(record, content), activity: 'changed' }
   }),
+  action<{ note: string }>('note', (record, { note }) => {
+    addNote(findAccount(record.proposal.accountNumber)!, note, record.proposal.proposalNumber)
+    return {
+      record: { ...record, content: { ...record.content, note: joinNotes(record.content.note, note) } },
+      activity: 'note added',
+    }
+  }),
+  action<{ plan: string; choice: PlanChoice }>('plan', (record, { plan, choice }) => {
+    const [made] = makePlans(record.content, [choice], [plan])
+    return {
+      record:
+        isOpen(record.proposal) && record.plans.length && made
+          ? withPlans(record, [...record.plans.filter((p) => p.letter !== plan), made])
+          : undefined,
+      activity: `plan ${plan} changed`,
+    }
+  }),
+  action<{ plan: string }>('remove-plan', (record, { plan }) => ({
+    // Plan A stays: it's the one with credit checks.
+    record:
+      isOpen(record.proposal) && plan !== 'A'
+        ? withPlans(
+            record,
+            record.plans.filter((p) => p.letter !== plan),
+          )
+        : undefined,
+    activity: `plan ${plan} removed`,
+  })),
   action('plans', (record) => {
     const { proposal, content } = record
     if (!canGeneratePlans(record)) return { activity: '' }

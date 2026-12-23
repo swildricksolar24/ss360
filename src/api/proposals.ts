@@ -5,6 +5,7 @@ import type {
   Checklist,
   DealerInfo,
   NewProposal,
+  PlanChoice,
   ProjectDetails,
   Proposal,
   ProposalCatalog,
@@ -23,9 +24,10 @@ const sitePath = (accountNumber: string, siteNumber: string) =>
   `/accounts/${accountNumber}/sites/${siteNumber}`
 
 /** Everything a new proposal starts from: the equipment on offer, the dealer's defaults and the site. */
-export function useProposalSetup(accountNumber: string, siteNumber: string) {
+export function useProposalSetup(accountNumber: string, siteNumber: string, enabled = true) {
   return useQuery({
     queryKey: ['proposal-setup', siteNumber],
+    enabled,
     queryFn: async () => {
       const [catalog, system, dealer, details] = await Promise.all([
         apiGet<ProposalCatalog>('/proposal-catalog'),
@@ -81,7 +83,11 @@ export function useProposalActions(proposalNumber: string) {
   const act = (path: string, body: unknown = {}) => mutateAsync({ path, body })
   return {
     saveContent: (content: NewProposal) => act('content', content),
+    addNote: (note: string) => act('note', { note }),
     generatePlans: () => act('plans'),
+    /** Puts another lender's plan in place of one, or in a free letter. */
+    changePlan: (plan: string, choice: PlanChoice) => act('plan', { plan, choice }),
+    removePlan: (plan: string) => act('remove-plan', { plan }),
     sendPlan: (plan: string) => act('send', { plan }),
     acceptPlan: (plan: string) => act('accept', { plan }),
     sendDocument: (document: ProposalDocument) => act('documents', { document }),

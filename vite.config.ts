@@ -8,6 +8,8 @@ import { playwright } from '@vitest/browser-playwright'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Loaded on demand. Without this, the first screenshot would reload the page in development.
+  optimizeDeps: { include: ['html2canvas-pro'] },
   test: {
     projects: [
       {

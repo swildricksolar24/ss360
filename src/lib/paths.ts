@@ -1,6 +1,6 @@
-/** The Project Details form for one of an account's sites. */
+/** The account page's Details tab, with one of its sites open for editing. */
 export const projectDetailsPath = (accountNumber: string, siteNumber: string) =>
-  `/accounts/${accountNumber}/details/edit?site=${encodeURIComponent(siteNumber)}`
+  `/accounts/${accountNumber}/details?site=${encodeURIComponent(siteNumber)}&edit=true`
 
 /** The account page at one of its sections, showing one of its sites. */
 export const accountPath = (accountNumber: string, section: string, siteNumber?: string) =>
@@ -18,3 +18,32 @@ export const proposalPath = ({
   accountNumber: string
   proposalNumber: string
 }) => `/accounts/${accountNumber}/proposals/${proposalNumber}`
+
+export type OrderTab = 'commission' | 'overview' | 'checklist' | 'project'
+
+/** A submitted order, inside its account, at one of its tabs. */
+export const orderPath = (
+  { accountNumber, proposalNumber }: { accountNumber: string; proposalNumber: string },
+  tab: OrderTab = 'overview',
+) => `/accounts/${accountNumber}/orders/${proposalNumber}/${tab}`
+
+/** An order still to submit, inside its account. */
+export const pendingOrderPath = ({
+  accountNumber,
+  proposalNumber,
+}: {
+  accountNumber: string
+  proposalNumber: string
+}) => `/accounts/${accountNumber}/orders/${proposalNumber}`
+
+/** Where an order's number leads: inside its account. One still to submit has no tabs yet, so it opens without. */
+export const orderLinkPath = (
+  order: { accountNumber: string; proposalNumber: string; orderStatus: string },
+  tab: OrderTab,
+) => (order.orderStatus === 'Pending Submission' ? pendingOrderPath(order) : orderPath(order, tab))
+
+/**
+ * The live portal's separate design app, which asks for a portal sign-in. The portal opens it at one
+ * design from a proposal, with a key it makes there; without one, this is only the app's front door.
+ */
+export const designStudioUrl = 'https://portal.solartopps.com/dstudio/'

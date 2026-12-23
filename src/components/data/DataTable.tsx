@@ -70,6 +70,8 @@ export interface DataTableProps<T> {
   /** Lets the search box get shorter, so a date filter and "Actions" fit beside it on one line. */
   shortSearch?: boolean
   initialSort?: { columnId: string; direction: SortDirection }
+  /** Rows that stay above the others, however the table is sorted. */
+  pinned?: (row: T) => boolean
   /** Lines of text each row has room for. Use 2 when names or addresses wrap. */
   rowLines?: 1 | 2 | 3
   /**
@@ -209,6 +211,7 @@ export function DataTable<T>({
   searchPlaceholder = 'Search',
   shortSearch = false,
   initialSort,
+  pinned,
   rowLines = 1,
   fit = false,
   filters,
@@ -251,10 +254,11 @@ export function DataTable<T>({
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    return sorted(
+    const list = sorted(
       needle && searchText ? rows.filter((r) => searchText(r).toLowerCase().includes(needle)) : rows,
     )
-  }, [rows, query, searchText, sorted])
+    return pinned ? [...list.filter(pinned), ...list.filter((r) => !pinned(r))] : list
+  }, [rows, query, searchText, sorted, pinned])
 
   const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)

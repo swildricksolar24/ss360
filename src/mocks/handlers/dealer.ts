@@ -3,9 +3,12 @@ import type { AccountStatusChange, AccountTransfer } from '../../api/accounts'
 import type {
   Account,
   AccountDetail,
-  AccountNote,
-  ActivityEntry,
   NewAccount,
+  NewContact,
+  NewFiles,
+  NewNote,
+  NewPerson,
+  NewReferral,
   NewSite,
   NewUser,
   PortalRole,
@@ -37,9 +40,10 @@ import { addRole, allRoles, savedSystemSettings } from './settings'
 
 /** What has been changed since the page loaded. The sample data itself is never edited. */
 const accountChanges = new Map<string, Partial<Account>>()
-const newActivity = new Map<string, ActivityEntry[]>()
 let newAccounts: Account[] = []
-const newNotes = new Map<string, AccountNote[]>()
+/** By account number: what was added to its tabs. */
+type Additions = Pick<AccountDetail, 'files' | 'notes' | 'activity' | 'contacts' | 'referrals'>
+const additions = new Map<string, Additions>()
 let newSites: Site[] = []
 let newUsers: PortalUser[] = []
 const userChanges = new Map<string, Partial<PortalUser>>()
@@ -85,35 +89,41 @@ const current = (account: Account): Account => ({
   ...accountChanges.get(account.accountNumber),
 })
 
-export function addActivity(account: Account, activity: string) {
-  const earlier = newActivity.get(account.accountNumber) ?? []
-  newActivity.set(account.accountNumber, [
-    ...earlier,
-    {
-      id: `new-${earlier.length}`,
-      activity,
-      modifiedBy: current(account).accountRep,
-      modifiedOn: new Date().toISOString(),
-    },
-  ])
+const additionsTo = (accountNumber: string): Additions =>
+  additions.get(accountNumber) ?? { files: [], notes: [], activity: [], contacts: [], referrals: [] }
+
+/** Adds a record to one of an account's tabs, with an id of its own. */
+function add<K extends keyof Additions>(
+  accountNumber: string,
+  tab: K,
+  record: Omit<Additions[K][number], 'id'>,
+) {
+  const earlier = additionsTo(accountNumber)
+  const added = { ...record, id: `new-${earlier[tab].length}` }
+  additions.set(accountNumber, { ...earlier, [tab]: [...earlier[tab], added] })
 }
+
+export function addActivity(account: Account, activity: string) {
+  add(account.accountNumber, 'activity', {
+    activity,
+    modifiedBy: current(account).accountRep,
+    modifiedOn: new Date().toISOString(),
+  })
+}
+
+/** Who is signed in, for the "Created by" column. */
+const author = () => signedInUser().name ?? signedInUser().email
 
 /** A note about a proposal, by whoever is signed in. */
 export function addNote({ accountNumber }: Account, note: string, proposalNumber: string) {
   if (!note) return
-  const { name, email } = signedInUser()
-  const earlier = newNotes.get(accountNumber) ?? []
-  newNotes.set(accountNumber, [
-    ...earlier,
-    {
-      id: `new-${earlier.length}`,
-      type: 'Proposal',
-      proposalNumber,
-      note,
-      createdBy: name ?? email,
-      modifiedOn: new Date().toISOString(),
-    },
-  ])
+  add(accountNumber, 'notes', {
+    type: 'Proposal',
+    proposalNumber,
+    note,
+    createdBy: author(),
+    modifiedOn: new Date().toISOString(),
+  })
 }
 
 function changeAccounts(accountNumbers: string[], change: Partial<Account>) {
@@ -124,10 +134,9 @@ function changeAccounts(accountNumbers: string[], change: Partial<Account>) {
 /** Puts the sample data back as it was, so tests don't affect each other. */
 export function resetSampleChanges() {
   accountChanges.clear()
-  newActivity.clear()
+  additions.clear()
   newAccounts = []
   resetProposals()
-  newNotes.clear()
   newSites = []
   newUsers = []
   userChanges.clear()
@@ -148,6 +157,24 @@ const siteRequest = (path: string, activity: string) =>
     return new HttpResponse(null, { status: 204 })
   })
 
+/** Something added on one of an account's tabs. `save` keeps it and says what to log. */
+const addition = <T>(path: string, save: (accountNumber: string, added: T, now: string) => string) =>
+  http.post(`/api/accounts/:accountNumber/${path}`, async ({ params, request }) => {
+    const account = findAccount(params.accountNumber)
+    if (!account) return new HttpResponse(null, { status: 404 })
+    const added = (await request.json()) as T
+    addActivity(account, save(account.accountNumber, added, new Date().toISOString()))
+    return new HttpResponse(null, { status: 204 })
+  })
+
+/** What the Contacts and Referrals tables show about someone. */
+const listed = ({ name, email, phones }: NewPerson, modified: string) => ({
+  name,
+  email,
+  phone: phones.find((p) => p.primary)?.number ?? '',
+  modified,
+})
+
 /** The account's rep is whoever is signed in. */
 function makeAccount(added: NewAccount): Account {
   const { name, email, phones, source, company, title, referredBy } = added
@@ -157,7 +184,7 @@ function makeAccount(added: NewAccount): Account {
     name,
     email,
     phone: phones.find((p) => p.primary)?.number ?? '',
-    accountRep: signedInUser().name ?? signedInUser().email,
+    accountRep: author(),
     source,
     siteCount: 0,
     company,
@@ -192,7 +219,6 @@ function makeSite(account: Account, added: NewSite): Site {
     accountRep,
     siteStatus: 'New Lead',
     type: added.type,
-    companyName: added.companyName || undefined,
   }
 }
 
@@ -220,6 +246,7 @@ export const dealerHandlers = [
   }),
   http.get('/api/accounts/:accountNumber', ({ params }) => {
     const detail = accountDetail(String(params.accountNumber)) ?? newDetail(params.accountNumber)
+    const more = additionsTo(String(params.accountNumber))
     return detail
       ? HttpResponse.json({
           ...detail,
@@ -227,13 +254,40 @@ export const dealerHandlers = [
           sites: sitesOf(detail.account.accountNumber),
           proposals: proposalsOf(detail.account.accountNumber),
           orders: ordersOf(detail.account.accountNumber),
-          notes: [...detail.notes, ...(newNotes.get(detail.account.accountNumber) ?? [])],
-          activity: [...detail.activity, ...(newActivity.get(detail.account.accountNumber) ?? [])],
+          files: [...detail.files, ...more.files],
+          notes: [...detail.notes, ...more.notes],
+          activity: [...detail.activity, ...more.activity],
+          contacts: [...detail.contacts, ...more.contacts],
+          referrals: [...detail.referrals, ...more.referrals],
         })
       : new HttpResponse(null, { status: 404 })
   }),
   siteRequest('design-requests', 'Design request sent'),
   siteRequest('survey-requests', 'Site survey request sent'),
+  addition<NewFiles>('files', (accountNumber, { names, utility }, now) => {
+    for (const name of names)
+      add(accountNumber, 'files', { name, date: now, type: utility ? 'Utility' : 'Other' })
+    return names.length > 1 ? `${names.length} files added` : `File ${names[0]} added`
+  }),
+  addition<NewNote>('notes', (accountNumber, { note, pinned, notify }, now) => {
+    add(accountNumber, 'notes', {
+      type: 'General',
+      proposalNumber: null,
+      note,
+      pinned,
+      createdBy: author(),
+      modifiedOn: now,
+    })
+    return notify.length ? `Note added, ${notify.join(', ')} notified` : 'Note added'
+  }),
+  addition<NewContact>('contacts', (accountNumber, contact, now) => {
+    add(accountNumber, 'contacts', listed(contact, now))
+    return `Contact ${contact.name} added`
+  }),
+  addition<NewReferral>('referrals', (accountNumber, referral, now) => {
+    add(accountNumber, 'referrals', { ...listed(referral, now), relation: referral.relation, type: null })
+    return `Referral ${referral.name} added`
+  }),
   http.post('/api/accounts/:accountNumber/sites', async ({ params, request }) => {
     const account = findAccount(params.accountNumber)
     if (!account) return new HttpResponse(null, { status: 404 })

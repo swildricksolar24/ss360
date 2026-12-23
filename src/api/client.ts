@@ -21,7 +21,7 @@ export async function apiGet<T>(path: string): Promise<T> {
   return (await res.json()) as T
 }
 
-async function send(method: 'POST' | 'PUT', path: string, body: unknown): Promise<Response> {
+async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<Response> {
   const url = new URL(`${baseUrl}${path}`, window.location.origin)
   const res = await fetch(url, {
     method,
@@ -40,6 +40,10 @@ export async function apiPost(path: string, body: unknown): Promise<void> {
 /** Replaces a saved record with the one given. */
 export async function apiPut(path: string, body: unknown): Promise<void> {
   await send('PUT', path, body)
+}
+
+export async function apiDelete(path: string): Promise<void> {
+  await send('DELETE', path)
 }
 
 /** Sends JSON for a new record, and returns the record as it was saved. */

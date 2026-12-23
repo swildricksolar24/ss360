@@ -1,4 +1,5 @@
 import CampaignOutlined from '@mui/icons-material/CampaignOutlined'
+import ChatOutlined from '@mui/icons-material/ChatOutlined'
 import HeadsetMicOutlined from '@mui/icons-material/HeadsetMicOutlined'
 import Logout from '@mui/icons-material/Logout'
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined'
@@ -12,32 +13,38 @@ import MenuItem from '@mui/material/MenuItem'
 import MenuList from '@mui/material/MenuList'
 import Popover from '@mui/material/Popover'
 import Tooltip from '@mui/material/Tooltip'
+import type { Theme } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
-import { useRef, useState, type ReactNode } from 'react'
+import useMediaQuery from '@mui/material/useMediaQuery'
+import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { useNotYetBuilt } from '../../components/data'
+import { initials } from '../../lib/initials'
 import { size, textStyle } from '../../theme'
 import type { SignedInUser } from '../auth/signedInUser'
+import { CornerBadge } from '../chat/ChatButton'
+import { unreadText } from '../chat/message'
 import { SoftwareUpdatesDialog } from './SoftwareUpdatesDialog'
 
-/** "DD" for Dana Dealer, or the email's first letter when there is no name. */
-function initials({ name, email }: SignedInUser) {
-  const words = (name ?? email).split(' ')
-  return [words[0], words.length > 1 ? words.at(-1)! : '']
-    .map((word) => word.charAt(0).toUpperCase())
-    .join('')
+export interface ProfileMenuProps {
+  user: SignedInUser
+  /** Opens the Support panel. Gets the button to return the keyboard to afterwards. */
+  onSupport: (button: HTMLElement) => void
+  /** Opens the chat, in the same way. Only on phones, where the top bar has no room for its button. */
+  onChat: (button: HTMLElement) => void
+  /** The chat's unread messages. */
+  unread?: number
 }
 
 /**
  * The signed-in person's menu, last in the top bar. Same choices as the live portal's: their name
  * and email, Settings, Support, Software Update and Sign Out.
  */
-export function ProfileMenu({ user }: { user: SignedInUser }) {
+export function ProfileMenu({ user, onSupport, onChat, unread = 0 }: ProfileMenuProps) {
+  const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'))
   const navigate = useNavigate()
-  const button = useRef<HTMLButtonElement>(null)
+  const [button, setButton] = useState<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
   const [updates, setUpdates] = useState(false)
-  const { show, notice } = useNotYetBuilt()
 
   const item = (label: string, icon: ReactNode, action: () => void) => (
     <MenuItem
@@ -55,14 +62,14 @@ export function ProfileMenu({ user }: { user: SignedInUser }) {
     <>
       <Tooltip title="Your profile">
         <IconButton
-          ref={button}
+          ref={setButton}
           id="profile-button"
-          aria-label="Your profile"
+          aria-label={`Your profile${phone ? unreadText(unread) : ''}`}
           aria-haspopup="menu"
           aria-controls={open ? 'profile-menu' : undefined}
           aria-expanded={open ? 'true' : undefined}
           onClick={() => setOpen(true)}
-          sx={{ p: 0, width: size.control, height: size.control }}
+          sx={{ position: 'relative', p: 0, width: size.control, height: size.control }}
         >
           <Avatar
             src={user.photo}
@@ -76,14 +83,15 @@ export function ProfileMenu({ user }: { user: SignedInUser }) {
               color: 'primary.contrastText',
             }}
           >
-            {initials(user)}
+            {initials(user.name ?? user.email)}
           </Avatar>
+          {phone && unread > 0 && <CornerBadge count={unread} />}
         </IconButton>
       </Tooltip>
 
       <Popover
         open={open}
-        anchorEl={() => button.current}
+        anchorEl={button}
         onClose={() => setOpen(false)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
@@ -109,7 +117,13 @@ export function ProfileMenu({ user }: { user: SignedInUser }) {
           sx={{ py: 1, '& .MuiMenuItem-root': { minHeight: size.control } }}
         >
           {item('Settings', <SettingsOutlined fontSize="small" />, () => void navigate('/settings'))}
-          {item('Support', <HeadsetMicOutlined fontSize="small" />, () => show('Support'))}
+          {phone &&
+            item(
+              `Chat${unread ? ` (${unread})` : ''}`,
+              <ChatOutlined fontSize="small" />,
+              () => button && onChat(button),
+            )}
+          {item('Support', <HeadsetMicOutlined fontSize="small" />, () => button && onSupport(button))}
           {item('Software Update', <CampaignOutlined fontSize="small" />, () => setUpdates(true))}
           <Divider component="li" />
           {item('Sign Out', <Logout fontSize="small" />, () => void navigate('/login'))}
@@ -118,9 +132,8 @@ export function ProfileMenu({ user }: { user: SignedInUser }) {
       <SoftwareUpdatesDialog
         open={updates}
         onClose={() => setUpdates(false)}
-        onClosed={() => button.current?.focus()}
+        onClosed={() => button?.focus()}
       />
-      {notice}
     </>
   )
 }

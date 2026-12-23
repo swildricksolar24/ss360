@@ -9,6 +9,11 @@ export function useUsers() {
   })
 }
 
+/** An account rep's phone number. Reps are users too. */
+export function useRepPhone(name: string) {
+  return useUsers().data?.find((user) => user.name === name)?.phone
+}
+
 export function useAddUser() {
   const queryClient = useQueryClient()
   return useMutation({

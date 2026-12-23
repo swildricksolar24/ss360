@@ -108,6 +108,8 @@ export const theme = createTheme({
         root: ({ theme }) => ({
           borderRadius: radius.control,
           backgroundColor: st(theme).surface,
+          // The text box inside has its own padding, the same as one-line fields.
+          '&.MuiInputBase-multiline': { padding: 0 },
           '& .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).line },
           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).accentLine },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).accent, borderWidth: 1 },

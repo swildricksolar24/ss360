@@ -9,7 +9,7 @@ import Radio from '@mui/material/Radio'
 import { useId } from 'react'
 import type { PhoneType } from '../../api/types'
 import { SelectField, TextField } from '../../components/form'
-import { phoneTypes, smsOn, type PhoneRow } from './newAccount'
+import { phoneTypes, smsOn, type PhoneRow } from './person'
 
 export interface PhoneFieldsProps {
   phones: PhoneRow[]

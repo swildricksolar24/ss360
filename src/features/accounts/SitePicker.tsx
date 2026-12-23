@@ -52,7 +52,9 @@ export function SitePicker({ sites, picked, onPick, needsYou = () => false }: Si
     return (
       <Box>
         <Box sx={{ ...textStyle.tiny, color: 'text.secondary' }}>{label}</Box>
-        <Box sx={{ mt: 0.25, overflowWrap: 'anywhere' }}>{shown.address}</Box>
+        <Box sx={{ mt: 0.25 }}>
+          <SiteLine site={shown} needsYou={false} />
+        </Box>
       </Box>
     )
   // The closed dropdown only shows one site, so say when a different one is waiting.

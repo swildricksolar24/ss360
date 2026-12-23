@@ -41,24 +41,26 @@ export interface ListRowProps {
   /** Chips and buttons on the right. */
   end?: ReactNode
   dense?: boolean
+  /** A short label and value that stay on one line, for long lists of figures. */
+  compact?: boolean
 }
 
 /** One row in a RowList. */
-export function ListRow({ title, detail, lead, end, dense = false }: ListRowProps) {
+export function ListRow({ title, detail, lead, end, dense = false, compact = false }: ListRowProps) {
   return (
     <Box
       component="li"
       sx={{
         display: 'flex',
         alignItems: 'center',
-        flexWrap: 'wrap',
+        flexWrap: compact ? 'nowrap' : 'wrap',
         gap: 1.5,
-        minHeight: dense ? 48 : 60,
-        py: 1.5,
+        minHeight: compact ? undefined : dense ? 48 : 60,
+        py: compact ? 0.75 : 1.5,
       }}
     >
       {lead}
-      <Box sx={{ flex: '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+      <Box sx={{ flex: compact ? 1 : '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         {title && (
           <Box component="span" sx={{ typography: 'h3' }}>
             {title}

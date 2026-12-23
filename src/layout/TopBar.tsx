@@ -1,10 +1,17 @@
+import HeadsetMicOutlined from '@mui/icons-material/HeadsetMicOutlined'
 import Box from '@mui/material/Box'
+import IconButton from '@mui/material/IconButton'
 import Link from '@mui/material/Link'
+import Tooltip from '@mui/material/Tooltip'
 import { Link as RouterLink, useLocation } from 'react-router'
 import { ColorModeToggle } from '../app/ColorModeToggle'
+import { headerButtonSx } from '../app/headerButton'
 import { HelperMenu } from '../features/auth/HelperMenu'
 import { useSignedInUser } from '../features/auth/signedInUser'
+import { ChatButton } from '../features/chat/ChatButton'
+import { useChatWindow } from '../features/chat/useChatWindow'
 import { ProfileMenu } from '../features/profile/ProfileMenu'
+import { useSupport } from '../features/support/useSupport'
 import { sections } from '../app/navigation'
 import { layout } from '../theme'
 
@@ -31,25 +38,28 @@ function useCrumbs() {
         ]
       : [list, account, { label: fourth, to: undefined }]
   }
+  // An order opens inside its account. Its Orders tab could lead straight back here, so Details it is.
+  if (third === 'orders' && fourth)
+    return [
+      list,
+      { label: record, to: `/accounts/${second}/details` },
+      { label: `Order ${fourth}`, to: undefined },
+    ]
   if (fourth === 'new')
     return [
       list,
       { label: record, to: pathname.replace(/\/new$/, search) },
       { label: 'Add Proposal', to: undefined },
     ]
-  return fourth === 'edit'
-    ? [
-        list,
-        { label: record, to: pathname.replace(/\/edit$/, search) },
-        { label: 'Project Details', to: undefined },
-      ]
-    : [list, { label: record, to: undefined }]
+  return [list, { label: record, to: undefined }]
 }
 
-/** Round 12 top bar: breadcrumb on the left; dark-mode switch and the profile menu on the right. */
+/** Round 12 top bar: breadcrumb on the left; dark-mode switch, chat, Support and the profile menu on the right. */
 export function TopBar() {
   const crumbs = useCrumbs()
   const user = useSignedInUser()
+  const { chatWindow, chatOpen, unreadCount, openChat, toggleChat } = useChatWindow()
+  const { openSupport, support } = useSupport({ onChat: openChat })
   return (
     <Box
       component="header"
@@ -110,12 +120,26 @@ export function TopBar() {
           ),
         )}
       </Box>
-      {/* Help stays in reach on every page: the prototype's sign-in menu, then light/dark, then the profile menu. */}
+      {/* Help stays in reach on every page: the prototype's sign-in menu, then light/dark, chat, Support and the profile menu. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <HelperMenu />
         <ColorModeToggle />
-        <ProfileMenu user={user} />
+        <ChatButton unread={unreadCount} open={chatOpen} onClick={toggleChat} />
+        {/* Phones only have room for it in the profile menu. */}
+        <Tooltip title="Support">
+          <IconButton
+            aria-label="Support"
+            aria-haspopup="dialog"
+            onClick={(event) => openSupport(event.currentTarget)}
+            sx={{ ...headerButtonSx, display: { xs: 'none', sm: 'inline-flex' } }}
+          >
+            <HeadsetMicOutlined />
+          </IconButton>
+        </Tooltip>
+        <ProfileMenu user={user} onSupport={openSupport} onChat={openChat} unread={unreadCount} />
       </Box>
+      {support}
+      {chatWindow}
     </Box>
   )
 }

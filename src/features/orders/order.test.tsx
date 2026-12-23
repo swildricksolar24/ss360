@@ -1,0 +1,278 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import type { Order, OrderDetail } from '../../api/types'
+import { formatCurrency } from '../../lib/format'
+import { accountPath, orderPath, pendingOrderPath, proposalPath } from '../../lib/paths'
+import { accounts, orders, proposals, sales, today } from '../../mocks/data/dealer'
+import { orderDetail } from '../../mocks/data/orderDetail'
+import { findProposal } from '../../mocks/data/proposalStore'
+import { server } from '../../mocks/node'
+import { accountLink } from '../../test/accountMenu'
+import { renderRoute } from '../../test/renderRoute'
+import { milestones, orderPhases } from './orderPhases'
+
+const sample = (status: Order['orderStatus']) => orders.find((o) => o.orderStatus === status)!
+const approved = sample('Approved')
+const submitted = sample('Submitted')
+const flagged = sample('Requires Attention')
+const pending = sample('Pending Submission')
+const detailOf = (o: Order) => orderDetail(o, findProposal(o.proposalNumber)!)
+const heading = (o: Order) => screen.findByRole('heading', { level: 2, name: `Order ${o.proposalNumber}` })
+const nameOf = (o: Order) => accounts.find((a) => a.accountNumber === o.accountNumber)!.name
+const tab = (name: string) => screen.getByRole('tab', { name })
+
+describe('Order page', () => {
+  it('opens inside its account, whose menu and card stay', async () => {
+    renderRoute(orderPath(approved, 'commission'))
+    await heading(approved)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(nameOf(approved))
+    expect(accountLink('Orders')).toHaveAttribute('aria-current', 'page')
+    expect(accountLink('Details')).toBeInTheDocument()
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+      'Commission',
+      'Overview',
+      'Processing Checklist',
+      'Project Management',
+    ])
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+    expect(crumbs.getByText(`Order ${approved.proposalNumber}`)).toHaveAttribute('aria-current', 'page')
+    expect(crumbs.getByRole('link', { name: approved.accountNumber })).toHaveAttribute(
+      'href',
+      accountPath(approved.accountNumber, 'details'),
+    )
+  })
+
+  it('opens on the overview, with what was sold and its papers', async () => {
+    const { router } = renderRoute(`/accounts/${approved.accountNumber}/orders/${approved.proposalNumber}`)
+    await heading(approved)
+    expect(router.state.location.pathname).toBe(orderPath(approved))
+    expect(tab('Overview')).toHaveAttribute('aria-selected', 'true')
+    for (const name of [
+      'Order Status',
+      'Proposal',
+      'Document Status',
+      'Addendum(s)',
+      'Order Docs',
+      'Equipment',
+    ])
+      expect(screen.getByRole('region', { name })).toBeInTheDocument()
+    const equipment = within(screen.getByRole('table', { name: 'Equipment' }))
+    expect(equipment.getAllByRole('row')).toHaveLength(detailOf(approved).equipment.length + 1)
+    expect(screen.getByRole('link', { name: 'View Proposal' })).toHaveAttribute(
+      'href',
+      proposalPath(approved),
+    )
+    expect(screen.queryByRole('region', { name: 'Next step' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the tab in the address, so Back works', async () => {
+    const { router } = renderRoute(orderPath(submitted))
+    await heading(submitted)
+    await userEvent.click(tab('Commission'))
+    expect(router.state.location.pathname).toBe(orderPath(submitted, 'commission'))
+    await router.navigate(-1)
+    await waitFor(() => expect(tab('Overview')).toHaveAttribute('aria-selected', 'true'))
+  })
+
+  it('shows what the office has checked, to read only', async () => {
+    renderRoute(orderPath(submitted, 'checklist'))
+    await heading(submitted)
+    const part = (name: string) => within(screen.getByRole('region', { name }))
+    expect(part('Order Validation 2 of 5 answered').getAllByText('Yes')).toHaveLength(2)
+    for (const name of ['Document Approval 0 of 3', 'Engineering 0 of 2', 'Order Approval 0 of 1'])
+      expect(screen.getByRole('region', { name: `${name} answered` })).toBeInTheDocument()
+    const main = within(screen.getByRole('main'))
+    expect(main.queryByRole('radio')).not.toBeInTheDocument()
+    expect(main.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('says what the office wants changed', async () => {
+    renderRoute(orderPath(flagged, 'checklist'))
+    await heading(flagged)
+    expect(screen.getByText(/The last page of the bill is missing/)).toBeInTheDocument()
+  })
+
+  it('shows the four phases, and opens a task to its dates', async () => {
+    renderRoute(orderPath(approved, 'project'))
+    await heading(approved)
+    for (const { title } of orderPhases)
+      expect(screen.getByRole('region', { name: title })).toBeInTheDocument()
+    const task = screen.getByRole('button', { name: /^Sales Order/ })
+    expect(task).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(task)
+    expect(await screen.findByText('Welcome Email Sent')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show all dates' }))
+    for (const button of screen.getAllByRole('button', { name: /Completed$/ }))
+      expect(button).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Hide all dates' }))
+    expect(task).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('says whether Refresh worked', async () => {
+    renderRoute(orderPath(approved, 'project'))
+    await heading(approved)
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await screen.findByText('The order is up to date.')).toBeInTheDocument()
+    server.use(http.get('/api/orders/:proposalNumber', () => new HttpResponse(null, { status: 500 })))
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    // The app tries twice, a second apart, before it gives up.
+    expect(await screen.findByText(/^Couldn't refresh the order/, {}, { timeout: 3000 })).toBeInTheDocument()
+    // What was there stays.
+    expect(screen.getByRole('region', { name: 'Verification' })).toBeInTheDocument()
+  })
+
+  it('shows the commission and its payments', async () => {
+    renderRoute(orderPath(approved, 'commission'))
+    await heading(approved)
+    const commission = sales.summary.find((c) => c.proposalNumber === approved.proposalNumber)!
+    expect(screen.getAllByText(formatCurrency(commission.netCommission)).length).toBeGreaterThan(0)
+    const table = within(screen.getByRole('table', { name: 'Account Summary' }))
+    expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Payment Type',
+      'Amount',
+      'Applied to',
+      'Category',
+      'Date',
+      'Payment method',
+      'Notes',
+    ])
+    expect(table.getAllByRole('row')).toHaveLength(detailOf(approved).commission!.payments.length + 1)
+  })
+
+  it('says so when there is no commission yet', async () => {
+    const detail: OrderDetail = { ...detailOf(submitted), commission: null }
+    server.use(http.get('/api/orders/:proposalNumber', () => HttpResponse.json(detail)))
+    renderRoute(orderPath(submitted, 'commission'))
+    expect(await screen.findByRole('heading', { name: 'No commission yet' })).toBeInTheDocument()
+  })
+
+  it('points to the proposal when the order needs changes', async () => {
+    renderRoute(orderPath(flagged))
+    await heading(flagged)
+    const step = within(screen.getByRole('region', { name: 'Next step' }))
+    expect(step.getByRole('link', { name: 'Fix Order' })).toHaveAttribute('href', proposalPath(flagged))
+  })
+
+  it('goes to the proposal when no plan is accepted, so there is no order', async () => {
+    const open = proposals.find((p) => p.orderStatus === null)!
+    const { router } = renderRoute(orderPath(open))
+    await waitFor(() => expect(router.state.location.pathname).toBe(proposalPath(open)))
+  })
+})
+
+describe("The account's Orders", () => {
+  it('opens the order when there is just one, and Back leaves it', async () => {
+    const { router } = renderRoute(accountPath(approved.accountNumber, 'notes'))
+    await screen.findByRole('table', { name: 'Notes' })
+    await userEvent.click(accountLink('Orders'))
+    await heading(approved)
+    expect(router.state.location.pathname).toBe(orderPath(approved, 'commission'))
+    await router.navigate(-1)
+    expect(await screen.findByRole('table', { name: 'Notes' })).toBeInTheDocument()
+  })
+
+  it('lists them when there are several, and opens one on its overview', async () => {
+    const { router } = renderRoute(accountPath(submitted.accountNumber, 'orders'))
+    const list = within(await screen.findByRole('table', { name: 'Orders' }))
+    await userEvent.click(list.getByRole('link', { name: submitted.proposalNumber }))
+    await heading(submitted)
+    expect(router.state.location.pathname).toBe(orderPath(submitted, 'overview'))
+    await userEvent.click(accountLink('Orders'))
+    expect(await screen.findByRole('table', { name: 'Orders' })).toBeInTheDocument()
+  })
+})
+
+describe('An order still to submit', () => {
+  it('opens inside its account from the Orders list, with Orders selected', async () => {
+    const { router } = renderRoute('/orders')
+    await userEvent.type(await screen.findByRole('searchbox'), pending.proposalNumber)
+    await userEvent.click(screen.getByRole('link', { name: pending.proposalNumber }))
+    await heading(pending)
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(nameOf(pending))
+    expect(accountLink('Orders')).toHaveAttribute('aria-current', 'page')
+    for (const name of ['Next step', 'Documents and order'])
+      expect(screen.getByRole('region', { name })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Checklist' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View Proposal' })).toHaveAttribute('href', proposalPath(pending))
+    // Its tabs come once it is submitted.
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    await act(() => router.navigate(orderPath(pending, 'commission')))
+    await waitFor(() => expect(router.state.location.pathname).toBe(pendingOrderPath(pending)))
+  })
+
+  it('stays in the account, and gets its tabs, when submitted', async () => {
+    const { router } = renderRoute(pendingOrderPath(pending))
+    await heading(pending)
+    for (const yes of screen.getAllByRole('radio', { name: 'Yes' })) await userEvent.click(yes)
+    await userEvent.click(screen.getByRole('button', { name: 'Save Checklist' }))
+    const papers = within(screen.getByRole('region', { name: 'Documents and order' }))
+    const submit = papers.getByRole('button', { name: 'Submit Order' })
+    await waitFor(() => expect(submit).toBeEnabled())
+    await userEvent.click(submit)
+    const dialog = within(await screen.findByRole('dialog', { name: 'Submit this order?' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Submit Order' }))
+    expect(await screen.findByText('Order submitted.')).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Overview' })).toHaveAttribute('aria-selected', 'true')
+    expect(router.state.location.pathname).toBe(orderPath(pending))
+    expect(accountLink('Orders')).toHaveAttribute('aria-current', 'page')
+  }, 20_000)
+})
+
+describe('Links to an order', () => {
+  it('opens every order inside its account', async () => {
+    renderRoute('/orders')
+    await userEvent.type(await screen.findByRole('searchbox'), pending.proposalNumber)
+    expect(screen.getByRole('link', { name: pending.proposalNumber })).toHaveAttribute(
+      'href',
+      pendingOrderPath(pending),
+    )
+    await userEvent.click(screen.getByRole('tab', { name: /^Submitted/ }))
+    await userEvent.type(screen.getByRole('searchbox'), approved.proposalNumber)
+    expect(screen.getByRole('link', { name: approved.proposalNumber })).toHaveAttribute(
+      'href',
+      orderPath(approved, 'commission'),
+    )
+  })
+
+  it('opens from the proposal once submitted', async () => {
+    renderRoute(proposalPath(submitted))
+    expect(await screen.findByRole('link', { name: 'View Order' })).toHaveAttribute(
+      'href',
+      orderPath(submitted),
+    )
+  })
+})
+
+describe('Sample orders', () => {
+  const details = orders.filter((o) => o.submittedOn).map(detailOf)
+
+  it('have nothing done in the future, or finished before it was submitted', () => {
+    for (const { order, progress } of details)
+      for (const [id, value] of Object.entries(progress)) {
+        if (!id.endsWith('.done')) continue
+        expect(new Date(value!) <= today, `${order.proposalNumber} ${id}`).toBe(true)
+        expect(value! >= order.submittedOn!, `${order.proposalNumber} ${id}`).toBe(true)
+      }
+  })
+
+  it('are paid for a milestone only once everything in it has happened', () => {
+    for (const { order, progress, commission } of details)
+      for (const payment of commission!.payments.filter((p) => p.type === 'Payment'))
+        for (const [fact] of milestones.find((m) => m.id === payment.milestone)!.dates) {
+          if (progress[fact.split('.')[0]] === 'Not Needed') continue
+          expect(progress[fact] !== undefined, `${order.proposalNumber} ${fact}`).toBe(true)
+          expect(progress[fact]! <= payment.paidOn, `${order.proposalNumber} ${fact}`).toBe(true)
+        }
+  })
+
+  it('have payments and a price that add up', () => {
+    for (const { commission: c } of details) {
+      const paid = c!.payments.filter((p) => p.type === 'Payment').reduce((sum, p) => sum + p.amount, 0)
+      expect(paid).toBe(c!.paid)
+      expect(c!.systemCost + c!.markup + c!.cos + c!.financeCost - c!.discount).toBe(c!.salesPrice)
+    }
+  })
+})

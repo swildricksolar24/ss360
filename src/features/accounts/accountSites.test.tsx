@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { AccountDetail } from '../../api/types'
 import { accountDetail, accounts, dashboard, orders, proposals, sites } from '../../mocks/data/dealer'
+import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { siteToOpen } from './accountSites'
 
@@ -17,7 +18,7 @@ async function pick(site: { siteNumber: string }) {
   await userEvent.click(picker())
   await userEvent.click(await screen.findByRole('option', { name: new RegExp(site.siteNumber) }))
 }
-const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name: new RegExp(`^${name}`) }))
+const openTab = (name: string) => userEvent.click(accountLink(name))
 const table = (name: string) => screen.getByRole('table', { name })
 
 async function open(path: string) {
@@ -82,8 +83,10 @@ describe('Switching sites', () => {
   it('keeps the tab when switching, and the site when changing tab', async () => {
     const router = await open(`${base}/orders?site=${second.siteNumber}`)
     expect(picker()).toHaveTextContent(second.address)
+    // The first site has one submitted order, so its Orders tab opens on it.
     await pick(first)
-    expect(router.state.location.pathname).toBe(`${base}/orders`)
+    expect(router.state.location.pathname).toBe(`${base}/orders/${first.siteNumber}-02/commission`)
+    expect(picker()).toHaveTextContent(first.address)
     await openTab('Activity Log')
     expect(router.state.location.pathname + router.state.location.search).toBe(
       `${base}/activity?site=${first.siteNumber}`,

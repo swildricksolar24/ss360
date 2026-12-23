@@ -1,25 +1,31 @@
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import Snackbar from '@mui/material/Snackbar'
+import Typography from '@mui/material/Typography'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { FindUtilities } from '../../api/sites'
 import type { AccountDetail, NewDesignRequest, NewSite, NewSurveyRequest, Site } from '../../api/types'
-import { PageTabs, useNotYetBuilt } from '../../components/data'
+import { useNotYetBuilt } from '../../components/data'
 import { visuallyHiddenSx } from '../../components/form/fieldLayout'
 import { accountPath } from '../../lib/paths'
+import { layout } from '../../theme'
 import { DesignRequestDialog } from '../requests/DesignRequestDialog'
 import { SurveyRequestDialog } from '../requests/SurveyRequestDialog'
 import { AddSiteDialog } from '../sites/AddSiteDialog'
+import { AccountAddDialog, type AccountAddition, type AccountAdditions } from './AccountAddDialog'
 import { AccountDetailsTab } from './AccountDetailsTab'
 import { AccountHeader, type AccountRequest } from './AccountHeader'
+import { AccountSection } from './AccountSection'
 import { AccountTable } from './AccountTables'
+import { AccountRequestsProvider } from './accountRequests'
 import { siteDetail, siteNeedsYou } from './accountSites'
-import { accountTabs, type AccountTab } from './accountTabs'
+import type { AccountTab } from './accountTabs'
 import { SitePicker } from './SitePicker'
 
 export interface AccountViewProps {
   detail: AccountDetail
-  /** The tab the address names. */
+  /** Which of the account's nine pages the address names. */
   tab: AccountTab
   /** The site on screen, for accounts with more than one. */
   siteNumber: string
@@ -30,13 +36,22 @@ export interface AccountViewProps {
   findUtilities: FindUtilities
   /** Adds a site to the account and returns it. */
   onAddSite: (site: NewSite) => Promise<Site>
-  /** The Details cards with everything on file for a site, which load on their own. */
-  projectDetails: (site: Site) => ReactNode
+  /** Saves what the tabs' "Add" buttons add. */
+  onAdd: AccountAdditions
+  /** Emails a referral can't use, because someone already has them. */
+  takenEmails: readonly string[]
+  /** The site's own card and everything on file for it, which loads on its own. */
+  projectDetails: (site: Site, siteLabel?: string) => ReactNode
+  /** The site's own conversation with the team. */
+  chat: (site: Site) => ReactNode
+  /** One of the site's proposals or orders, shown on its tab in place of the list. */
+  record?: ReactNode
 }
 
 /**
- * One account: who it is and what can be started from here, then the live portal's eight tabs. Each
- * tab has its own address (/accounts/:account/:tab). An account with several sites shows one at a
+ * One account: who it is and what can be started from here, then one of the live portal's nine tabs.
+ * <AccountMenu> in the page frame switches between them; each has its own address
+ * (/accounts/:account/:tab). An account with several sites shows one at a
  * time; the property address in the top card switches between them. Files, notes, activity, contacts and referrals belong to
  * the whole account.
  */
@@ -48,7 +63,11 @@ export function AccountView({
   onSurveyRequest,
   findUtilities,
   onAddSite,
+  onAdd,
+  takenEmails,
   projectDetails,
+  chat,
+  record,
 }: AccountViewProps) {
   const detail = siteDetail(whole, siteNumber)
   const { account, sites } = detail
@@ -56,30 +75,36 @@ export function AccountView({
   const siteAddress = sites[0]?.address.split(',')[0]
   const { show, notice } = useNotYetBuilt()
   const [requesting, setRequesting] = useState<AccountRequest | null>(null)
+  const [adding, setAdding] = useState<AccountAddition | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
-  // A page that was just left can hand over a message, e.g. "Project details saved."
+  // A form that was just left can hand over a message, e.g. "Project details saved."
   const handedOver = (location.state as { notice?: string } | null)?.notice
-  const [done, setDone] = useState<string | null>(handedOver ?? null)
+  const [done, setDone] = useState<string | null>(null)
+  const [received, setReceived] = useState<string>()
+  if (handedOver !== received) {
+    setReceived(handedOver)
+    if (handedOver) setDone(handedOver)
+  }
   const top = useRef<HTMLDivElement>(null)
-  const nav = useRef<HTMLDivElement>(null)
-  const openedOn = useRef(tab)
-  const pathTo = (id: AccountTab, site = siteNumber) =>
-    accountPath(account.accountNumber, id, several ? site : undefined)
+  const content = useRef<HTMLDivElement>(null)
 
   // Shown once: reloading the page shouldn't bring the message back.
   useEffect(() => {
     if (handedOver) void navigate(location.pathname + location.search, { replace: true })
   }, [handedOver, navigate, location.pathname, location.search])
 
-  // A link to a tab starts at the tabs, so what it's about is in view. Details starts at the top.
-  // Changing tabs or sites afterwards doesn't move the page.
+  // Details starts at the top. A table comes into view when it's off screen, or mostly below it, as
+  // on a phone. Switching sites doesn't move the page.
   useEffect(() => {
-    const start = openedOn.current === 'details' ? top.current : nav.current
-    start?.scrollIntoView?.({ block: 'start' })
-  }, [])
-
-  const needChanges = detail.orders.some((o) => o.orderStatus === 'Requires Attention')
+    if (tab === 'details') {
+      top.current?.scrollIntoView?.({ block: 'start' })
+      return
+    }
+    const start = content.current?.getBoundingClientRect().top ?? 0
+    if (start < layout.topBarHeight || start > window.innerHeight / 2)
+      content.current?.scrollIntoView?.({ block: 'start' })
+  }, [tab])
 
   return (
     <Box
@@ -90,6 +115,8 @@ export function AccountView({
         flexDirection: 'column',
         gap: { xs: 2, lg: 3 },
         minWidth: 0,
+        // The chat takes the room that is left.
+        minHeight: tab === 'chats' ? '100%' : undefined,
       }}
     >
       <AccountHeader
@@ -100,7 +127,12 @@ export function AccountView({
             <SitePicker
               sites={whole.sites}
               picked={siteNumber}
-              onPick={(site) => void navigate(pathTo(tab, site), { replace: true })}
+              onPick={(site) =>
+                // Leaving a proposal or order for another site can be undone with Back.
+                void navigate(accountPath(account.accountNumber, tab, several ? site : undefined), {
+                  replace: !record,
+                })
+              }
               needsYou={(site) => siteNeedsYou(whole, site)}
             />
           )
@@ -108,35 +140,44 @@ export function AccountView({
         onRequest={setRequesting}
         onNotBuilt={show}
       />
-      <Box ref={nav} sx={{ scrollMarginTop: 8 }}>
-        <PageTabs
-          label="Account"
-          compact
-          panelId="account-panel"
-          value={tab}
-          tabs={accountTabs.map(({ id, label }) => ({
-            value: id,
-            label,
-            to: pathTo(id),
-            count: id === 'details' ? undefined : detail[id].length,
-            warning: id === 'orders' && needChanges ? 'needs changes' : undefined,
-          }))}
-        />
-      </Box>
       <Box
-        role="tabpanel"
-        id="account-panel"
-        aria-labelledby="account-panel-tab"
-        sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0 }}
+        ref={content}
+        sx={{
+          scrollMarginTop: 24,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: { xs: 2, lg: 3 },
+          minWidth: 0,
+          flexGrow: 1,
+        }}
       >
-        {tab !== 'details' ? (
+        {record ? (
+          <AccountRequestsProvider value={setRequesting}>{record}</AccountRequestsProvider>
+        ) : tab === 'chats' ? (
+          sites[0] ? (
+            chat(sites[0])
+          ) : (
+            <AccountSection
+              title="Chat"
+              action={
+                <Button variant="outlined" onClick={() => setRequesting('site')}>
+                  Add Site
+                </Button>
+              }
+            >
+              <Typography color="textSecondary">
+                No sites yet. Each site has its own chat, so add one to start.
+              </Typography>
+            </AccountSection>
+          )
+        ) : tab !== 'details' ? (
           <AccountTable
             tab={tab}
             // Another site or tab starts with its own search, filters and checked rows.
             key={`${tab} ${siteNumber}`}
             detail={detail}
             siteLabel={several ? siteAddress : undefined}
-            onNotBuilt={show}
+            onAdd={setAdding}
           />
         ) : (
           <AccountDetailsTab
@@ -189,6 +230,19 @@ export function AccountView({
             void navigate(accountPath(account.accountNumber, 'details', site.siteNumber))
           }}
           onClose={() => setRequesting(null)}
+        />
+      )}
+      {adding && (
+        <AccountAddDialog
+          adding={adding}
+          customer={account.name}
+          takenEmails={takenEmails}
+          save={onAdd}
+          onAdded={(message) => {
+            setAdding(null)
+            setDone(message)
+          }}
+          onClose={() => setAdding(null)}
         />
       )}
       <Snackbar open={done !== null} autoHideDuration={4000} onClose={() => setDone(null)} message={done} />

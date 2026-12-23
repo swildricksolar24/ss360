@@ -1,4 +1,5 @@
 import Add from '@mui/icons-material/Add'
+import OpenInNew from '@mui/icons-material/OpenInNew'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
@@ -6,7 +7,7 @@ import type { ReactNode } from 'react'
 import { Link as RouterLink } from 'react-router'
 import type { Account } from '../../api/types'
 import { formatDate } from '../../lib/format'
-import { newProposalPath } from '../../lib/paths'
+import { designStudioUrl, newProposalPath } from '../../lib/paths'
 import { textStyle } from '../../theme'
 import { accountCard, accountCardPadding } from './accountCard'
 
@@ -111,6 +112,16 @@ export function AccountHeader({ account, siteNumber, picker, onRequest, onNotBui
             Add Site
           </Button>
         </Box>
+        <Button
+          size="small"
+          variant="outlined"
+          href={designStudioUrl}
+          target="_blank"
+          rel="noopener"
+          endIcon={<OpenInNew titleAccess="(opens in a new tab)" />}
+        >
+          Design Studio
+        </Button>
         <Button size="small" variant="outlined" disabled={!siteNumber} onClick={() => onRequest('design')}>
           Design Request
         </Button>

@@ -4,19 +4,26 @@ import Box from '@mui/material/Box'
 import type { Theme } from '@mui/material/styles'
 import Tooltip from '@mui/material/Tooltip'
 import useMediaQuery from '@mui/material/useMediaQuery'
+import { Fragment, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
 import { sections } from '../app/navigation'
 import { Logo } from '../components/Logo'
-import { layout, motion, radius, size, textStyle } from '../theme'
-import { useMenuMinimized } from './useMenuMinimized'
+import { layout, motion, size } from '../theme'
+import { navItemSx } from './navItemSx'
+
+export interface SideNavProps {
+  minimized: boolean
+  onToggleMinimized: () => void
+  /** The open account's own menu, when it isn't in a column of its own. */
+  underAccounts?: ReactNode
+}
 
 /**
  * Round 12 left menu: the logo at the top, then icon-and-label items. The current section is
  * tinted green. The button at the bottom minimizes it to icons; on phones and small tablets it
  * is always icons, so the button is hidden there.
  */
-export function SideNav() {
-  const [minimized, toggleMinimized] = useMenuMinimized()
+export function SideNav({ minimized, onToggleMinimized, underAccounts }: SideNavProps) {
   const smallScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'))
 
   /** A style for the open menu, and one for icons only. */
@@ -25,29 +32,12 @@ export function SideNav() {
   const tip = (label: string) => (minimized || smallScreen ? label : '')
 
   const itemSx = {
-    display: 'flex',
-    alignItems: 'center',
+    ...navItemSx,
     justifyContent: byWidth('flex-start', 'center'),
     gap: 1.25,
-    flexShrink: 0,
     minHeight: size.control,
     px: 1.25,
-    borderRadius: `${radius.card}px`,
-    ...textStyle.button,
     fontSize: 15,
-    color: 'st.soft',
-    textDecoration: 'none',
-    whiteSpace: 'nowrap',
-    '& svg': { color: 'st.muted' },
-    '&:hover': { bgcolor: 'st.selected' },
-    '&.active': { bgcolor: 'st.selected', color: 'text.primary', fontWeight: 600 },
-    '&.active svg': { color: 'secondary.main' },
-    '&:focus-visible': {
-      outline: 3,
-      outlineStyle: 'solid',
-      outlineColor: 'st.focus',
-      outlineOffset: 2,
-    },
   }
   const labelSx = { display: byWidth('inline', 'none') }
 
@@ -109,16 +99,33 @@ export function SideNav() {
           gap: 0.25,
         }}
       >
-        {sections.map(({ id, label, path, icon: Icon }) => (
-          <Tooltip key={id} title={tip(label)} placement="right">
-            <Box component={NavLink} to={path} aria-label={label} sx={itemSx}>
-              <Icon fontSize="small" />
-              <Box component="span" sx={labelSx}>
-                {label}
-              </Box>
-            </Box>
-          </Tooltip>
-        ))}
+        {sections.map(({ id, label, path, icon: Icon }) => {
+          const below = id === 'accounts' ? underAccounts : undefined
+          return (
+            <Fragment key={id}>
+              <Tooltip title={tip(label)} placement="right">
+                <Box
+                  component={NavLink}
+                  to={path}
+                  aria-label={label}
+                  // With a menu below it, the tint marks the open item there instead.
+                  aria-current={below ? 'true' : 'page'}
+                  sx={
+                    below
+                      ? { ...itemSx, '&.active': { ...navItemSx['&.active'], bgcolor: 'transparent' } }
+                      : itemSx
+                  }
+                >
+                  <Icon fontSize="small" />
+                  <Box component="span" sx={labelSx}>
+                    {label}
+                  </Box>
+                </Box>
+              </Tooltip>
+              {below}
+            </Fragment>
+          )
+        })}
       </Box>
 
       <Box
@@ -135,7 +142,7 @@ export function SideNav() {
             component="button"
             type="button"
             aria-label={toggleLabel}
-            onClick={toggleMinimized}
+            onClick={onToggleMinimized}
             sx={{ ...itemSx, width: '100%', border: 0, bgcolor: 'transparent', cursor: 'pointer' }}
           >
             <ToggleIcon fontSize="small" />

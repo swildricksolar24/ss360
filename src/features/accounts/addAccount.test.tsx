@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { server } from '../../mocks/node'
+import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
-import { accountErrors, accountFromForm, emptyAccount, type PhoneRow } from './newAccount'
+import { accountErrors, accountFromForm, emptyAccount } from './newAccount'
+import type { PhoneRow } from './person'
 
 const filled = { ...emptyAccount, name: ' Pat Sample ', email: 'pat.sample@example.com' }
 const phone = (id: number, number: string, smsOptIn: boolean | null = null): PhoneRow => ({
@@ -104,8 +106,10 @@ describe('the Add Account window', () => {
     expect(await screen.findByRole('dialog', { name: 'Add New Site' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent('Account created')
+    await userEvent.click(accountLink('Chats'))
+    expect(screen.getByText(/^No sites yet. Each site has its own chat/)).toBeInTheDocument()
   })
 
   it('Add Site saves the account, then goes on to the site form', async () => {

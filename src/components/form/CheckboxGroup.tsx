@@ -22,6 +22,8 @@ export interface CheckboxGroupProps {
   value: readonly string[]
   onChange: (value: string[]) => void
   required?: boolean
+  /** Turn off outside a form, where nothing has to be filled in. */
+  markOptional?: boolean
   /** How to answer, shown under the label. Default "Select all that apply." */
   helperText?: ReactNode
   error?: string
@@ -35,6 +37,7 @@ export function CheckboxGroup({
   value,
   onChange,
   required = false,
+  markOptional = true,
   helperText = 'Select all that apply.',
   error,
   span,
@@ -60,7 +63,7 @@ export function CheckboxGroup({
       sx={[spanSx(span), requiredMarkSx, { minWidth: 0 }]}
     >
       <FormLabel component="legend" sx={legendSx}>
-        <FieldLabel label={label} required={required} />
+        {markOptional ? <FieldLabel label={label} required={required} /> : label}
       </FormLabel>
       {helperText && (
         <FormHelperText id={hintId} error={false} sx={{ mx: 0, mt: -0.5, mb: 0.5 }}>

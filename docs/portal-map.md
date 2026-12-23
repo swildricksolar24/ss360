@@ -17,21 +17,21 @@ Never paste real customer data here. Describe the shape, e.g. "phone, US format"
 
 ## Sections
 
-| Section   | Live path                                                                     | App route    | Status (Dealer)                                                           |
-| --------- | ----------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------- |
-| Login     | `/login`                                                                      | `/login`     | Fields known; placeholder built                                           |
-| Dashboard | `/`                                                                           | `/dashboard` | Mapped; built                                                             |
-| Chat      | separate app on a `-chat` subdomain, opened from the top-bar chat icon        | `/chat`      | Not in the Dealer sidebar                                                 |
-| Requests  | opened from the account page ("Design Request")                               | `/requests`  | Not in the Dealer sidebar; the Design Request dialog is designed in Figma |
-| Orders    | `/salesOrdersList`                                                            | `/orders`    | Mapped; built                                                             |
-| Accounts  | `/manageAccounts`, `/accountSetup/:acct/site/:site/lead`                      | `/accounts`  | Built: list, account page with its eight tabs, and forms                  |
-| Sites     | `/siteList`                                                                   | `/sites`     | Mapped; built                                                             |
-| Proposals | `/proposalList`, `/manageSalesProposal/account/:acct/site/:site/proposal/:id` | `/proposals` | Mapped; built                                                             |
-| Sales     | `/commissionList`                                                             | `/sales`     | Mapped; built                                                             |
-| Reports   | `/reports`                                                                    | `/reports`   | Mapped; built                                                             |
-| Resources | `/resources`                                                                  | `/resources` | Mapped; built                                                             |
-| Users     | `/users`                                                                      | `/users`     | Built: list, Add User and Edit User                                       |
-| Settings  | `/salesSettings` (profile menu)                                               | `/settings`  | Built: five tabs, Add Role and Add User                                   |
+| Section   | Live path                                                                     | App route    | Status (Dealer)                                                                      |
+| --------- | ----------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------ |
+| Login     | `/login`                                                                      | `/login`     | Fields known; placeholder built                                                      |
+| Dashboard | `/`                                                                           | `/dashboard` | Mapped; built                                                                        |
+| Chat      | separate app on a `-chat` subdomain, opened from the top-bar chat icon        | `/chat`      | Not in the Dealer sidebar. See Chat below                                            |
+| Requests  | opened from the account page ("Design Request")                               | `/requests`  | Not in the Dealer sidebar; the Design Request dialog is designed in Figma            |
+| Orders    | `/salesOrdersList`                                                            | `/orders`    | Mapped; built                                                                        |
+| Accounts  | `/manageAccounts`, `/accountSetup/:acct/site/:site/lead`                      | `/accounts`  | Built: list, account page with its nine tabs as a second menu on the left, and forms |
+| Sites     | `/siteList`                                                                   | `/sites`     | Mapped; built                                                                        |
+| Proposals | `/proposalList`, `/manageSalesProposal/account/:acct/site/:site/proposal/:id` | `/proposals` | Mapped; built                                                                        |
+| Sales     | `/commissionList`                                                             | `/sales`     | Mapped; built                                                                        |
+| Reports   | `/reports`                                                                    | `/reports`   | Mapped; built                                                                        |
+| Resources | `/resources`                                                                  | `/resources` | Mapped; built                                                                        |
+| Users     | `/users`                                                                      | `/users`     | Built: list, Add User and Edit User                                                  |
+| Settings  | `/salesSettings` (profile menu)                                               | `/settings`  | Built: five tabs, Add Role and Add User                                              |
 
 ## Roles
 
@@ -44,34 +44,34 @@ Never paste real customer data here. Describe the shape, e.g. "phone, US format"
 | Order Processor (OP)   | ?                                                                               | Not yet    |
 | OP Admin               | ?                                                                               | Not yet    |
 
-Each role's sidebar and permissions come from a role definition (see **Add / Edit User → Config Settings**). The profile menu (picture, far top right) shows the person's name and email, then Settings, Support, Software Update and Sign Out. Support opens a window asking for an Office 365 email and password (Cancel, Test Connection, Submit); Software Update opens the release notes in a window titled "Software Updates". The top bar also has Chat and Support icons. Below about 1000px wide the sidebar becomes a slide-out drawer.
+Each role's sidebar and permissions come from a role definition (see **Add / Edit User → Config Settings**). The profile menu (picture, far top right) shows the person's name and email, then Settings, Support, Software Update and Sign Out. Support opens the Support panel (see **Support**; an earlier look at the site noted a window asking for an Office 365 email and password instead, which live's code has as a separate mail settings window); Software Update opens the release notes in a window titled "Software Updates". The top bar also has Chat and Support icons. Below about 1000px wide the sidebar becomes a slide-out drawer.
 
 ## Forms inventory
 
 Every form found so far. Priority is set with the user after all roles are mapped.
 
-| Form                             | Where                                                       | Roles  | Type                 | Status                                                                    |
-| -------------------------------- | ----------------------------------------------------------- | ------ | -------------------- | ------------------------------------------------------------------------- |
-| Add New Account                  | Dashboard / Accounts → "Add Account"                        | Dealer | Dialog               | **Built**                                                                 |
-| Project Details (site / lead)    | Account → site                                              | Dealer | Page, 8 tabs         | **Built**                                                                 |
-| Utility Usage (monthly detail)   | Project Details → Current Usage "Detail"                    | Dealer | Dialog, 12-row table | **Built** on the Project Details page, except Import, Export and template |
-| Add New Site                     | Account → "Add Site"; Add Account → "Add Site"              | Dealer | Dialog               | **Built**                                                                 |
-| Design Request                   | Account header → "Design Request"                           | Dealer | Dialog               | **Built** (Figma: fire 8:268)                                             |
-| Site Survey Request              | Account header → "Survey Request"                           | Dealer | Dialog               | **Built**                                                                 |
-| Proposal builder                 | Proposal page; Account → "Add Proposal" (`/proposal/new`)   | Dealer | Page, 13 parts       | **Built**, new and saved                                                  |
-| Order Checklist                  | Proposal page, bottom                                       | Dealer | Inline form          | **Built**                                                                 |
-| Upload File(s)                   | Proposal → "Upload Documents"; Account → Files → "Add File" | Dealer | Dialog               | **Built** on the proposal page; Account → Files is mapped                 |
-| Add Note                         | Account → Notes → "Add Note"                                | Dealer | Dialog               | Mapped                                                                    |
-| Add Contact                      | Account → Contacts → "Add Contact"                          | Dealer | Dialog               | Mapped                                                                    |
-| Add Referral                     | Account → Referrals → "Add Referral"                        | Dealer | Dialog               | Mapped                                                                    |
-| Add / Edit User                  | Users → "Add User"                                          | Dealer | Dialog, 3 tabs       | Built                                                                     |
-| Settings: Dealer Information     | Profile menu → Settings                                     | Dealer | Page, 6 parts        | Built                                                                     |
-| Settings: System (user defaults) | Settings → System                                           | Dealer | Page                 | Built                                                                     |
-| Settings: Proposals (branding)   | Settings → Proposals                                        | Dealer | Page                 | Built                                                                     |
-| Settings: Roles                  | Settings → Roles → "Add Role"                               | Dealer | List + form          | List and Add Role built; editing is still to come                         |
-| Confirm Changes                  | Any page with unsaved edits, on leaving                     | all    | Dialog               | Mapped                                                                    |
-| STF Credit Check                 | Account header → "STF Credit Check"                         | Dealer | ?                    | **Skipped on purpose:** may start a real credit check                     |
-| Design (proposal page)           | Proposal page → "Design"                                    | Dealer | Separate app         | Opens Design Studio (`/dstudio/`); out of scope                           |
+| Form                             | Where                                                       | Roles  | Type                 | Status                                                        |
+| -------------------------------- | ----------------------------------------------------------- | ------ | -------------------- | ------------------------------------------------------------- |
+| Add New Account                  | Dashboard / Accounts → "Add Account"                        | Dealer | Dialog               | **Built**                                                     |
+| Project Details (site / lead)    | Account → site                                              | Dealer | Page, 8 tabs         | **Built**                                                     |
+| Utility Usage (monthly detail)   | Project Details → Current Usage "Detail"                    | Dealer | Dialog, 12-row table | **Built** in Edit details, except Import, Export and template |
+| Add New Site                     | Account → "Add Site"; Add Account → "Add Site"              | Dealer | Dialog               | **Built**                                                     |
+| Design Request                   | Account header → "Design Request"                           | Dealer | Dialog               | **Built** (Figma: fire 8:268)                                 |
+| Site Survey Request              | Account header → "Survey Request"                           | Dealer | Dialog               | **Built**                                                     |
+| Proposal builder                 | Proposal page; Account → "Add Proposal" (`/proposal/new`)   | Dealer | Page, 13 parts       | **Built**, new and saved                                      |
+| Order Checklist                  | Proposal page, bottom                                       | Dealer | Inline form          | **Built**                                                     |
+| Upload File(s)                   | Proposal → "Upload Documents"; Account → Files → "Add File" | Dealer | Dialog               | **Built** in both places                                      |
+| Add Note                         | Account → Notes → "Add Note"                                | Dealer | Dialog               | **Built**                                                     |
+| Add Contact                      | Account → Contacts → "Add Contact"                          | Dealer | Dialog               | **Built**                                                     |
+| Add Referral                     | Account → Referrals → "Add Referral"                        | Dealer | Dialog               | **Built**                                                     |
+| Add / Edit User                  | Users → "Add User"                                          | Dealer | Dialog, 3 tabs       | Built                                                         |
+| Settings: Dealer Information     | Profile menu → Settings                                     | Dealer | Page, 6 parts        | Built                                                         |
+| Settings: System (user defaults) | Settings → System                                           | Dealer | Page                 | Built                                                         |
+| Settings: Proposals (branding)   | Settings → Proposals                                        | Dealer | Page                 | Built                                                         |
+| Settings: Roles                  | Settings → Roles → "Add Role"                               | Dealer | List + form          | List and Add Role built; editing is still to come             |
+| Confirm Changes                  | Any page with unsaved edits, on leaving                     | all    | Dialog               | Mapped                                                        |
+| STF Credit Check                 | Account header → "STF Credit Check"                         | Dealer | ?                    | **Skipped on purpose:** may start a real credit check         |
+| Design (proposal page)           | Proposal page → "Design"                                    | Dealer | Separate app         | Opens Design Studio (`/dstudio/`); out of scope               |
 
 ## Login (`/login`)
 
@@ -106,15 +106,15 @@ Read on UAT on 2026-12-22. **Submit was not pressed**, so what follows it, and t
 
 All lists share a search box, a "Clear All" filter reset, column filters (funnel icon) and sorts, row checkboxes, a row menu (⋯), and a page-size select with "Showing 1 to N of N entries". The title shows the count, e.g. "Accounts (n)".
 
-| List      | Path               | Columns                                                                                                                           | Extras                                             |
-| --------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| Accounts  | `/manageAccounts`  | Account #, Name, Phone, Account Rep, Source, Sites, Last Modified, Status                                                         | "Add Account"                                      |
-| Sites     | `/siteList`        | Site #, Name, Address, Site Status, Account Rep, Type, Last Modified                                                              |                                                    |
-| Proposals | `/proposalList`    | Proposal #, Account Rep, Type, Status, Proposal Name, Design Status, Agreement, Utility Packet, Order Status, Last Modified, Name | Select filter, date range                          |
-| Orders    | `/salesOrdersList` | Account Rep, Name, Proposal #, Accepted, Agreement, Utility Packet, Order Status                                                  | Tabs: Pending Submission (n), Submitted (n)        |
-| Sales     | `/commissionList`  | Agreement #, Account Rep, Name, Net Commission, Paid, Pending, Commission Status                                                  | Tabs: Summary (n), Entries (n); date range; select |
-| Resources | `/resources`       | Title, File Format, Upload Date                                                                                                   | Tabs: Library, Software Updates; type select       |
-| Users     | `/users`           | Name, Email, Phone, Role, Modified, Status                                                                                        | "Add User"; Active / Inactive select               |
+| List      | Path               | Columns                                                                                                                           | Extras                                                                                                                                                                                                                          |
+| --------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Accounts  | `/manageAccounts`  | Account #, Name, Phone, Account Rep, Source, Sites, Last Modified, Status                                                         | "Add Account"                                                                                                                                                                                                                   |
+| Sites     | `/siteList`        | Site #, Name, Address, Site Status, Account Rep, Type, Last Modified                                                              |                                                                                                                                                                                                                                 |
+| Proposals | `/proposalList`    | Proposal #, Account Rep, Type, Status, Proposal Name, Design Status, Agreement, Utility Packet, Order Status, Last Modified, Name | Select filter, date range                                                                                                                                                                                                       |
+| Orders    | `/salesOrdersList` | Account Rep, Name, Proposal #, Accepted, Agreement, Utility Packet, Order Status                                                  | Tabs: Pending Submission (n), Submitted (n). Submitted has its own columns (Agreement #, Account Rep, Name, Submitted, Order Status, Document Status, Engineering Status) and filters (Order, Document, Engineering, Submitted) |
+| Sales     | `/commissionList`  | Agreement #, Account Rep, Name, Net Commission, Paid, Pending, Commission Status                                                  | Tabs: Summary (n), Entries (n); date range; select                                                                                                                                                                              |
+| Resources | `/resources`       | Title, File Format, Upload Date                                                                                                   | Tabs: Library, Software Updates; type select                                                                                                                                                                                    |
+| Users     | `/users`           | Name, Email, Phone, Role, Modified, Status                                                                                        | "Add User"; Active / Inactive select                                                                                                                                                                                            |
 
 ### List actions (⋯ button above each table)
 
@@ -166,21 +166,22 @@ How the Accounts actions work:
 ## Account → Project Details (`/accountSetup/:acct/site/:site/lead`)
 
 - **Header:** "Account Info" with a status chip (e.g. Active). Buttons: Add Site, Add Proposal, Design Request, Survey Request, STF Credit Check.
-- **Tabs:** Details, Proposals, Orders, Files, Notes, Activity Log, Contacts, Referrals (see **Account page (full)**).
+- **Tabs:** Details, Proposals, Orders, Files, Notes, Activity Log, Contacts, Referrals (see **Account page (full)**). In the prototype they are the account's own menu, on the left.
 - **Sites table:** Site #, Type, Address.
 
 **Site Address**
 
-| Field     | Type     | Req | Notes                                             |
-| --------- | -------- | --- | ------------------------------------------------- |
-| Site Name | textarea | no  | e.g. "Residential"; placeholder "Enter Site Name" |
-| Address   | text     | yes |                                                   |
-| City      | text     | yes |                                                   |
-| State     | select   | yes | 50 states + DC                                    |
-| Zip       | text     | yes |                                                   |
-| County    | text     | no  |                                                   |
-| Unit #    | text     | no  |                                                   |
-| AHJ       | select   | no  | options depend on the address; "Auto" button      |
+| Field             | Type     | Req | Notes                                             |
+| ----------------- | -------- | --- | ------------------------------------------------- |
+| Site Name         | textarea | no  | e.g. "Residential"; placeholder "Enter Site Name" |
+| Site Company Name | text     | yes | commercial sites only; up to 60 characters        |
+| Address           | text     | yes |                                                   |
+| City              | text     | yes |                                                   |
+| State             | select   | yes | 50 states + DC                                    |
+| Zip               | text     | yes |                                                   |
+| County            | text     | no  |                                                   |
+| Unit #            | text     | no  |                                                   |
+| AHJ               | select   | no  | options depend on the address; "Auto" button      |
 
 **Utility**
 
@@ -229,6 +230,12 @@ One long page, top to bottom:
     1. Property Verification: A. Has the homeowner purchased the home within the last 3 months?
     2. Utility Bill: A. Is there a bill where I. the property address matches the site address, II. the entire utility account number is visible, III. the name matches at least one name on the utility packet (if applicable)?
     3. Document Verification: A. Financing Company: I. pre-qualified or approved? B. Utility Packet: I. utility account holder named? II. signed? C. Installation Agreement: I. legal name of the financially responsible owner used? II. signed?
+
+**Seen signed in on the live portal, 2026-12-23 (read only):** the page is one column of cards, except three rows. The top row has Account Info, a card with the three figures and the equipment, and the design's picture with its status and tools (Design, Download and more). The price tabs share a row with the warranty tabs. Under Notes come the plans; once accepted, the plan, the status strip with Order Documents under it, and the Order Checklist sit side by side. A proposal without panels has no System card, and the numbers in the titles move up. Rebate can be missing from the tabs. Extra lists Permit Fees and Design Fees. Installer Warranty covers Roof Penetration, Workmanship and Racking. Arrays and items have a total row.
+
+**Options on the cards, seen the same day on a Created battery add-on (nothing was clicked):** Account Info has a text box for the proposal name. Battery, Adders and Main Service have an "Edit Row" icon, a quantity box and a remove button on each row, and "Add / Modify". The Commission tab, Display in Proposal and Installer Warranty can be filled in on the card; Notes has "Add Notes". Each plan has two lists (lender and plan), "View Proposal" (off), "Actions", and a remove button on B, C and D only. "Generate Plans" is above them. The same buttons for System were not seen, as that proposal had no panels.
+
+**Footer, seen the same day:** a white bar fixed to the bottom of the page. On the left, for a dealer: Proposal #, EC, PH (the EC's phone), Name, Status; narrow windows hide them. An Energy Consultant gets Proposal #, Name, Address, Utility and Status instead. Together on the right on a Created proposal: Back, Design Request, More, Save. Its code leaves out Design Request once accepted, with Save Checklist and Submit Order in place of Save. More has Design Request Support, Request Site Survey, Copy Proposal, Cancel Proposal, View History, View Design Guidelines, View Financing Matrix and Back to Account.
 
 **A saved proposal, by status (read on UAT 2026-12-22; nothing was saved there):**
 
@@ -350,12 +357,60 @@ Opens the proposal builder at `/proposal/new` with an empty "Proposal Name" inpu
 - **Equipment Warranty:** Manufacturer Warranty, panel 25 years, inverter 10. **Installer Warranty:** Roof Penetration and Workmanship (Standard or Extended, 10 years), Racking (Standard, 25 years).
 - **Notes:** an internal note, up to 2,400 characters.
 
+## Order page
+
+Live: `/accountSetup/:id/site/:siteId/sales/:orderId/:tab` (tabs `commission`, `status`, `orderProcessing`, `projectOverview`). Prototype: `/accounts/:accountNumber/orders/:proposalNumber/:tab`. **Built.** Seen signed in as a Dealer on 2026-12-23.
+
+The order opens **inside the account page**: the account card and its tabs stay, with Orders open, and the order's own tabs are under them, in this order: Commission, Overview, Processing Checklist, Project Management.
+
+| From                                                  | Opens                   |
+| ----------------------------------------------------- | ----------------------- |
+| A row in the Orders list, or on Sales                 | Commission              |
+| The account's Orders tab, when the site has one order | That order's Commission |
+| The account's Orders tab, when it has several         | The list                |
+| A row in that list, or a proposal's order link        | Overview                |
+| The dashboard's orders that need attention            | Overview                |
+
+- **Overview** (`status`): on the left Order Status (Order Status, Date Submitted, Doc Status, Eng Status, and Cancellation Date and Reason when canceled) and Proposal (number, accepted date, company, plan, amounts, PPW, term, APR, payments, commission; View Proposal); on the right Document Status (utility packet and installation agreement, each with View), Addendum(s) (Title, Status, Created Date; Request Addendum) and Order Docs (Title, File Format, Upload Date). Below, Equipment: QTY, Description, Type, Model#, Mfr., Specification, Warranty (the last two are downloads).
+- **Processing Checklist:** the office's review, not the dealer's order checklist. Four parts, each with "(x of y questions are answered)", Yes / No / N/A and Notes (300): 1. Order Validation (Utility Bill, Parcel Assessor Information, Financed Projects), 2. Document Approval, 3. Engineering, 4. Order Approval.
+- **Project Management:** Current Stage, Project #, Agreement #, Refresh, then four phases. An order with no progress yet gets an "Order Status Update" pop-up first.
+  1. Verification: Sales Order, Site Survey, Loan App, Agreement
+  2. Approvals: Design, Permit, HOA, Reservation, Interconnection
+  3. Installation: Install, Electrical, Battery, Panel Upgrade, Derate, MSA, Roof
+  4. Completion: City Inspection, Utility Docs, Commissioning, Monitoring, Bird Screen
+- **Commission:** Net Commission, Paid, Pending; System Cost, Markup, COS, Disc, FC, Sales Price, Back Charged; Milestone M1 (sales order, survey, agreement, NTP) and M2 (reservation, permit, roof, install); Account Summary (Payment Type, Amount, Applied to, Category, Date, Payment method, Notes).
+- `/orderStatus/:projectId` shows the same phases on their own, with "Back to list". Not rebuilt separately.
+
+## Chat (top bar)
+
+**Built** as part of the portal. Read from the public code of the portal and its chat app on 2026-12-23; not yet seen signed in. Live shows the chat app (`/dealer-ec` on the chat subdomain) in a floating frame, for Dealers and Energy Consultants with chat turned on:
+
+- **Window:** bottom right, 455px wide, page height or 500px; dragged by a handle or its edges. The chat icon shows an unread count and opens or closes it. `?openChat=true` in an address opens it (not built).
+- **Header:** "Chat", close, "Search Chat ...", Shrink / Expand, Details.
+- **One conversation** with the team, not a list. Name and time once per sender within five minutes, "(Edited)", "Last read", "… is typing", Sent / Seen by everyone, older messages load on scrolling up (the prototype has them all at once).
+- **On a message:** 👍 🔥 ❤️ 😄 and more emoji; Reply, Copy; Edit, Delete and Info on your own; Mark as Unread on others'.
+- **Message box:** text styling, emoji, files (pictures, video, audio, and txt, Word, Excel, PDF, PowerPoint, csv, zip, rar, 7z), drag and drop, voice recording, @ for members, # for accounts, sites and proposals. The draft is kept.
+- **Details:** Chat Members (role, online), Media, Links, Documents.
+- **Account page → Chats:** a tab for Dealers when chat is on, with an unread count. Opens the full chat app at that site's own conversation, in a new tab. **Built** as `/accounts/:accountNumber/chats`, on the account page instead of a new tab.
+- The team's full app (chat list, favorites, campaigns, internal notes, posts) isn't for Dealers.
+
+In the prototype nothing is sent: the fake API marks a message as seen, then answers it about six seconds later, so both sides can be shown.
+
+## Support (top bar and profile menu)
+
+**Built.** Read from the portal's public code on 2026-12-23; not yet seen signed in. A panel on the right, titled "Support":
+
+- **Chat With Our Team** opens the chat. "Send a Link to Your Phone to Download our Chat App" sends a text to the user's phone.
+- **Remote Support** opens "TeamViewer Remote Support": a paragraph, the systems it works on, the support phone number, and Close, Email (asks the team to call; then "Remote Support Request" says someone will phone with a link), Download (TeamViewer QuickSupport for the device) and Online (`quicksupport.me`).
+- **Report an Issue:** Screenshot (one, up to 100 MB; can be viewed large and removed), Screen Recording (one; desktop browsers only, with a "Stop Screen Recording" button), and the issue\* in a text editor. Cancel, Submit. Also sends the page, and the user's name, email and phone.
+- **We're Here To Help:** Portal Support (with "Schedule a Meeting"), Project Support, Customer Support, and Payments / Financing, each with phone numbers and an email.
+
 ## Small dialogs
 
-- **Upload File(s):** drop zone ("Supports CSV, DOC, DOCX, JPG, PDF, PNG, PPT, PPTX, XLS, XLSX up to 100MB"); Cancel, Save.
-- **Add Note:** Note\* (textarea), Pin Note (checkbox), Notify to: Account Rep, DRM, Order Processor (checkboxes); Cancel, Save.
-- **Add Contact:** Legal Name\*, Email\*, Phone (type + number, SMS Opt-In, primary star), Role (Agent / Homeowner), Contact Notes, "This is a business account" (→ Company, Title); Cancel, Save.
-- **Add Referral:** Legal Name\*, Relation (Brother, Father, Friend, Mother), Email\*, Phone (type + number, SMS Opt-In), Note, "This is a business account"; Cancel, Add.
+- **Upload File(s):** drop zone ("Supports CSV, DOC, DOCX, JPG, PDF, PNG, PPT, PPTX, XLS, XLSX up to 100MB"). Each picked file gets Title\* (its name, up to 250 characters; no two the same) and a delete button. "Add all to Utility" files them under Utility, otherwise they have no type. Cancel, Clear All, Save.
+- **Add Note:** Note\* (textarea, up to 2,400), Pin Note (checkbox; pinned notes stay first in the list, with a pin), Notify to: Account Rep, DRM, Order Processor (checkboxes; other user types see others); Cancel, Save.
+- **Add Contact:** Legal Name\* (100), Email\* (49), CC and BCC behind a plus (10 emails each), Phone (type + number, SMS Opt-In, primary star), Role (Agent / Homeowner; can be cleared), Contact Notes (500), "This is a business account" (→ Company, Title); Cancel, Save.
+- **Add Referral:** Legal Name\* (100), Relation (Brother, Father, Friend, Mother; can be cleared), Email\* (49; must not belong to anyone else), CC and BCC, Phone (type + number, SMS Opt-In), Note (500), "This is a business account"; Cancel, Add. The table's Type column isn't asked for.
 
 ## Settings (`/salesSettings`, profile menu)
 

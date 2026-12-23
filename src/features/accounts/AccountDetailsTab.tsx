@@ -5,9 +5,9 @@ import type { ReactNode } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
 import type { AccountDetail, Site } from '../../api/types'
 import { StatusChip } from '../../components/data'
-import { newProposalPath, projectDetailsPath, proposalPath } from '../../lib/paths'
+import { newProposalPath, proposalPath } from '../../lib/paths'
 import { radius, textStyle } from '../../theme'
-import { AccountSection, Facts } from './AccountSection'
+import { AccountSection } from './AccountSection'
 import { accountStages, nextStep, type StageState } from './accountStatus'
 
 /** Round 12 progress bar colors. */
@@ -24,8 +24,8 @@ export interface AccountDetailsTabProps {
   /** Which site this is about, for accounts with several. */
   siteLabel?: string
   onAddSite: () => void
-  /** The cards with everything on file for a site. */
-  projectDetails: (site: Site) => ReactNode
+  /** The site's own card and the cards with everything on file for it. */
+  projectDetails: (site: Site, siteLabel?: string) => ReactNode
 }
 
 /** The account's first tab: the one next step and how far along it is, then the site and what is on file for it. */
@@ -124,33 +124,7 @@ export function AccountDetailsTab({ detail, siteLabel, onAddSite, projectDetails
       </AccountSection>
 
       {site ? (
-        <>
-          <AccountSection
-            title="Site"
-            aside={siteLabel}
-            action={
-              <Button
-                size="small"
-                variant="outlined"
-                component={RouterLink}
-                to={projectDetailsPath(account.accountNumber, site.siteNumber)}
-              >
-                Edit details
-              </Button>
-            }
-          >
-            <Facts
-              items={[
-                ['Site #', site.siteNumber],
-                ['Type', site.type],
-                ...(site.companyName ? [['Company', site.companyName] as [string, string]] : []),
-                ['Status', <StatusChip key="status" label={site.siteStatus} />],
-                ['Rep', site.accountRep],
-              ]}
-            />
-          </AccountSection>
-          {projectDetails(site)}
-        </>
+        projectDetails(site, siteLabel)
       ) : (
         <AccountSection title="Site">
           <Typography color="textSecondary">No sites yet.</Typography>

@@ -42,6 +42,7 @@ export function detailsFromSite(site: Site): ProjectDetails {
   const [code = '', zip = ''] = stateAndZip.split(' ')
   return {
     ...unanswered,
+    companyName: site.companyName ?? '',
     siteName: site.siteName ?? '',
     address,
     unit: '',
@@ -61,10 +62,11 @@ export function detailsFromSite(site: Site): ProjectDetails {
 
 /** The answers from Add Site, as the new site's starting details. */
 export function detailsFromNewSite(added: NewSite): ProjectDetails {
-  const { siteName, address, unit, city, state, zip, county } = added
+  const { companyName, siteName, address, unit, city, state, zip, county } = added
   const { utility, ratePlan, usagePeriod, energyBill, usageKwh } = added
   return {
     ...unanswered,
+    companyName,
     siteName,
     address,
     unit,
@@ -100,6 +102,7 @@ export function siteFromDetails(details: ProjectDetails) {
     utility: details.utility,
     usageKwh: yearlyUsage(details),
     mainService: details.mainService,
+    companyName: details.companyName || undefined,
     siteName: details.siteName || undefined,
     ratePlan: details.ratePlan,
     lastModified: new Date().toISOString(),

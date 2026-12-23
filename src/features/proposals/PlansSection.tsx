@@ -1,5 +1,7 @@
 import Box from '@mui/material/Box'
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import Button from '@mui/material/Button'
+import IconButton from '@mui/material/IconButton'
 import type { Theme } from '@mui/material/styles'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
@@ -8,12 +10,11 @@ import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import { useState } from 'react'
 import type { ProposalPlan } from '../../api/types'
-import { ActionsMenu, StatusChip } from '../../components/data'
+import { ActionsMenu, ListRow, RowList, StatusChip } from '../../components/data'
 import { FormSection } from '../../components/form'
 import { formatCurrency, formatNumber } from '../../lib/format'
-import { radius, textStyle } from '../../theme'
+import { layout, radius, textStyle } from '../../theme'
 
 type Row = [label: string, value: (plan: ProposalPlan) => string]
 const percent = (n: number | null) => (n === null ? '--' : `${n}%`)
@@ -43,19 +44,72 @@ const rows: Row[] = [
 /** The figures most customers choose by. */
 const main = ['Monthly Payment', 'System Net Cost']
 
+/** An outline around each plan's column, with a gap between them. The first column is the rows' labels. */
+const outlinedColumns = {
+  tableLayout: 'fixed',
+  borderCollapse: 'separate',
+  borderSpacing: (theme: Theme) => `${theme.spacing(1.5)} 0`,
+  // Level with the title: the gap is also left at both ends.
+  mx: -1.5,
+  width: (theme: Theme) => `calc(100% + ${theme.spacing(3)})`,
+  '& thead th, & tbody td': {
+    px: { xs: 1, [`@${layout.proposalThreeColumns}`]: 2 },
+    borderLeft: 1,
+    borderRight: 1,
+    borderColor: 'divider',
+  },
+  '& thead th': {
+    borderTop: 1,
+    borderColor: 'divider',
+    pt: 1.5,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+  },
+  '& tbody tr:last-child td': {
+    borderBottomLeftRadius: radius.card,
+    borderBottomRightRadius: radius.card,
+  },
+  '& tbody tr:last-child th': { borderBottom: 0 },
+  // Stays inside the outline when the columns are narrow.
+  '& thead .MuiButton-root': {
+    px: { xs: 1, [`@${layout.proposalThreeColumns}`]: 1.5 },
+    minWidth: 0,
+    whiteSpace: 'normal',
+    textAlign: 'left',
+  },
+} as const
+
 export interface PlansSectionProps {
   plans: ProposalPlan[]
   /** What can be done with a plan. None once the proposal is closed. */
   actionsFor: (plan: ProposalPlan) => { label: string; onSelect: () => void }[]
+  /** Opens what the customer sees. Left out once the proposal is canceled. */
+  onView?: (plan: ProposalPlan) => void
+  /** Left out when the plans can't change. */
+  editing?: {
+    onAdd: (letter: string) => void
+    onRemove: (plan: ProposalPlan) => void
+    onGenerate: () => void
+  }
+  /** Commission starts hidden, in case the customer is looking on. */
+  commissionShown: boolean
+  onShowCommission: (shown: boolean) => void
 }
 
-/** Ways to pay, side by side. Phones and a lone accepted plan get a card per plan instead. */
-export function PlansSection({ plans, actionsFor }: PlansSectionProps) {
-  const narrow = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'))
-  const [commissionShown, setCommissionShown] = useState(false)
+/** Ways to pay, side by side. Phones get a card per plan, and a lone accepted plan is a list. */
+export function PlansSection({
+  plans,
+  actionsFor,
+  onView,
+  editing,
+  commissionShown,
+  onShowCommission,
+}: PlansSectionProps) {
+  const narrow = useMediaQuery((theme: Theme) => theme.breakpoints.down(layout.planColumns))
   const accepted = plans.length === 1 && plans[0].status === 'Accepted'
   const value = ([label, get]: Row, plan: ProposalPlan) =>
     label === 'Commission' && !commissionShown ? '*****' : get(plan)
+  const free = ['A', 'B', 'C', 'D'].find((letter) => !plans.some((p) => p.letter === letter))
 
   const heading = (plan: ProposalPlan) => (
     <Box
@@ -65,9 +119,10 @@ export function PlansSection({ plans, actionsFor }: PlansSectionProps) {
         gap: plans.length > 1 ? 1 : 2,
         flexDirection: plans.length > 1 ? 'column' : 'row',
         flexWrap: 'wrap',
+        position: 'relative',
       }}
     >
-      <Box>
+      <Box sx={{ pr: 4 }}>
         <Typography variant="h3" component="p" color="textPrimary">
           Plan {plan.letter}
         </Typography>
@@ -78,13 +133,36 @@ export function PlansSection({ plans, actionsFor }: PlansSectionProps) {
         </Typography>
       </Box>
       <StatusChip label={plan.status} tone={plan.status === 'Not Sent' ? 'neutral' : undefined} />
-      {actionsFor(plan).length > 0 && (
-        <ActionsMenu
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        {onView && (
+          <Button
+            size="small"
+            variant="outlined"
+            aria-label={`View Proposal for Plan ${plan.letter}`}
+            onClick={() => onView(plan)}
+          >
+            View Proposal
+          </Button>
+        )}
+        {actionsFor(plan).length > 0 && (
+          <ActionsMenu
+            size="small"
+            label="Actions"
+            fullLabel={`Actions for Plan ${plan.letter}`}
+            actions={actionsFor(plan)}
+          />
+        )}
+      </Box>
+      {/* Plan A stays: it's the one with credit checks. */}
+      {editing && plan.letter !== 'A' && (
+        <IconButton
           size="small"
-          label="Actions"
-          fullLabel={`Actions for Plan ${plan.letter}`}
-          actions={actionsFor(plan)}
-        />
+          aria-label={`Remove Plan ${plan.letter}`}
+          onClick={() => editing.onRemove(plan)}
+          sx={{ position: 'absolute', top: -4, right: -4 }}
+        >
+          <DeleteOutlineIcon fontSize="small" />
+        </IconButton>
       )}
     </Box>
   )
@@ -98,7 +176,31 @@ export function PlansSection({ plans, actionsFor }: PlansSectionProps) {
           : 'Only Plan A includes Credit Checks. For best results, use this plan to finalize all proposals.'
       }
     >
-      {narrow || plans.length === 1 ? (
+      {plans.length === 1 ? (
+        <Box role="group" aria-label={`Plan ${plans[0].letter}`} sx={{ display: 'grid', gap: 2 }}>
+          {heading(plans[0])}
+          <RowList label={`Plan ${plans[0].letter} figures`}>
+            {rows.map((row) => (
+              <ListRow
+                key={row[0]}
+                compact
+                detail={row[0]}
+                end={
+                  <Box
+                    component="span"
+                    sx={{
+                      fontWeight: main.includes(row[0]) ? 700 : undefined,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {value(row, plans[0])}
+                  </Box>
+                }
+              />
+            ))}
+          </RowList>
+        </Box>
+      ) : narrow ? (
         plans.map((plan) => (
           <Box
             key={plan.letter}
@@ -107,12 +209,10 @@ export function PlansSection({ plans, actionsFor }: PlansSectionProps) {
             sx={{
               display: 'grid',
               gap: 2,
-              ...(plans.length > 1 && {
-                p: 2,
-                border: 1,
-                borderColor: 'divider',
-                borderRadius: `${radius.card}px`,
-              }),
+              p: 2,
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: `${radius.card}px`,
             }}
           >
             {heading(plan)}
@@ -122,7 +222,7 @@ export function PlansSection({ plans, actionsFor }: PlansSectionProps) {
                 m: 0,
                 display: 'grid',
                 gap: 2,
-                gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' },
+                gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
               }}
             >
               {rows.map((row) => (
@@ -146,46 +246,58 @@ export function PlansSection({ plans, actionsFor }: PlansSectionProps) {
           </Box>
         ))
       ) : (
-        <Table size="small" aria-label="Plans" sx={{ tableLayout: 'fixed' }}>
-          <TableHead>
-            <TableRow>
-              <TableCell component="td" />
-              {plans.map((plan) => (
-                <TableCell key={plan.letter} scope="col" sx={{ verticalAlign: 'top' }}>
-                  {heading(plan)}
-                </TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow
-                key={row[0]}
-                sx={
-                  main.includes(row[0]) ? { '& > *': { fontWeight: 700 }, bgcolor: 'st.selected' } : undefined
-                }
-              >
-                <TableCell component="th" scope="row">
-                  {row[0]}
-                </TableCell>
+        // The columns go by the card's width, not the window's.
+        <Box sx={{ containerType: 'inline-size' }}>
+          <Table size="small" aria-label="Plans" sx={outlinedColumns}>
+            <TableHead>
+              <TableRow>
+                <TableCell component="td" />
                 {plans.map((plan) => (
-                  <TableCell key={plan.letter} sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {value(row, plan)}
+                  <TableCell key={plan.letter} scope="col" sx={{ verticalAlign: 'top' }}>
+                    {heading(plan)}
                   </TableCell>
                 ))}
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHead>
+            <TableBody>
+              {rows.map((row) => (
+                <TableRow
+                  key={row[0]}
+                  sx={
+                    main.includes(row[0])
+                      ? { '& > *': { fontWeight: 700 }, bgcolor: 'st.selected' }
+                      : undefined
+                  }
+                >
+                  <TableCell component="th" scope="row">
+                    {row[0]}
+                  </TableCell>
+                  {plans.map((plan) => (
+                    <TableCell key={plan.letter} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                      {value(row, plan)}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Box>
       )}
-      <Button
-        size="small"
-        variant="outlined"
-        onClick={() => setCommissionShown(!commissionShown)}
-        sx={{ alignSelf: 'flex-start' }}
-      >
-        {commissionShown ? 'Hide commission' : 'Show commission'}
-      </Button>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        {editing && free && (
+          <Button size="small" variant="outlined" onClick={() => editing.onAdd(free)}>
+            Add Plan {free}
+          </Button>
+        )}
+        {editing && (
+          <Button size="small" variant="outlined" onClick={editing.onGenerate}>
+            Generate Plans
+          </Button>
+        )}
+        <Button size="small" variant="outlined" onClick={() => onShowCommission(!commissionShown)}>
+          {commissionShown ? 'Hide commission' : 'Show commission'}
+        </Button>
+      </Box>
     </FormSection>
   )
 }
