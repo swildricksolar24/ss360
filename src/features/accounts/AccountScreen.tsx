@@ -8,7 +8,7 @@ import {
   useAddNote,
   useAddReferral,
 } from '../../api/accounts'
-import { useSendDesignRequest, useSendSurveyRequest } from '../../api/requests'
+import { useSendDesignRequest, useSendSurveyRequest, useSurveyComplete } from '../../api/requests'
 import {
   findAreaChoices,
   findUtilities,
@@ -19,6 +19,8 @@ import {
 import type { AccountDetail, Site } from '../../api/types'
 import { QueryState } from '../../components/data'
 import { accountPath, orderPath } from '../../lib/paths'
+import { processesOrders } from '../auth/sampleAccounts'
+import { useRole } from '../auth/signedInUser'
 import { SiteChat } from '../chat/SiteChat'
 import { ProjectDetailsForm } from '../sites/ProjectDetailsForm'
 import { signeesOf } from '../sites/signees'
@@ -36,7 +38,7 @@ export interface AccountScreenProps {
   /** Opens the site's details for editing, in place. */
   editing?: boolean
   /** One of the account's proposals or orders, shown on its tab in place of the list. */
-  record?: { proposalNumber: string; content: ReactNode }
+  record?: { proposalNumber: string; content: ReactNode; card?: ReactNode }
 }
 
 /** The account page with its data: any of its tabs, or one of its proposals or orders. */
@@ -48,9 +50,11 @@ export function AccountScreen({
   record,
 }: AccountScreenProps) {
   const { state } = useLocation()
+  const role = useRole()
   const query = useAccount(accountNumber)
   const designRequest = useSendDesignRequest(accountNumber)
   const surveyRequest = useSendSurveyRequest(accountNumber)
+  const surveyComplete = useSurveyComplete(accountNumber)
   const addSite = useAddSite(accountNumber)
   const file = useAddFiles(accountNumber).mutateAsync
   const note = useAddNote(accountNumber).mutateAsync
@@ -63,19 +67,29 @@ export function AccountScreen({
         const siteNumber = siteOnScreen(detail, record ? recordSite(detail, record.proposalNumber) : named)
         const only = tab === 'orders' && !record && onlyOrder(detail, siteNumber)
         // As on live: a list of one order would only be a step in between.
-        if (only) return <Navigate to={orderPath(only, 'commission')} replace state={state} />
+        if (only)
+          return (
+            <Navigate
+              to={orderPath(only, processesOrders(role) ? 'overview' : 'commission')}
+              replace
+              state={state}
+            />
+          )
         return (
           <AccountView
             detail={detail}
             tab={tab}
             onDesignRequest={designRequest.mutateAsync}
             onSurveyRequest={surveyRequest.mutateAsync}
+            forDrm={role === 'DRM'}
+            onSurveyComplete={processesOrders(role) ? surveyComplete.mutateAsync : undefined}
             findUtilities={findUtilities}
             onAddSite={addSite.mutateAsync}
             onAdd={{ file, note, contact, referral }}
             takenEmails={[...customers, ...detail.referrals].map((person) => person.email)}
             siteNumber={siteNumber}
             record={record?.content}
+            card={record?.card}
             chat={(shown) => <SiteChat key={shown.siteNumber} site={shown} />}
             projectDetails={(shown, siteLabel) => (
               <SiteProjectDetails

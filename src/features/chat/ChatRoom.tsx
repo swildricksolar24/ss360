@@ -7,13 +7,13 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import Typography from '@mui/material/Typography'
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import type { Chat, ChatFile, ChatLink, NewChatMessage } from '../../api/types'
+import type { Chat, ChatLink, NewChatMessage } from '../../api/types'
 import { ConfirmDialog } from '../../components/data'
 import { formatDateTime } from '../../lib/format'
 import { ChatComposer } from './ChatComposer'
 import { ChatDetails } from './ChatDetails'
 import { ChatMessages } from './ChatMessages'
-import { emptyDraft, fileKind, summary, unreadMessages, type Draft, type ShownMessage } from './message'
+import { emptyDraft, summary, toChatFiles, unreadMessages, type Draft, type ShownMessage } from './message'
 import type { VoiceTools } from './voice'
 
 /** What the chat can ask the API to do. */
@@ -126,14 +126,10 @@ export function ChatRoom({
     }
   }
 
-  const toChatFile = (file: File): ChatFile[] => {
-    const kind = fileKind(file)
-    return kind ? [{ name: file.name, size: file.size, kind, url: URL.createObjectURL(file) }] : []
-  }
-  function addFiles(files: File[]) {
-    const wrong = files.filter((f) => !fileKind(f)).map((f) => f.name)
+  function addFiles(added: File[]) {
+    const { files, wrong } = toChatFiles(added)
     if (wrong.length) onSay(`The chat can't take this type of file: ${wrong.join(', ')}`)
-    onDraft({ ...draft, files: [...draft.files, ...files.flatMap(toChatFile)] })
+    onDraft({ ...draft, files: [...draft.files, ...files] })
   }
 
   async function copy(message: ShownMessage) {
@@ -210,7 +206,7 @@ export function ChatRoom({
           people={people}
           replyingTo={answered && { name: nameOf(answered.from), text: summary(answered) }}
           onSend={() => void sendDraft()}
-          onSendVoice={(file) => send({ ...emptyDraft, files: toChatFile(file) })}
+          onSendVoice={(file) => send({ ...emptyDraft, files: toChatFiles([file]).files })}
           onAddFiles={addFiles}
           onCancelEdit={() => onDraft(draft.before ?? emptyDraft)}
           onSay={onSay}

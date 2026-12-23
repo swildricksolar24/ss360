@@ -290,7 +290,7 @@ describe('Account page', () => {
   })
 
   it('leads with an order that needs changes', async () => {
-    const order = orders.find((o) => o.orderStatus === 'Requires Attention')!
+    const order = orders.find((o) => o.orderStatus === 'Attention Required')!
     renderRoute(`/accounts/${order.accountNumber}`)
     expect(
       await screen.findByRole('heading', { level: 3, name: 'The order needs changes' }),
@@ -327,9 +327,9 @@ describe('Orders', () => {
     renderRoute('/orders')
     await userEvent.click(await screen.findByRole('tab', { name: /^Submitted/ }))
     const shown = () => within(screen.getByRole('table', { name: 'Submitted orders' })).getAllByRole('link')
-    const flagged = orders.filter((o) => o.orderStatus === 'Requires Attention')
+    const flagged = orders.filter((o) => o.orderStatus === 'Attention Required')
     await userEvent.click(screen.getByRole('combobox', { name: 'Order' }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Requires Attention' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Attention Required' }))
     expect(shown()).toHaveLength(flagged.length)
     const latest = flagged
       .map((o) => o.submittedOn!.slice(0, 10))

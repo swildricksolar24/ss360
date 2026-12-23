@@ -4,6 +4,7 @@ import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import { AuthCard, AuthLayout, AuthLinks } from './AuthLayout'
@@ -30,6 +31,7 @@ export function LoginPage() {
 
 function LoginForm({ prefill, passwordChanged }: Partial<LoginPrefill & PasswordChangedState>) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [email, setEmail] = useState(prefill?.email ?? '')
   const [password, setPassword] = useState(prefill?.password ?? '')
   const [emailError, setEmailError] = useState<string>()
@@ -42,6 +44,8 @@ function LoginForm({ prefill, passwordChanged }: Partial<LoginPrefill & Password
     setEmailError(problem)
     if (problem || !ready) return
     rememberUser(email.trim())
+    // What the last person loaded isn't for this one to see.
+    queryClient.clear()
     navigate('/dashboard')
   }
 

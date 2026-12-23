@@ -4,9 +4,11 @@ import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
 import Box from '@mui/material/Box'
 import Snackbar from '@mui/material/Snackbar'
 import { useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router'
 import type { AccountStatusChange, AccountTransfer } from '../../api/accounts'
 import type { Account, AccountStatus } from '../../api/types'
 import {
+  ActionsMenu,
   DataTable,
   PageHeader,
   SelectFilter,
@@ -15,6 +17,7 @@ import {
   type Column,
 } from '../../components/data'
 import { formatDate } from '../../lib/format'
+import { accountPath } from '../../lib/paths'
 import { AccountStatusDialog } from './AccountStatusDialog'
 import { countAccounts } from './countAccounts'
 import { TransferDialog, type UserList } from './TransferDialog'
@@ -136,6 +139,9 @@ const columns: Column<Account>[] = [
   },
 ]
 
+/** The office's list starts without the number of sites. */
+const officeColumns = columns.map((c) => (c.id === 'sites' ? { ...c, defaultHidden: true } : c))
+
 type StatusFilter = 'all' | AccountStatus
 const statusOptions = [
   { value: 'all', label: 'All' },
@@ -149,12 +155,25 @@ export interface AccountsViewProps {
   users: UserList
   /** Buttons beside the title. */
   actions?: ReactNode
+  /** Live's columns and row menu for the office. */
+  forOffice?: boolean
+  /** Whether they may activate and deactivate accounts. */
+  canSetStatus?: boolean
   onSetStatus: (change: AccountStatusChange) => Promise<void>
   onTransfer: (transfer: AccountTransfer) => Promise<void>
 }
 
 /** Every account the dealer can see, with actions for the checked ones. */
-export function AccountsView({ accounts, users, actions, onSetStatus, onTransfer }: AccountsViewProps) {
+export function AccountsView({
+  accounts,
+  users,
+  actions,
+  forOffice = false,
+  canSetStatus = true,
+  onSetStatus,
+  onTransfer,
+}: AccountsViewProps) {
+  const navigate = useNavigate()
   const [status, setStatus] = useState<StatusFilter>('all')
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   // The accounts are kept as they were when the window opened, so it doesn't change as it saves.
@@ -175,10 +194,45 @@ export function AccountsView({ accounts, users, actions, onSetStatus, onTransfer
       <PageHeader title="Accounts" count={accounts.length} actions={actions} />
       <DataTable
         label="Accounts"
-        columns={columns}
+        columns={forOffice ? officeColumns : columns}
+        rowActions={
+          forOffice
+            ? {
+                width: 56,
+                render: (a) => (
+                  <ActionsMenu
+                    dots
+                    label={`Actions for ${a.accountNumber}`}
+                    actions={[
+                      {
+                        label: 'Edit',
+                        onSelect: () => void navigate(`${accountPath(a.accountNumber, 'details')}?edit=true`),
+                      },
+                      {
+                        label: 'View',
+                        onSelect: () => void navigate(accountPath(a.accountNumber, 'details')),
+                      },
+                      { label: 'Transfer', onSelect: () => setAsking({ to: 'transfer', accounts: [a] }) },
+                      a.status === 'Active'
+                        ? {
+                            label: 'Deactivate',
+                            onSelect: () => setAsking({ to: 'Inactive', accounts: [a] }),
+                            disabled: !canSetStatus,
+                          }
+                        : {
+                            label: 'Activate',
+                            onSelect: () => setAsking({ to: 'Active', accounts: [a] }),
+                            disabled: !canSetStatus,
+                          },
+                    ]}
+                  />
+                ),
+              }
+            : undefined
+        }
         rows={rows}
         allRows={accounts}
-        tableId="accounts"
+        tableId={forOffice ? 'office-accounts' : 'accounts'}
         selected={selected}
         onSelectedChange={setSelected}
         actions={[
@@ -186,13 +240,13 @@ export function AccountsView({ accounts, users, actions, onSetStatus, onTransfer
             label: 'Activate',
             icon: <CheckCircleIcon fontSize="small" />,
             onSelect: () => setAsking({ to: 'Active', accounts: checked }),
-            disabled: !checked.some((a) => a.status === 'Inactive'),
+            disabled: !canSetStatus || !checked.some((a) => a.status === 'Inactive'),
           },
           {
             label: 'Deactivate',
             icon: <BlockIcon fontSize="small" />,
             onSelect: () => setAsking({ to: 'Inactive', accounts: checked }),
-            disabled: !checked.some((a) => a.status === 'Active'),
+            disabled: !canSetStatus || !checked.some((a) => a.status === 'Active'),
           },
           {
             label: 'Transfer',

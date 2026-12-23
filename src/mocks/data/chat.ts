@@ -1,6 +1,17 @@
-import type { Chat, ChatFile, ChatLinkSuggestion, ChatMessage, OrderStatus } from '../../api/types'
+import type {
+  Chat,
+  ChatCampaign,
+  ChatFile,
+  ChatLinkSuggestion,
+  ChatMessage,
+  OrderStatus,
+  PortalUser,
+} from '../../api/types'
+import { signedInUser } from '../../features/auth/signedInUser'
 import { accountPath, proposalPath } from '../../lib/paths'
-import { accounts, orders, proposals, sites, today } from './dealer'
+import { proposals, sites, today } from './dealer'
+import { dealershipOfUser, isMine, isMyDealership } from './dealerships'
+import { every } from './everyDealer'
 
 /**
  * A made-up conversation between the sample dealer and the Solar Topps team. The people are
@@ -115,11 +126,11 @@ export const sampleChat = (): Chat => ({
  */
 export function sampleSiteChat(siteNumber: string): Chat {
   const empty: Chat = { ...sampleChat(), messages: [], lastReadId: null }
-  const order = orders
+  const order = every.orders
     .filter((o) => o.siteNumber === siteNumber)
     .toSorted((a, b) => a.acceptedOn.localeCompare(b.acceptedOn))
     .at(-1)
-  const proposal = proposals.find((p) => p.proposalNumber === order?.proposalNumber)
+  const proposal = every.proposals.find((p) => p.proposalNumber === order?.proposalNumber)
   if (!order || !proposal) return empty
   const link = { label: `Proposal #${order.proposalNumber}`, to: proposalPath(proposal) }
   const start = Math.min(Date.parse(order.submittedOn ?? order.acceptedOn), today.getTime() - 4 * hour)
@@ -130,7 +141,7 @@ export function sampleSiteChat(siteNumber: string): Chat {
     }),
     message('s2', 'owen', after(0.5), siteAnswer[order.orderStatus]),
   ]
-  if (order.orderStatus !== 'Requires Attention') {
+  if (order.orderStatus !== 'Attention Required') {
     messages[1].reactions = [{ emoji: '👍', by: ['me'] }]
     return { ...empty, messages, lastReadId: 's2' }
   }
@@ -145,10 +156,159 @@ export function sampleSiteChat(siteNumber: string): Chat {
 const hour = 3_600_000
 const siteAnswer: Record<OrderStatus, string> = {
   'Pending Submission': 'Send us the order once both agreements are signed, and we take it from there.',
-  Submitted: 'No, we have the order. We are going over it now.',
-  'Requires Attention': 'We have the order. I will write here if anything is missing.',
+  'Pending Review': 'No, we have the order. We will go over it soon.',
+  'Under Review': 'No, we have the order. We are going over it now.',
+  'Attention Required': 'We have the order. I will write here if anything is missing.',
   Approved: 'No, everything was there. The order is approved.',
+  Rejected: 'We went over the order and it was rejected.',
+  Hold: 'The order is on hold for now. I will write here once it moves again.',
+  Canceled: 'The order is canceled, so there is nothing more to send.',
 }
+
+/** What some of the dealers wrote to the office, newest person first. The last `unread` aren't read yet. */
+interface PersonalMessages {
+  name: string
+  favorite?: boolean
+  unread: number
+  messages: [days: number, time: string, from: 'me' | 'them', text: string][]
+}
+const officeMessages: PersonalMessages[] = [
+  {
+    name: 'Dana Dealer',
+    favorite: true,
+    unread: 1,
+    messages: [
+      [2, '10:12', 'me', 'Hi Dana, one of your orders needs a clearer utility bill.'],
+      [2, '10:40', 'them', 'Thanks for the heads up. I will ask the homeowner today.'],
+      [0, '9:15', 'them', '@Olive Porter the new bill is uploaded. Can you take another look?'],
+    ],
+  },
+  {
+    name: 'Rafe Winslow',
+    favorite: true,
+    unread: 2,
+    messages: [
+      [1, '15:02', 'me', 'The hold on your order is lifted.'],
+      [0, '8:31', 'them', 'Great, thank you!'],
+      [0, '8:32', 'them', 'How long does the engineering review take right now?'],
+    ],
+  },
+  {
+    name: 'Nell Hathaway',
+    unread: 0,
+    messages: [
+      [3, '11:20', 'them', 'Which documents do you need for a service order?'],
+      [3, '11:34', 'me', 'Only the signed agreement. No utility packet.'],
+    ],
+  },
+  {
+    name: 'Ivy Calder',
+    unread: 0,
+    messages: [
+      [4, '14:05', 'me', 'Two of your orders were approved this morning.'],
+      [4, '14:09', 'them', 'Wonderful news. We will tell the customers.'],
+    ],
+  },
+  {
+    name: 'Otis Marlowe',
+    unread: 0,
+    messages: [[8, '16:45', 'them', 'We are closed between the holidays, back on January 4.']],
+  },
+]
+
+const drmMessages: PersonalMessages[] = [
+  {
+    name: 'Dana Dealer',
+    favorite: true,
+    unread: 1,
+    messages: [
+      [1, '13:20', 'me', 'Hi Dana, two of your orders are ready to submit.'],
+      [0, '9:40', 'them', '@Sam Whitaker thank you, I will send them in today.'],
+    ],
+  },
+  {
+    name: 'Rafe Winslow',
+    favorite: true,
+    unread: 0,
+    messages: [
+      [2, '10:05', 'them', 'One of our orders needs attention. What is missing?'],
+      [2, '10:22', 'me', 'The utility bill. Any page with the meter number works.'],
+    ],
+  },
+  {
+    name: 'Drew Halloran',
+    unread: 0,
+    messages: [[5, '15:30', 'me', 'Your customer accepted the proposal. Can you accept it in the portal?']],
+  },
+]
+const personalMessages = () => (signedInUser().role === 'DRM' ? drmMessages : officeMessages)
+
+/** The people the office can write to, every dealership's team, or a DRM's own dealers and their teams. */
+export const chatContacts = () =>
+  every.users.filter(
+    (u) =>
+      u.status === 'Active' && isMyDealership(dealershipOfUser(u.id)) && u.email !== signedInUser().email,
+  )
+export const favoriteContacts = () =>
+  chatContacts()
+    .filter((u) => personalMessages().some((p) => p.name === u.name && p.favorite))
+    .map((u) => u.id)
+
+/** The message each of them sent to several people a while ago. */
+const officeCampaign = {
+  name: 'Year-end deadlines',
+  text: 'Orders submitted by December 30 are reviewed this year. Anything later is reviewed from January 4.',
+  to: ['Dana Dealer', 'Rafe Winslow', 'Nell Hathaway', 'Ivy Calder'],
+}
+const drmCampaign = {
+  name: 'Utility packets',
+  text: 'Please send the utility packet together with the install agreement, so orders are not held up.',
+  to: ['Dana Dealer', 'Rafe Winslow', 'Drew Halloran'],
+}
+
+export function sampleCampaign(): ChatCampaign {
+  const { name, text, to } = signedInUser().role === 'DRM' ? drmCampaign : officeCampaign
+  return {
+    id: 'campaign-1',
+    name,
+    text,
+    files: [],
+    sentAt: at(10, '9:00'),
+    contacts: chatContacts()
+      .filter((u) => to.includes(u.name))
+      .map((u) => ({ id: u.id, name: u.name, role: u.role, online: isOnline(u) })),
+  }
+}
+
+/** The signed-in person's conversation with one of them. Most haven't written yet. */
+export function samplePersonChat(person: PortalUser): Chat {
+  const { name, role } = signedInUser()
+  const written = personalMessages().find((p) => p.name === person.name)
+  const messages = (written?.messages ?? []).map(([days, time, from, text], i) =>
+    message(`p${i + 1}`, from, at(days, time), text, { seenBy: [] }),
+  )
+  // It is older than everything else they wrote.
+  const campaign = sampleCampaign()
+  if (campaign.contacts.some((c) => c.id === person.id))
+    messages.unshift(message(campaign.id, 'me', campaign.sentAt, campaign.text, { seenBy: [] }))
+  return {
+    me: 'me',
+    members: [
+      { id: 'me', name: name ?? 'You', role, online: true },
+      { id: 'them', name: person.name, role: person.role, online: isOnline(person) },
+    ],
+    messages,
+    lastReadId: messages.at(-1 - (written?.unread ?? 0))?.id ?? null,
+    typing: null,
+  }
+}
+/** Those with something to say, and every third of the rest. */
+export const isOnline = (person: PortalUser) =>
+  personalMessages().some((p) => p.name === person.name && p.unread > 0) ||
+  Number(person.id.replace(/\D/g, '')) % 3 === 0
+
+/** What a person answers the office, at the same times as the team below. */
+export const personAnswer = "Thanks, I got your message. I'll get back to you soon."
 
 /** What the team answers to anything sent in the prototype, and when, in ms after it was sent. */
 export const teamAnswer = {
@@ -158,6 +318,8 @@ export const teamAnswer = {
   sentAfter: 6_000,
 }
 
+const ownOnly = ({ accountNumber }: { accountNumber: string }) => isMine(accountNumber)
+
 /** Up to four each of the accounts, sites and proposals with the text in their name or number. */
 export function chatLinksFor(search: string): ChatLinkSuggestion[] {
   const text = search.trim().toLowerCase()
@@ -165,7 +327,7 @@ export function chatLinksFor(search: string): ChatLinkSuggestion[] {
     all.filter((s) => `${s.label} ${s.detail}`.toLowerCase().includes(text)).slice(0, 4)
   return [
     ...pick(
-      accounts.map((a) => ({
+      every.accounts.filter(ownOnly).map((a) => ({
         group: 'Accounts',
         label: `Account #${a.accountNumber}`,
         detail: a.name,
@@ -173,7 +335,7 @@ export function chatLinksFor(search: string): ChatLinkSuggestion[] {
       })),
     ),
     ...pick(
-      sites.map((s) => ({
+      every.sites.filter(ownOnly).map((s) => ({
         group: 'Sites',
         label: `Site #${s.siteNumber}`,
         detail: `${s.name}, ${s.address}`,
@@ -181,7 +343,7 @@ export function chatLinksFor(search: string): ChatLinkSuggestion[] {
       })),
     ),
     ...pick(
-      proposals.map((p) => ({
+      every.proposals.filter(ownOnly).map((p) => ({
         group: 'Proposals',
         label: `Proposal #${p.proposalNumber}`,
         detail: `${p.name}, ${p.proposalName}`,

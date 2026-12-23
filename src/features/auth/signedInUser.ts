@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { sampleAccounts } from './sampleAccounts'
+import { sampleAccounts, type Role } from './sampleAccounts'
 
 export interface SignedInUser {
   email: string
@@ -7,6 +7,9 @@ export interface SignedInUser {
   name?: string
   /** A picture's address, once one is added in Settings. */
   photo?: string
+  role: Role
+  /** The dealership whose records they see. Null for the office, which sees every dealer's. */
+  dealerId: string | null
 }
 
 const key = 'ss360-signed-in'
@@ -17,9 +20,21 @@ function remember(user: SignedInUser) {
   listeners.forEach((listener) => listener())
 }
 
+/** Any email that isn't a sample account's signs in as a dealer. */
+const asDealer: Pick<SignedInUser, 'role' | 'dealerId' | 'name'> = {
+  role: 'Dealer',
+  dealerId: sampleAccounts[0].dealerId,
+}
+
 /** Remembers who signed in, until the browser tab closes. */
 export function rememberUser(email: string) {
-  remember({ email, name: sampleAccounts.find((a) => a.email === email.toLowerCase())?.name })
+  const { name, role, dealerId } = sampleAccounts.find((a) => a.email === email.toLowerCase()) ?? asDealer
+  remember({ email, name, role, dealerId })
+}
+
+/** The office's "Login as Dealer": from now on the portal is what that dealer sees. */
+export function loginAsDealer({ id, name, email }: { id: string; name: string; email: string }) {
+  remember({ email, name, role: 'Dealer', dealerId: id })
 }
 
 /** Keeps the name and picture in the app's header the same as in Settings. */
@@ -28,9 +43,9 @@ export function updateUser(change: Pick<SignedInUser, 'name' | 'photo'>) {
 }
 
 function toUser(saved: string | null): SignedInUser {
-  if (saved) return JSON.parse(saved) as SignedInUser
+  if (saved) return { ...asDealer, ...(JSON.parse(saved) as SignedInUser) }
   const { email, name } = sampleAccounts[0]
-  return { email, name }
+  return { ...asDealer, email, name }
 }
 
 /** Who is signed in right now, outside of a component. */
@@ -48,3 +63,6 @@ function subscribe(listener: () => void) {
 export function useSignedInUser(): SignedInUser {
   return toUser(useSyncExternalStore(subscribe, () => sessionStorage.getItem(key)))
 }
+
+/** Whose view of the portal to show. */
+export const useRole = (): Role => useSignedInUser().role

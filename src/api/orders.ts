@@ -1,11 +1,35 @@
-import { useQuery } from '@tanstack/react-query'
-import { apiGet } from './client'
-import type { Order, OrderDetail } from './types'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiGet, apiPost } from './client'
+import type {
+  DrmDashboard,
+  NewOrderStop,
+  OfficeDashboard,
+  Order,
+  OrderDetail,
+  OrderReview,
+  Processor,
+} from './types'
 
 export function useOrders() {
   return useQuery({
     queryKey: ['orders'],
     queryFn: () => apiGet<Order[]>('/orders'),
+  })
+}
+
+/** The office's dashboard: every order, and the proposals still to accept by hand. */
+export function useOfficeDashboard() {
+  return useQuery({
+    queryKey: ['dashboard', 'office'],
+    queryFn: () => apiGet<OfficeDashboard>('/office-dashboard'),
+  })
+}
+
+/** The DRM's dashboard: their own dealers' orders, proposals to accept and recent commissions. */
+export function useDrmDashboard() {
+  return useQuery({
+    queryKey: ['dashboard', 'drm'],
+    queryFn: () => apiGet<DrmDashboard>('/drm-dashboard'),
   })
 }
 
@@ -15,4 +39,46 @@ export function useOrder(proposalNumber: string) {
     queryKey: ['orders', proposalNumber],
     queryFn: () => apiGet<OrderDetail>(`/orders/${proposalNumber}`),
   })
+}
+
+/** Everyone who has had the order, oldest first. Without a number it asks for nothing. */
+export function useOrderAssignments(proposalNumber?: string) {
+  return useQuery({
+    queryKey: ['orders', proposalNumber],
+    enabled: proposalNumber !== undefined,
+    queryFn: () => apiGet<OrderDetail>(`/orders/${proposalNumber}`),
+    select: (order) => order.assignments,
+  })
+}
+
+/** The office people orders can be assigned to. */
+export function useProcessors(enabled = true) {
+  return useQuery({
+    queryKey: ['processors'],
+    enabled,
+    queryFn: () => apiGet<Processor[]>('/processors'),
+  })
+}
+
+/** What the office can do with submitted orders. Each one finishes once the page shows the change. */
+export function useOfficeActions() {
+  const queryClient = useQueryClient()
+  const { mutateAsync } = useMutation({
+    mutationFn: ({ path, body }: { path: string; body: unknown }) => apiPost(`/orders/${path}`, body),
+    onSuccess: () => {
+      for (const key of ['proposals', 'accounts', 'dashboard'])
+        void queryClient.invalidateQueries({ queryKey: [key] })
+      return queryClient.invalidateQueries({ queryKey: ['orders'] })
+    },
+  })
+  const act = (path: string, body: unknown = {}) => mutateAsync({ path, body })
+  return {
+    /** To one of the processors, or without an id to whoever is signed in. */
+    assign: (proposalNumbers: string[], processorId?: string) =>
+      act('assign', { proposalNumbers, processorId }),
+    cancel: (proposalNumber: string, stop: NewOrderStop) => act(`${proposalNumber}/cancel`, stop),
+    hold: (proposalNumber: string, stop: NewOrderStop) => act(`${proposalNumber}/hold`, stop),
+    unhold: (proposalNumber: string) => act(`${proposalNumber}/unhold`),
+    saveReview: (proposalNumber: string, review: OrderReview) => act(`${proposalNumber}/checklist`, review),
+  }
 }

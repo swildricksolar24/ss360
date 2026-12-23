@@ -35,14 +35,14 @@ Never paste real customer data here. Describe the shape, e.g. "phone, US format"
 
 ## Roles
 
-| Role                   | Sidebar sections                                                                | Mapped     |
-| ---------------------- | ------------------------------------------------------------------------------- | ---------- |
-| Dealer                 | Dashboard, Accounts, Sites, Proposals, Orders, Sales, Reports, Resources, Users | 2026-12-21 |
-| Dealer Manager         | ?                                                                               | Not yet    |
-| EC (Energy Consultant) | ?                                                                               | Not yet    |
-| DRM                    | ?                                                                               | Not yet    |
-| Order Processor (OP)   | ?                                                                               | Not yet    |
-| OP Admin               | ?                                                                               | Not yet    |
+| Role                   | Sidebar sections                                                                               | Mapped                                    |
+| ---------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| Dealer                 | Dashboard, Accounts, Sites, Proposals, Orders, Sales, Reports, Resources, Users                | 2026-12-21                                |
+| Dealer Manager         | ?                                                                                              | Not yet                                   |
+| EC (Energy Consultant) | ?                                                                                              | Not yet                                   |
+| DRM                    | Dashboard, Chat, Accounts, Sites, Proposals, Orders, Sales, Reports, Resources, Users          | 2026-12-23, signed in. See **DRM**        |
+| Order Processor (OP)   | ?                                                                                              | Not yet                                   |
+| OP Admin               | Dashboard, Chat, Request, Orders, Accounts, Sites, Proposals, Sales, Reports, Resources, Users | 2026-12-23. See **Order Processor Admin** |
 
 Each role's sidebar and permissions come from a role definition (see **Add / Edit User → Config Settings**). The profile menu (picture, far top right) shows the person's name and email, then Settings, Support, Software Update and Sign Out. Support opens the Support panel (see **Support**; an earlier look at the site noted a window asking for an Office 365 email and password instead, which live's code has as a separate mail settings window); Software Update opens the release notes in a window titled "Software Updates". The top bar also has Chat and Support icons. Below about 1000px wide the sidebar becomes a slide-out drawer.
 
@@ -392,7 +392,7 @@ The order opens **inside the account page**: the account card and its tabs stay,
 - **Message box:** text styling, emoji, files (pictures, video, audio, and txt, Word, Excel, PDF, PowerPoint, csv, zip, rar, 7z), drag and drop, voice recording, @ for members, # for accounts, sites and proposals. The draft is kept.
 - **Details:** Chat Members (role, online), Media, Links, Documents.
 - **Account page → Chats:** a tab for Dealers when chat is on, with an unread count. Opens the full chat app at that site's own conversation, in a new tab. **Built** as `/accounts/:accountNumber/chats`, on the account page instead of a new tab.
-- The team's full app (chat list, favorites, campaigns, internal notes, posts) isn't for Dealers.
+- The team's full app (chat list, favorites, campaigns, internal notes, posts) isn't for Dealers. See **Order Processor Admin** for its Chat page.
 
 In the prototype nothing is sent: the fake API marks a message as seen, then answers it about six seconds later, so both sides can be shown.
 
@@ -436,3 +436,40 @@ Tabs: Dealer Information, System, Proposals, Roles, Users. The form tabs have Ad
 - **STF Credit Check:** skipped on purpose, because opening it may start a real credit check. Ask the team for a screenshot or the field list.
 - **Design (proposal page):** opens the separate Design Studio app at `/dstudio/`, which is not part of this redesign.
 - Row menus (⋯) on the lists, and proposal "Actions".
+
+## Order Processor Admin
+
+Seen signed in on the live portal on 2026-12-23 (read only; nothing was saved, assigned or sent). **Built.** They see every dealer's records.
+
+- **Dashboard:** search, then five counts that pick the list below: Orders Pending Review, Orders Under Review, Orders Require Attention, Orders Pending Submission, Proposals must be manually accepted.
+- **Orders:** tabs Submitted and Pending Submission. Submitted: Agreement #, Type, Name, Processor, Order, Document and Engineering Status, Submitted, Account Rep. Row menu: Assign To, View Order, Cancel Order, Hold. Checked rows can be assigned together.
+- **An order:** a facts card (customer, dealer and rep, agreement and its three statuses, DRM, project, source), tabs Overview, Proposal, Processing Checklist, Accounting and Project Management, and a footer with Assign to, Go to Orders, Cancel, Hold and, on the checklist, Save. The questions are in `src/features/orders/orderReview.ts`.
+- **Request:** tabs New, In Progress, and Completed / Canceled. A request opens in a window with Design Request and History. Actions: Start Design, Assign to Me / Unassign from Me, Cancel.
+- **Chat:** people on the left (Message Multiple Contacts, Search, All / Unread / Mention, Open Chat in New Tab, Favorites, Users, Campaigns), the conversation on the right.
+- **Message Multiple Contacts:** "Select Contacts" (Name, Role, Sales Organization, search, Contacts Selected, Create Message), then one message with a suggested campaign name that can be changed, and a Contact List with Add Additional Contacts and a remove button for each. No @ or # lists. It goes to each person in their own chat. **Campaigns** lists those sent, under All only; one shows its name, when it was created, the message and the contacts. Read from live's public chat code on 2026-12-23; the windows weren't seen signed in.
+- **Accounts, Sites, Proposals, Sales, Reports:** the dealer's pages with other columns, filters and row menus. Sites adds Update Site Status and Delete.
+- **Account page:** Add Proposal, Add Site, Survey Request, Site Survey Complete, STF Credit Check. No Design Studio or Design Request.
+- **A proposal:** the footer has Design Complete in place of Design Request; More also has Site Survey Complete.
+- **Users:** a list of dealers. View opens User Details (Dealer & Company Info); the menu has Deactivate, Reset Password and Login as Dealer.
+
+**Not seen:** Profile, and exactly when Document and Engineering Status change. **Not built:** adding an Accounting entry (off on live too), Unlock Proposal, document previews, and the plain Order Processor role.
+
+## DRM (Dealer Relationship Manager)
+
+Compared with live signed in as a DRM on 2026-12-23. Live's code calls this user type "Dealer Manager". **Built.** They see only the active dealers assigned to them.
+
+- **Dashboard (`/drmDashboard`):** a search over accounts, sites and proposals, then five cards that pick the list below: Documents not sent (first), Orders ready to submit, Order submitted requires attention, Proposals must be manually accepted, Sales commissions Last 15 days (an amount).
+- **Orders:** the dealer's tabs, Pending Submission first. Its columns leave out Proposal Type. Submitted has Account Rep before Name and no row menu. Nothing to assign, hold or review.
+- **An order:** the dealer's page and tabs.
+- **Accounts:** Add Account, Activate and Deactivate are there but off. Edit, View and Transfer work.
+- **Account page:** the dealer's tabs without Chats. Add Proposal, Survey Request and STF Credit Check work; Add Site is there but off. No Design Request, Site Survey Complete or Add Referral.
+- **A proposal:** the footer has Design Complete in place of Design Request, and no Site Survey Complete. More starts with Design Request Support.
+- **Proposals:** the office's list, with a Hide item. Only History works in the row menu; the DRM acts on a proposal inside the account.
+- **Sites:** as for the Order Processor Admin.
+- **Sales:** the office's columns without Submit Date and Approve Date.
+- **Reports:** the office's Dealer and Energy Consultant filters with the dealer's 14 columns.
+- **Profile menu:** Support, Software Update, Sign Out. No Settings.
+- **Users:** their dealers and the dealers' teams. Only dealers can be viewed or signed in as.
+- **Add Note:** Notify to leaves out DRM.
+
+**Not seen:** this DRM had no accepted proposals and no orders, so the row menus on Pending Submission and the dashboard, and the Proposals row menu on an accepted proposal, are from live's code or from unsent drafts. The inside of an order wasn't seen either. **Simplified:** live's search also has buttons to show one kind of result.

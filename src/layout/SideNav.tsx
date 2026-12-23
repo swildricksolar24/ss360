@@ -6,8 +6,9 @@ import Tooltip from '@mui/material/Tooltip'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { Fragment, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
-import { sections } from '../app/navigation'
+import { sectionsFor } from '../app/navigation'
 import { Logo } from '../components/Logo'
+import { useRole } from '../features/auth/signedInUser'
 import { layout, motion, size } from '../theme'
 import { navItemSx } from './navItemSx'
 
@@ -24,6 +25,7 @@ export interface SideNavProps {
  * is always icons, so the button is hidden there.
  */
 export function SideNav({ minimized, onToggleMinimized, underAccounts }: SideNavProps) {
+  const sections = sectionsFor(useRole())
   const smallScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'))
 
   /** A style for the open menu, and one for icons only. */

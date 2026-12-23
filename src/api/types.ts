@@ -15,6 +15,23 @@ export interface DesignRequest {
   requestedOn: string
   accountRep: string
   status: DesignRequestStatus
+  startedOn: string | null
+  /** When it was completed or canceled. */
+  completedOn: string | null
+  /** Who in the office has it. */
+  designer: string | null
+}
+
+/** One request with who sent it, for whom, and what they asked for. */
+export interface DesignRequestDetail {
+  request: DesignRequest
+  account: Account
+  site: Site
+  dealer: string
+  drm: string
+  rep: Pick<PortalUser, 'email' | 'phone'> | null
+  form: NewDesignRequest
+  history: OrderEvent[]
 }
 
 /* ---------- Dealer view (docs/portal-map.md). Dates are ISO 8601 strings. ---------- */
@@ -27,7 +44,18 @@ export type ProposalType = 'Solar' | 'Add On' | 'Service'
 /** Draft until its plans are generated. */
 export type ProposalStatus = 'Draft' | 'Created' | 'Sent' | 'Accepted' | 'Canceled'
 export type DesignStatus = 'Draft' | 'Requested' | 'Completed' | 'Invalid'
-export type OrderStatus = 'Pending Submission' | 'Submitted' | 'Requires Attention' | 'Approved'
+export type OrderStatus =
+  | 'Pending Submission'
+  | 'Pending Review'
+  | 'Under Review'
+  | 'Attention Required'
+  | 'Approved'
+  | 'Rejected'
+  | 'Hold'
+  | 'Canceled'
+/** How the office's check of an order's documents stands. Engineering can also be "Under Review". */
+export type DocumentReview = 'Pending Review' | 'Approved' | 'Rejected'
+export type EngineeringReview = DocumentReview | 'Under Review'
 export type CommissionStatus = 'Pending' | 'Partially Paid' | 'Paid'
 export type AccountSource =
   'Canvassing' | 'Event' | 'Office' | 'Referral' | 'Self-generated' | 'SunPower' | 'Website'
@@ -255,9 +283,49 @@ export interface Order {
   submittedOn: string | null
   agreement: DocumentStatus
   utilityPacket: DocumentStatus
-  documentStatus: 'Incomplete' | 'Complete'
-  engineeringStatus: 'Not Started' | 'In Progress' | 'Completed'
+  /** Null until the order is submitted, like the engineering status. */
+  documentStatus: DocumentReview | null
+  engineeringStatus: EngineeringReview | null
   orderStatus: OrderStatus
+  /** The dealership's name. */
+  dealer: string
+  /** Who in the office has the order. Null when nobody does. */
+  processor: string | null
+}
+
+/** Someone in the office an order can be assigned to. */
+export interface Processor {
+  id: string
+  name: string
+}
+
+export interface OrderAssignment {
+  to: string
+  on: string
+  by: string
+}
+
+/** Why an order is on hold or canceled. */
+export interface OrderStop {
+  by: string
+  on: string
+  reason: string
+}
+
+/** One line of an order's status history. */
+export interface OrderEvent {
+  activity: string
+  on: string
+  by: string
+}
+
+/** Who can be told when an order is canceled or put on hold. */
+export type StopNotify = 'Dealer' | 'DRM' | 'Account Rep'
+
+/** What Cancel Order and Place on Hold send. */
+export interface NewOrderStop {
+  reason: string
+  notify: StopNotify[]
 }
 
 export interface Commission {
@@ -273,6 +341,10 @@ export interface Commission {
   pending: number
   status: CommissionStatus
   approvedOn: string
+  /** Commercial sites only. */
+  siteCompanyName?: string | null
+  /** When its order was submitted. */
+  submittedOn?: string | null
 }
 
 export interface CommissionEntry {
@@ -284,6 +356,7 @@ export interface CommissionEntry {
   description: string
   amount: number
   postedOn: string
+  accountRep?: string
 }
 
 /** A payment on an order's Commission tab. M1 and M2 are the two halves a commission is paid in. */
@@ -312,11 +385,9 @@ export interface OrderCommission {
   payments: OrderPayment[]
 }
 
-export type OrderReviewAnswer = 'Yes' | 'No' | 'N/A'
-
 /** What the office has checked on an order, by the ids in features/orders/orderReview.ts. */
 export interface OrderReview {
-  answers: Partial<Record<string, OrderReviewAnswer>>
+  answers: Partial<Record<string, string>>
   notes: Partial<Record<string, string>>
 }
 
@@ -334,6 +405,16 @@ export interface OrderEquipment {
 /** A submitted order. The proposal it came from is asked for separately. */
 export interface OrderDetail {
   order: Order
+  /** Whether a lender pays, so its approval is checked too. */
+  financed: boolean
+  /** The dealer's contact at Solar Topps. */
+  drm: string
+  /** Oldest first. The last one has the order now. */
+  assignments: OrderAssignment[]
+  /** While the order is on hold or canceled. */
+  stop: OrderStop | null
+  /** Oldest first. */
+  history: OrderEvent[]
   equipment: OrderEquipment[]
   review: OrderReview
   projectNumber: string
@@ -371,6 +452,41 @@ export interface DashboardData {
   rows: DashboardRow[]
 }
 
+/** What the office's dashboard cards count. */
+export interface OfficeDashboard {
+  orders: Order[]
+  /** Shared with the customer, and accepted by hand. */
+  toAccept: ProposalToAccept[]
+}
+
+/** What a DRM's dashboard cards count, for their own dealers. */
+export interface DrmDashboard extends OfficeDashboard {
+  /** Commissions the installer paid in the last 15 days. */
+  payments: CommissionPayment[]
+}
+
+export interface CommissionPayment extends Pick<
+  CommissionEntry,
+  'id' | 'proposalNumber' | 'accountNumber' | 'agreementNumber' | 'name'
+> {
+  dealer: string
+  accountRep: string
+  type: OrderPayment['type']
+  amount: number
+  category: string
+  appliedTo: OrderPayment['milestone']
+  enteredOn: string
+}
+
+export interface ProposalToAccept extends Pick<
+  Proposal,
+  'proposalNumber' | 'accountNumber' | 'accountRep' | 'name' | 'type'
+> {
+  dealer: string
+  /** The plan that was shared. */
+  planName: string
+}
+
 /** A step of the monthly bonus: sell more than `overKw` in a month and every watt earns `perWatt`. */
 export interface BonusTier {
   name: string
@@ -384,6 +500,8 @@ export interface SalesReport {
 }
 
 export interface SalesReportRow {
+  /** The dealership's name. */
+  dealer: string
   /** The accepted proposal the project came from. */
   proposalNumber: string
   accountNumber: string
@@ -422,6 +540,43 @@ export interface PortalUser {
   role: string
   modified: string
   status: UserStatus
+}
+
+/** Someone who runs a dealership, on the office's Users page. */
+export interface Dealer extends PortalUser {
+  dealerId: string
+  company: string
+}
+
+/** What a dealership gave when it signed up. */
+export interface CompanyInfo {
+  registeredAs: string
+  legalName: string
+  dba: string
+  /** The name on its proposals. */
+  displayName: string
+  ein: string
+  structure: string
+  yearEstablished: string
+  registrationState: string
+  businessType: string
+  expectedVolume: string
+  employees: string
+  additionalInfo: string
+  address: string
+  address2: string
+  city: string
+  state: string
+  zip: string
+  country: string
+  heardFrom: string
+  /** Who told them about Solar Topps, if it was a person. */
+  referredBy: string
+}
+
+export interface DealerDetail {
+  dealer: Dealer
+  company: CompanyInfo
 }
 
 /** Someone who is locked can't sign in, but is still on the team. */
@@ -947,6 +1102,37 @@ export interface Chat {
   /** The member who is writing something right now. */
   typing: string | null
 }
+
+/** Someone the office can write to, and how their conversation stands. */
+export interface ChatPerson {
+  id: string
+  name: string
+  role: string
+  company: string
+  phone: string
+  email: string
+  online: boolean
+  favorite: boolean
+  /** The newest message, if there is one. */
+  lastMessage: { text: string; sentAt: string } | null
+  unread: number
+  /** An unread message names whoever is signed in. */
+  mentioned: boolean
+}
+
+/** Someone a message to several people went to. */
+export type CampaignContact = Pick<ChatPerson, 'id' | 'name' | 'role' | 'online'>
+
+/** One message sent to several people, each in their own conversation. Live calls it a campaign. */
+export interface ChatCampaign {
+  id: string
+  name: string
+  text: string
+  files: ChatFile[]
+  sentAt: string
+  contacts: CampaignContact[]
+}
+export type NewChatCampaign = Pick<ChatCampaign, 'id' | 'name' | 'text' | 'files'> & { contactIds: string[] }
 
 /** A message to send. The sender picks its id, so sending it again never makes a second one. */
 export type NewChatMessage = Pick<ChatMessage, 'id' | 'text' | 'files' | 'links' | 'replyTo'>

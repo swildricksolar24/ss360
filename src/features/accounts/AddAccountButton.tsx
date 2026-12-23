@@ -13,7 +13,7 @@ import { AddAccountDialog } from './AddAccountDialog'
  * The Add Account button and its windows, on the dashboard and Accounts. "Add Site" saves the account
  * and goes on to the site form; the account is kept if that one is closed.
  */
-export function AddAccountButton({ startIcon }: { startIcon?: ReactNode }) {
+export function AddAccountButton({ startIcon, disabled }: { startIcon?: ReactNode; disabled?: boolean }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   /** The saved account, while its first site is being added. */
@@ -31,7 +31,7 @@ export function AddAccountButton({ startIcon }: { startIcon?: ReactNode }) {
 
   return (
     <>
-      <Button variant="contained" startIcon={startIcon} onClick={() => setOpen(true)}>
+      <Button variant="contained" startIcon={startIcon} disabled={disabled} onClick={() => setOpen(true)}>
         Add Account
       </Button>
       {open && (

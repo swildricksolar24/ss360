@@ -15,11 +15,16 @@ import {
   isOpen,
   orderWithDealer,
 } from '../../features/proposals/savedProposal'
+import { noAnswers, withoutDecision } from '../../features/orders/orderReview'
 import { orderDetail } from '../data/orderDetail'
+import { keepWork, workOf } from '../data/orderWork'
+import { signedInUser } from '../../features/auth/signedInUser'
+import { changeDesignRequest, designRequests } from '../data/designRequests'
 import { proposalCatalog } from '../data/proposalCatalog'
 import {
   currentOrders,
   currentProposals,
+  findOrder,
   findProposal,
   joinNotes,
   keepProposal,
@@ -28,7 +33,7 @@ import {
   withContent,
   type ProposalRecord,
 } from '../data/proposalStore'
-import { addActivity, addNote, detailsOf, findAccount, findSite } from './dealer'
+import { addActivity, addNote, author, detailsOf, findAccount, findSite } from './dealer'
 import { savedSystemSettings } from './settings'
 
 const answer = (record: ProposalRecord, status = 200) => {
@@ -83,7 +88,7 @@ export const proposalHandlers = [
   http.get('/api/proposals', () => HttpResponse.json(currentProposals())),
   http.get('/api/orders', () => HttpResponse.json(currentOrders())),
   http.get('/api/orders/:proposalNumber', ({ params }) => {
-    const order = currentOrders().find((o) => o.proposalNumber === params.proposalNumber)
+    const order = findOrder(params.proposalNumber)
     const record = findProposal(params.proposalNumber)
     return order?.submittedOn && record
       ? HttpResponse.json(orderDetail(order, record))
@@ -197,16 +202,48 @@ export const proposalHandlers = [
     },
     activity: 'order documents uploaded',
   })),
-  action('submit', (record) => ({
-    record: canSubmitOrder(record)
-      ? {
-          ...record,
-          submittedOn: now(),
-          proposal: { ...record.proposal, orderStatus: 'Submitted' },
-        }
-      : undefined,
-    activity: 'order submitted',
-  })),
+  action('submit', (record) => {
+    if (!canSubmitOrder(record)) return { activity: '' }
+    const { proposalNumber, orderStatus } = record.proposal
+    // An order that was sent back returns to whoever was reviewing it.
+    const again = orderStatus === 'Attention Required'
+    const work = workOf(findOrder(proposalNumber)!)
+    keepWork(proposalNumber, {
+      ...work,
+      review: again ? withoutDecision(work.review) : noAnswers,
+      history: [
+        ...work.history,
+        { activity: again ? 'Order submitted again' : 'Order submitted', on: now(), by: author() },
+      ],
+    })
+    return {
+      record: {
+        ...record,
+        submittedOn: now(),
+        proposal: { ...record.proposal, orderStatus: again ? 'Under Review' : 'Pending Review' },
+      },
+      activity: 'order submitted',
+    }
+  }),
+  action('design-complete', (record) => {
+    const { proposal } = record
+    const allowed =
+      signedInUser().role !== 'Dealer' &&
+      proposal.status !== 'Canceled' &&
+      proposal.designStatus !== 'Completed'
+    if (!allowed) return { activity: '' }
+    // The dealer's request for it, if there is one, is answered too.
+    for (const kept of designRequests())
+      if (
+        kept.request.proposalNumber === proposal.proposalNumber &&
+        (kept.request.status === 'New' || kept.request.status === 'In Progress')
+      )
+        changeDesignRequest(kept, { status: 'Completed', completedOn: now() }, 'Design completed', author())
+    return {
+      record: { ...record, proposal: { ...proposal, designStatus: 'Completed' } },
+      activity: 'design completed',
+    }
+  }),
   action('cancel', (record) => ({
     record:
       record.proposal.status === 'Canceled'

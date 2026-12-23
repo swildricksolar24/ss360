@@ -12,7 +12,7 @@ import { FactGrid } from './FactGrid'
 
 const documents: ProposalDocument[] = ['utilityPacket', 'agreement']
 
-const chip = (label: string) => <StatusChip label={label} />
+const chip = (label: string | null) => <StatusChip label={label} />
 const columnSx = { display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0 }
 
 /** "utility-bill.pdf" is "utility-bill", a PDF. */
@@ -23,8 +23,15 @@ function fileParts(name: string) {
     : { title: name, format: '--' }
 }
 
+export interface OrderOverviewProps {
+  detail: OrderDetail
+  saved: SavedProposal
+  /** For the office, which can add papers and sees the dealer's checklist notes. */
+  onUpload?: () => void
+}
+
 /** Where the order stands and what was sold on the left, its papers on the right, then the equipment. */
-export function OrderOverview({ detail, saved }: { detail: OrderDetail; saved: SavedProposal }) {
+export function OrderOverview({ detail, saved, onUpload }: OrderOverviewProps) {
   const { order, commission, equipment } = detail
   const { show, notice } = useNotYetBuilt()
   const plan = saved.plans[0]
@@ -126,7 +133,16 @@ export function OrderOverview({ detail, saved }: { detail: OrderDetail; saved: S
           >
             <Box sx={{ color: 'text.secondary' }}>No addendums yet.</Box>
           </AccountSection>
-          <AccountSection title="Order Docs">
+          <AccountSection
+            title="Order Docs"
+            action={
+              onUpload && (
+                <Button size="small" variant="outlined" onClick={onUpload}>
+                  Upload Documents
+                </Button>
+              )
+            }
+          >
             <PlainTable
               label="Order Docs"
               rows={saved.files.map((f) => ({ ...fileParts(f.name), addedOn: f.addedOn }))}
@@ -141,6 +157,13 @@ export function OrderOverview({ detail, saved }: { detail: OrderDetail; saved: S
           </AccountSection>
         </Box>
       </Box>
+      {onUpload && (
+        <AccountSection title="Order Checklist Notes">
+          <Box sx={{ color: saved.checklist.notes ? undefined : 'text.secondary' }}>
+            {saved.checklist.notes || 'The dealer left no notes.'}
+          </Box>
+        </AccountSection>
+      )}
       <AccountSection title="Equipment">
         <PlainTable
           label="Equipment"

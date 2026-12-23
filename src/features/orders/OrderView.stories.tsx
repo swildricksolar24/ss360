@@ -52,14 +52,14 @@ export const Overview: Story = {}
 export const ProcessingChecklist: Story = { args: { tab: 'checklist' } }
 /** Sent back: the office's note says why. */
 export const ProcessingChecklistSentBack: Story = {
-  args: { ...sample((o) => o.orderStatus === 'Requires Attention'), tab: 'checklist' },
+  args: { ...sample((o) => o.orderStatus === 'Attention Required'), tab: 'checklist' },
 }
 /** Four phases. The tasks under way start open. */
 export const ProjectManagement: Story = { args: { tab: 'project' } }
 /** Just submitted, so nearly everything is still ahead. */
 export const ProjectManagementEarly: Story = {
-  args: { ...sample((o) => o.orderStatus === 'Submitted'), tab: 'project' },
+  args: { ...sample((o) => o.orderStatus === 'Under Review'), tab: 'project' },
 }
 export const Commission: Story = { args: { tab: 'commission' } }
 /** A card at the top leads to the proposal, where the order is fixed. */
-export const RequiresAttention: Story = { args: sample((o) => o.orderStatus === 'Requires Attention') }
+export const RequiresAttention: Story = { args: sample((o) => o.orderStatus === 'Attention Required') }

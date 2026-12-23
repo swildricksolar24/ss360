@@ -1,8 +1,11 @@
-import type { Order, OrderDetail, OrderEquipment, OrderReview } from '../../api/types'
+import type { Order, OrderDetail, OrderEquipment } from '../../api/types'
 import { notNeeded, orderPhases, phaseCount, type OrderProgress } from '../../features/orders/orderPhases'
-import { sales, salesReport, today } from './dealer'
+import { dealershipOf } from './dealerships'
+import { every } from './everyDealer'
+import { isFinanced, workOf } from './orderWork'
 import { proposalCatalog } from './proposalCatalog'
 import type { ProposalRecord } from './proposalStore'
+import { today } from './today'
 
 const day = 86_400_000
 
@@ -43,7 +46,7 @@ function skipped(order: Order, { proposal, equipment }: ProposalRecord) {
   const digits = [...order.proposalNumber].reduce((sum, c) => sum + (Number(c) || 0), 0)
   const upgrade = equipment.some((e) => e.part === 'Main Service') || digits % 4 === 0
   return new Set([
-    ...(order.planName.startsWith('Purchase') ? ['loan'] : []),
+    ...(isFinanced(order) ? [] : ['loan']),
     ...(proposal.battery ? [] : ['battery']),
     ...(upgrade ? ['derate'] : ['panelUpgrade', ...(digits % 4 === 1 ? [] : ['derate'])]),
     ...(digits % 3 === 0 ? [] : ['hoa']),
@@ -130,41 +133,12 @@ function equipmentOf({ equipment }: ProposalRecord): OrderEquipment[] {
   })
 }
 
-/** How far the office is with checking the order, made up to fit its status. */
-function reviewOf(order: Order, financed: boolean): OrderReview {
-  const loan = financed ? 'Yes' : 'N/A'
-  const signed = (document: 'agreement' | 'utilityPacket') => (order[document] === 'Signed' ? 'Yes' : 'No')
-  const validation = {
-    billProvided: 'Yes',
-    parcelName: 'Yes',
-    financeNameAgreement: loan,
-    financeNameParcel: loan,
-    financeApproved: loan,
-  } as const
-  const documents = {
-    packetSigned: signed('utilityPacket'),
-    agreementSigned: signed('agreement'),
-    requirementMet: 'N/A',
-  } as const
-  if (order.orderStatus === 'Approved')
-    return {
-      answers: { ...validation, ...documents, siteSuitable: 'Yes', changeOrder: 'No', orderApproved: 'Yes' },
-      notes: {},
-    }
-  if (order.orderStatus === 'Requires Attention')
-    return {
-      answers: { ...validation, ...documents, billProvided: 'No' },
-      notes: { utilityBill: 'The last page of the bill is missing. Please add the whole bill.' },
-    }
-  return { answers: { billProvided: 'Yes', parcelName: 'Yes' }, notes: {} }
-}
-
 /** An order's own page. Everything the lists don't have is made up to match them. */
 export function orderDetail(order: Order, record: ProposalRecord): OrderDetail {
   const { proposalNumber, siteNumber } = order
-  const commission = sales.summary.find((c) => c.proposalNumber === proposalNumber)
-  const project = salesReport.projects.find((p) => p.proposalNumber === proposalNumber)
-  const payments = sales.entries.filter((e) => e.proposalNumber === proposalNumber && e.amount < 0)
+  const commission = every.commissions.find((c) => c.proposalNumber === proposalNumber)
+  const project = every.projects.find((p) => p.proposalNumber === proposalNumber)
+  const payments = every.entries.filter((e) => e.proposalNumber === proposalNumber && e.amount < 0)
   const progress = progressOf(
     order,
     record,
@@ -175,10 +149,16 @@ export function orderDetail(order: Order, record: ProposalRecord): OrderDetail {
     const { done, needed } = phaseCount(phase, progress)
     return done < needed
   })
+  const { review, assignments, stop, history } = workOf(order)
   return {
     order,
+    financed: isFinanced(order),
+    drm: dealershipOf(order.accountNumber).drm,
+    review,
+    assignments,
+    stop,
+    history,
     equipment: equipmentOf(record),
-    review: reviewOf(order, progress.loan !== notNeeded),
     projectNumber: siteNumber,
     agreementNumber: commission?.agreementNumber ?? null,
     stage: current?.title ?? 'Completed',

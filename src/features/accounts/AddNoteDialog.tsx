@@ -10,12 +10,12 @@ import {
   TextField,
   useFormSending,
 } from '../../components/form'
+import { useRole } from '../auth/signedInUser'
 
 /** The live portal's limit. */
 const maxNote = 2400
-/** Who a dealer can notify. Other users have other people to pick from. */
-const people: readonly NotifyPerson[] = ['Account Rep', 'DRM', 'Order Processor']
-const peopleOptions = people.map((person) => ({ value: person, label: person }))
+/** Who can be notified. On live a DRM isn't offered themself. */
+const everyone: readonly NotifyPerson[] = ['Account Rep', 'DRM', 'Order Processor']
 
 export interface AddNoteDialogProps {
   customer: string
@@ -31,6 +31,10 @@ export function AddNoteDialog({ customer, onSubmit, onClose }: AddNoteDialogProp
   const [notify, setNotify] = useState<string[]>([])
   const [error, setError] = useState<string>()
   const { state, send } = useFormSending()
+  const role = useRole()
+  const peopleOptions = everyone
+    .filter((person) => person !== role)
+    .map((person) => ({ value: person, label: person }))
 
   function submit() {
     const text = note.trim()

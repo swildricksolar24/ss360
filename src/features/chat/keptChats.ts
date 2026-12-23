@@ -6,6 +6,9 @@ export interface KeptChat {
   draft: Draft
   /** Messages still on their way, or that didn't get through. */
   outbox: ShownMessage[]
+  /** Only for the message to several people: who gets it, and its name if it was changed. */
+  contactIds?: string[]
+  name?: string
 }
 const nothingKept: KeptChat = { draft: emptyDraft, outbox: [] }
 
@@ -33,5 +36,21 @@ export function useKeptChat(key: string) {
     setDraft: (draft: Draft) => change(key, (chat) => ({ ...chat, draft })),
     setOutbox: (next: (outbox: ShownMessage[]) => ShownMessage[]) =>
       change(key, (chat) => ({ ...chat, outbox: next(chat.outbox) })),
+  }
+}
+
+/** The message to several people that is being written. */
+export function useKeptCampaign() {
+  const chats = useContext(KeptChatsContext)
+  if (!chats) throw new Error('useKeptCampaign needs <KeptChatsProvider>')
+  const key = 'campaign'
+  const { draft, contactIds = [], name } = chats.kept[key] ?? nothingKept
+  return {
+    draft,
+    contactIds,
+    name,
+    change: (change: Partial<Pick<KeptChat, 'draft' | 'contactIds' | 'name'>>) =>
+      chats.change(key, (chat) => ({ ...chat, ...change })),
+    clear: () => chats.change(key, () => nothingKept),
   }
 }

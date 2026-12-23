@@ -29,7 +29,7 @@ const meta = {
   ],
   args: {
     address: '3318 Cholla St',
-    chat: chatAbout('Requires Attention'),
+    chat: chatAbout('Attention Required'),
     outbox: [],
     draft: emptyDraft,
     onDraft: fn(),

@@ -141,6 +141,14 @@ const stickySx = (left: number, edge: boolean) => ({
   borderRightColor: { sm: 'divider' },
 })
 
+/** Keeps a row's buttons in reach at the right edge while a wide table scrolls. */
+const rowActionsSx = {
+  position: { xs: 'relative', sm: 'sticky' },
+  right: 0,
+  zIndex: 1,
+  bgcolor: 'inherit',
+} as const
+
 /** Sizes the checkbox column so its boxes line up with the search box above. */
 const checkboxCellSx = {
   // Doubled up to win over MUI's own small checkbox cell.
@@ -476,6 +484,7 @@ export function DataTable<T>({
                     position: 'relative',
                     width: fit ? undefined : rowActions.width,
                     displayPrint: 'none',
+                    ...(!fit && rowActionsSx),
                   }}
                 >
                   <Box component="span" sx={visuallyHiddenSx}>
@@ -514,7 +523,10 @@ export function DataTable<T>({
                     </TableCell>
                   ))}
                   {rowActions && (
-                    <TableCell align="right" sx={{ whiteSpace: 'nowrap', displayPrint: 'none' }}>
+                    <TableCell
+                      align="right"
+                      sx={{ whiteSpace: 'nowrap', displayPrint: 'none', ...(!fit && rowActionsSx) }}
+                    >
                       {rowActions.render(row)}
                     </TableCell>
                   )}

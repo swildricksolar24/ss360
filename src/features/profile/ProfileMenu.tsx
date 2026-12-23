@@ -29,8 +29,11 @@ export interface ProfileMenuProps {
   user: SignedInUser
   /** Opens the Support panel. Gets the button to return the keyboard to afterwards. */
   onSupport: (button: HTMLElement) => void
-  /** Opens the chat, in the same way. Only on phones, where the top bar has no room for its button. */
-  onChat: (button: HTMLElement) => void
+  /**
+   * Opens the chat, in the same way. Only on phones, where the top bar has no room for its button. Left
+   * out for those who have Chat in the left menu.
+   */
+  onChat?: (button: HTMLElement) => void
   /** The chat's unread messages. */
   unread?: number
 }
@@ -116,8 +119,11 @@ export function ProfileMenu({ user, onSupport, onChat, unread = 0 }: ProfileMenu
           }}
           sx={{ py: 1, '& .MuiMenuItem-root': { minHeight: size.control } }}
         >
-          {item('Settings', <SettingsOutlined fontSize="small" />, () => void navigate('/settings'))}
+          {/* As on live, a DRM has no Settings. */}
+          {user.role !== 'DRM' &&
+            item('Settings', <SettingsOutlined fontSize="small" />, () => void navigate('/settings'))}
           {phone &&
+            onChat &&
             item(
               `Chat${unread ? ` (${unread})` : ''}`,
               <ChatOutlined fontSize="small" />,

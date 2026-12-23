@@ -21,7 +21,7 @@ const details = accounts.map((a) => accountDetail(a.accountNumber)!)
 const busiest = [...details].sort(
   (a, b) => b.proposals.length + b.notes.length - (a.proposals.length + a.notes.length),
 )[0]
-const needsFix = details.find((d) => d.orders.some((o) => o.orderStatus === 'Requires Attention'))!
+const needsFix = details.find((d) => d.orders.some((o) => o.orderStatus === 'Attention Required'))!
 const brandNew = details.find((d) => d.proposals.length === 0)!
 const severalSites = details.find((d) => d.sites.length > 2)!
 
@@ -146,3 +146,7 @@ export const SeveralSitesNotes: Story = {
 export const NothingYet: Story = {
   args: { detail: brandNew, siteNumber: siteToOpen(brandNew), tab: 'orders' },
 }
+/** Order Processor Admin: Site Survey Complete, and no Design Studio or Design Request. */
+export const ForTheOffice: Story = { args: { onSurveyComplete: async () => {} } }
+/** DRM: none of those, and Add Site is off. */
+export const ForTheDrm: Story = { args: { forDrm: true } }

@@ -1,4 +1,4 @@
-import type { Chat, ChatFileKind, ChatLink, ChatMessage } from '../../api/types'
+import type { Chat, ChatFile, ChatFileKind, ChatLink, ChatMessage } from '../../api/types'
 
 /** A message on screen. One that hasn't reached the team yet has a `state`. */
 export type ShownMessage = ChatMessage & { state?: 'sending' | 'failed' }
@@ -74,6 +74,18 @@ export const fileTypes =
 export function fileKind({ name, type }: Pick<File, 'name' | 'type'>): ChatFileKind | null {
   const kind = (['image', 'video', 'audio'] as const).find((k) => type.startsWith(`${k}/`))
   return kind ?? (documentTypes.test(name) ? 'document' : null)
+}
+
+/** Files picked on this device, ready to send, and the names of those the chat doesn't take. */
+export function toChatFiles(picked: File[]) {
+  const files: ChatFile[] = []
+  const wrong: string[] = []
+  for (const file of picked) {
+    const kind = fileKind(file)
+    if (kind) files.push({ name: file.name, size: file.size, kind, url: URL.createObjectURL(file) })
+    else wrong.push(file.name)
+  }
+  return { files, wrong }
 }
 
 /** A message in one line, for a reply. */

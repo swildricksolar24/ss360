@@ -25,6 +25,10 @@ import type {
   Site,
   SiteStatus,
 } from '../../api/types'
+import { reviewStatuses } from '../../features/orders/orderReview'
+import { dealershipOf } from './dealerships'
+import { isFinanced, sampleWork, type OrderWork } from './orderWork'
+import { today } from './today'
 import { samplePlanFor } from './utilities'
 
 /**
@@ -36,7 +40,7 @@ import { samplePlanFor } from './utilities'
  * can rely on it. Product, utility and plan names are business catalog data (see the map).
  */
 
-function seeded(seed: number) {
+export function seeded(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
@@ -46,12 +50,11 @@ function seeded(seed: number) {
 }
 
 const random = seeded(360)
-const pick = <T>(list: readonly T[], from = random): T => list[Math.floor(from() * list.length)]
-const between = (min: number, max: number, from = random) => Math.floor(min + from() * (max - min + 1))
-const round2 = (n: number) => Math.round(n * 100) / 100
+export const pick = <T>(list: readonly T[], from = random): T => list[Math.floor(from() * list.length)]
+export const between = (min: number, max: number, from = random) => Math.floor(min + from() * (max - min + 1))
+export const round2 = (n: number) => Math.round(n * 100) / 100
 
-/** The prototype's "today", so dates stay put: Dec 21, 2026. */
-export const today = new Date('2026-12-21T12:00:00')
+export { today }
 function daysAgo(days: number, hour = between(8, 17)): string {
   const d = new Date(today)
   d.setDate(d.getDate() - days)
@@ -59,7 +62,7 @@ function daysAgo(days: number, hour = between(8, 17)): string {
   return d.toISOString()
 }
 
-const firstNames = [
+export const firstNames = [
   'Avery',
   'Blake',
   'Cameron',
@@ -112,7 +115,7 @@ const lastNames = [
   'Yarrow',
 ] as const
 const reps = ['Jordan Avery', 'Casey Morgan', 'Riley Chen', 'Taylor Brooks', 'Morgan Ellis'] as const
-const streets = [
+export const streets = [
   'Saguaro Way',
   'Mesquite Ln',
   'Palo Verde Dr',
@@ -124,7 +127,7 @@ const streets = [
   'Agave Trl',
   'Ironwood Pl',
 ] as const
-const cities = [
+export const cities = [
   'Phoenix',
   'Mesa',
   'Chandler',
@@ -135,7 +138,7 @@ const cities = [
   'Peoria',
 ] as const
 const areaCodes = ['480', '602', '623'] as const
-const sources: AccountSource[] = [
+export const sources: AccountSource[] = [
   'Canvassing',
   'Event',
   'Office',
@@ -144,25 +147,25 @@ const sources: AccountSource[] = [
   'SunPower',
   'Website',
 ]
-const utilities = ['Arizona Public Service Co', 'Salt River Project', 'Tucson Electric Power'] as const
-const panels = ['HiS-S410YH(BK)', 'Panasonic EVPV410', 'REC Alpha Pure-R 410'] as const
-const batteries = [
+export const utilities = ['Arizona Public Service Co', 'Salt River Project', 'Tucson Electric Power'] as const
+export const panels = ['HiS-S410YH(BK)', 'Panasonic EVPV410', 'REC Alpha Pure-R 410'] as const
+export const batteries = [
   'Powerwall 3: 1707000-xx-y',
   'PW3 Expansion: 1807000-xx-y',
   'Enphase IQ Battery 5P',
 ] as const
-const plans = ['10-499 # 4540 CH', '10-649 Dividend', '20-399 Sungage', 'Purchase - Discount'] as const
+export const plans = ['10-499 # 4540 CH', '10-649 Dividend', '20-399 Sungage', 'Purchase - Discount'] as const
 
 let phoneSerial = 100
 const phone = () => `(${pick(areaCodes)}) 555-${String((phoneSerial++ % 100) + 100).padStart(4, '0')}`
-const emailFor = (name: string) => `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`
+export const emailFor = (name: string) => `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`
 
 /** Orders with both documents signed take these statuses in turn, so every dashboard card has rows. */
-const signedOrderStatuses = ['Pending Submission', 'Requires Attention', 'Submitted', 'Approved'] as const
+const signedOrderStatuses = ['Pending Submission', 'Attention Required', 'Under Review', 'Approved'] as const
 let signedOrders = 0
 
 /** Panel ratings that go together on the live portal. Sites take them in turn. */
-const mainServices: MainService[] = [
+export const mainServices: MainService[] = [
   { serviceRating: 200, mainBreaker: 200, busbarRating: 200 },
   { serviceRating: 200, mainBreaker: 200, busbarRating: 225 },
   { serviceRating: 100, mainBreaker: 100, busbarRating: 125 },
@@ -434,7 +437,7 @@ function addSeveralSitesAccount() {
       batteryQty: 1,
       agreement: 'Signed',
       utilityPacket: 'Signed',
-      orderStatus: 'Requires Attention',
+      orderStatus: 'Attention Required',
       acceptedOn: day('2026-11-20'),
       lastModified: day('2026-12-08'),
     },
@@ -546,7 +549,7 @@ for (const site of sites) site.ratePlan = samplePlanFor(site.utility)
 
 export function makeOrder(p: Proposal, planName: string): Order {
   const submitted = p.orderStatus !== 'Pending Submission'
-  return {
+  const order = {
     proposalNumber: p.proposalNumber,
     accountNumber: p.accountNumber,
     siteNumber: p.siteNumber,
@@ -558,13 +561,22 @@ export function makeOrder(p: Proposal, planName: string): Order {
     submittedOn: submitted ? p.lastModified : null,
     agreement: p.agreement,
     utilityPacket: p.utilityPacket,
-    documentStatus: p.agreement === 'Signed' && p.utilityPacket === 'Signed' ? 'Complete' : 'Incomplete',
-    engineeringStatus: !submitted
-      ? 'Not Started'
-      : p.orderStatus === 'Approved'
-        ? 'Completed'
-        : 'In Progress',
     orderStatus: p.orderStatus!,
+    dealer: dealershipOf(p.accountNumber).company,
+  }
+  return { ...order, ...officeColumns(order, sampleWork(order)) }
+}
+
+/** What the lists show of the office's work on an order. */
+export function officeColumns(
+  order: Pick<Order, 'planName' | 'submittedOn'>,
+  { review, assignments }: Pick<OrderWork, 'review' | 'assignments'>,
+): Pick<Order, 'documentStatus' | 'engineeringStatus' | 'processor'> {
+  return {
+    ...(order.submittedOn
+      ? reviewStatuses(review, isFinanced(order))
+      : { documentStatus: null, engineeringStatus: null }),
+    processor: assignments.at(-1)?.to ?? null,
   }
 }
 
@@ -578,7 +590,7 @@ function dashboardFilters(p: Proposal): DashboardFilter[] {
     filters.push('documentsNotSent')
   if (p.orderStatus === 'Pending Submission' && p.agreement === 'Signed' && p.utilityPacket === 'Signed')
     filters.push('readyToSubmit')
-  if (p.orderStatus === 'Requires Attention') filters.push('requiresAttention')
+  if (p.orderStatus === 'Attention Required') filters.push('requiresAttention')
   if (p.status === 'Sent') filters.push('manualAccept')
   return filters
 }
@@ -661,12 +673,14 @@ const commissionEntries: CommissionEntry[] = commissions.flatMap((c, i) => {
 
 export const sales: SalesData = { summary: commissions, entries: commissionEntries }
 
-export const dashboard: DashboardData = {
-  commissionsLast30Days: commissions
+export const dashboardFor = (earned: Commission[], all: Proposal[]): DashboardData => ({
+  commissionsLast30Days: earned
     .filter((c) => new Date(c.approvedOn) >= new Date('2026-11-21'))
     .reduce((sum, c) => sum + c.netCommission, 0),
-  rows: dashboardRows(proposals),
-}
+  rows: dashboardRows(all),
+})
+
+export const dashboard: DashboardData = dashboardFor(commissions, proposals)
 
 /** Made up, and low enough for the sample months to reach. The live tiers are set by Solar Topps. */
 const bonusTiers: BonusTier[] = [
@@ -691,6 +705,7 @@ const reportProjects: SalesReportRow[] = orders
     return {
       proposalNumber: o.proposalNumber,
       accountNumber: o.accountNumber,
+      dealer: o.dealer,
       name: o.name,
       address: site.address,
       siteCompanyName: site.companyName ?? null,
@@ -754,8 +769,11 @@ const noteTexts = [
 ] as const
 
 /** Builds the account page's data from the lists above. */
-export function accountDetail(accountNumber: string): AccountDetail | undefined {
-  const account = accounts.find((a) => a.accountNumber === accountNumber)
+export function accountDetail(
+  accountNumber: string,
+  from = { accounts, sites, proposals, orders },
+): AccountDetail | undefined {
+  const account = from.accounts.find((a) => a.accountNumber === accountNumber)
   if (!account) return undefined
   const local = seeded(Number(accountNumber.slice(1)))
   const n = (max: number) => Math.floor(local() * (max + 1))
@@ -763,7 +781,7 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
   const age = pastAccounts.has(accountNumber)
     ? Math.floor((today.getTime() - new Date(account.lastModified).getTime()) / 86_400_000)
     : 0
-  const accountProposals = proposals.filter((p) => p.accountNumber === accountNumber)
+  const accountProposals = from.proposals.filter((p) => p.accountNumber === accountNumber)
 
   const files: AccountFile[] = Array.from({ length: n(3) }, (_, i) => ({
     id: `F${i + 1}`,
@@ -813,9 +831,9 @@ export function accountDetail(accountNumber: string): AccountDetail | undefined 
 
   return {
     account,
-    sites: sites.filter((s) => s.accountNumber === accountNumber),
+    sites: from.sites.filter((s) => s.accountNumber === accountNumber),
     proposals: accountProposals,
-    orders: orders.filter((o) => o.accountNumber === accountNumber),
+    orders: from.orders.filter((o) => o.accountNumber === accountNumber),
     files,
     notes,
     activity,

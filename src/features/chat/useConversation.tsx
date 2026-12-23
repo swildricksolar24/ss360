@@ -14,8 +14,8 @@ import { useKeptChat } from './keptChats'
 import type { ShownMessage } from './message'
 
 /**
- * One conversation with the Solar Topps team: a site's own, or without a site the one in the floating
- * window. `room` is what <ChatPanel> needs. Render `notice` once.
+ * One conversation: a site's own, or without a site the one with the Solar Topps team in the floating
+ * window. The office's own with a person goes by `personRoom(id)`. `room` is what <ChatPanel> needs. Render `notice` once.
  */
 export function useConversation(open: boolean, siteNumber?: string) {
   const { draft, outbox, setDraft, setOutbox } = useKeptChat(siteNumber ?? '')

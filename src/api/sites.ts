@@ -1,12 +1,35 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCreate, apiGet, apiPut } from './client'
-import type { AreaChoices, NewSite, ProjectDetails, Site, Utility } from './types'
+import { apiCreate, apiDelete, apiGet, apiPost, apiPut } from './client'
+import type { AreaChoices, NewSite, ProjectDetails, Site, SiteStatus, Utility } from './types'
 
 export function useSites() {
   return useQuery({
     queryKey: ['sites'],
     queryFn: () => apiGet<Site[]>('/sites'),
   })
+}
+
+/** What the office can do from the list of sites. Each one finishes once the lists show it. */
+export function useSiteActions() {
+  const queryClient = useQueryClient()
+  const onSuccess = () => {
+    void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    return queryClient.invalidateQueries({ queryKey: ['sites'] })
+  }
+  const status = useMutation({
+    mutationFn: ({ siteNumber, to }: { siteNumber: string; to: SiteStatus }) =>
+      apiPost(`/sites/${siteNumber}/status`, { status: to }),
+    onSuccess,
+  })
+  const remove = useMutation({
+    mutationFn: (siteNumber: string) => apiDelete(`/sites/${siteNumber}`),
+    onSuccess,
+  })
+  return {
+    setStatus: (siteNumber: string, to: SiteStatus) => status.mutateAsync({ siteNumber, to }),
+    /** Only for a site without proposals. */
+    remove: remove.mutateAsync,
+  }
 }
 
 /** Adds a site to an account. Finishes once the account on screen has it. */

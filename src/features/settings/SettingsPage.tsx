@@ -41,6 +41,8 @@ const addButtons: Partial<Record<SettingsTab, ReactElement>> = {
 export function SettingsPage() {
   const { tab } = useParams()
   const navigate = useNavigate()
+  const { role } = useSignedInUser()
+  if (role === 'DRM') return <Navigate to="/dashboard" replace />
   if (!isSettingsTab(tab)) return <Navigate to="/settings/dealer" replace />
   return (
     <SettingsLayout tab={tab} onTab={(next) => void navigate(`/settings/${next}`)} actions={addButtons[tab]}>

@@ -2,16 +2,21 @@ import Snackbar from '@mui/material/Snackbar'
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
-import { useOrder } from '../../api/orders'
+import { useOfficeActions, useOrder } from '../../api/orders'
 import { useProposalActions, useSavedProposal } from '../../api/proposals'
 import type { SavedProposal } from '../../api/types'
-import { useRepPhone } from '../../api/users'
+import { useRepPhone, useUsers } from '../../api/users'
 import { QueryState } from '../../components/data'
 import { accountPath, orderPath, pendingOrderPath, proposalPath, type OrderTab } from '../../lib/paths'
 import { AccountScreen } from '../accounts/AccountScreen'
+import { processesOrders } from '../auth/sampleAccounts'
+import { useRole } from '../auth/signedInUser'
 import { SavedProposalView } from '../proposals/SavedProposalView'
 import { isOrderTab } from './orderTabs'
+import { OfficeOrderView } from './OfficeOrderView'
+import { OrderFactsCard } from './OrderFactsCard'
 import { OrderView } from './OrderView'
+import { useOrderOffice } from './useOrderOffice'
 
 /**
  * /accounts/:accountNumber/orders/:proposalNumber/:tab. An order opens inside its account, as on live,
@@ -19,12 +24,15 @@ import { OrderView } from './OrderView'
  */
 export function OrderPage() {
   const { accountNumber = '', proposalNumber = '', tab } = useParams()
+  const forOffice = processesOrders(useRole())
+  const submitted = Boolean(useSavedProposal(proposalNumber).data?.submittedOn)
   return (
     <AccountScreen
       accountNumber={accountNumber}
       tab="orders"
       record={{
         proposalNumber,
+        card: forOffice && submitted ? <FactsCard {...{ accountNumber, proposalNumber }} /> : undefined,
         content: (
           <Order
             key={proposalNumber}
@@ -47,6 +55,7 @@ interface OrderProps {
 function Order({ accountNumber, proposalNumber, tab }: OrderProps) {
   // Kept here because submitting replaces what was on screen with the submitted order.
   const [submitted, setSubmitted] = useState(false)
+  const role = useRole()
   return (
     <>
       <QueryState query={useSavedProposal(proposalNumber)} label="this order">
@@ -61,8 +70,23 @@ function Order({ accountNumber, proposalNumber, tab }: OrderProps) {
             ) : (
               <Pending saved={saved} onSubmitted={() => setSubmitted(true)} />
             )
-          if (!isOrderTab(tab)) return <Navigate to={orderPath(saved.proposal)} replace />
-          return <Loaded saved={saved} tab={tab} />
+          // The same tab goes by another name for the other role.
+          const known = processesOrders(role) ? 'accounting' : 'commission'
+          if (!isOrderTab(tab, role))
+            return (
+              <Navigate
+                to={orderPath(
+                  saved.proposal,
+                  tab === 'commission' || tab === 'accounting' ? known : undefined,
+                )}
+                replace
+              />
+            )
+          return processesOrders(role) ? (
+            <OfficeLoaded saved={saved} tab={tab} />
+          ) : (
+            <Loaded saved={saved} tab={tab} />
+          )
         }}
       </QueryState>
       <Snackbar
@@ -80,30 +104,43 @@ function Pending({ saved, onSubmitted }: { saved: SavedProposal; onSubmitted: ()
   const { accountNumber, proposalNumber, siteNumber } = saved.proposal
   const actions = useProposalActions(proposalNumber)
   const repPhone = useRepPhone(saved.proposal.accountRep)
+  const role = useRole()
+  const { office, windows } = useOrderOffice()
   return (
-    <QueryState query={useAccount(accountNumber)} label="this account">
-      {({ account, sites }) => {
-        const site = sites.find((s) => s.siteNumber === siteNumber)
-        if (!site) return <Navigate to={accountPath(accountNumber, 'orders')} replace />
-        return (
-          <SavedProposalView
-            asOrder
-            repPhone={repPhone}
-            saved={saved}
-            account={account}
-            site={site}
-            actions={{
-              ...actions,
-              submitOrder: async () => {
-                const order = await actions.submitOrder()
-                onSubmitted()
-                return order
-              },
-            }}
-          />
-        )
-      }}
-    </QueryState>
+    <>
+      <QueryState query={useAccount(accountNumber)} label="this account">
+        {({ account, sites }) => {
+          const site = sites.find((s) => s.siteNumber === siteNumber)
+          if (!site) return <Navigate to={accountPath(accountNumber, 'orders')} replace />
+          return (
+            <SavedProposalView
+              asOrder
+              office={
+                role === 'Dealer'
+                  ? undefined
+                  : {
+                      onHistory: () => office.proposalHistory(saved.proposal),
+                      isDrm: role === 'DRM',
+                    }
+              }
+              repPhone={repPhone}
+              saved={saved}
+              account={account}
+              site={site}
+              actions={{
+                ...actions,
+                submitOrder: async () => {
+                  const order = await actions.submitOrder()
+                  onSubmitted()
+                  return order
+                },
+              }}
+            />
+          )
+        }}
+      </QueryState>
+      {windows}
+    </>
   )
 }
 
@@ -122,5 +159,66 @@ function Loaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
         />
       )}
     </QueryState>
+  )
+}
+
+/** In place of the account's own card, as on live. */
+function FactsCard({ accountNumber, proposalNumber }: { accountNumber: string; proposalNumber: string }) {
+  const account = useAccount(accountNumber).data?.account
+  const users = useUsers().data
+  const order = useOrder(proposalNumber)
+  if (!account) return null
+  return (
+    <QueryState query={order} label="this order">
+      {(detail) => (
+        <OrderFactsCard
+          account={account}
+          detail={detail}
+          rep={users?.find((u) => u.name === account.accountRep)}
+        />
+      )}
+    </QueryState>
+  )
+}
+
+function OfficeLoaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
+  const { accountNumber, proposalNumber, siteNumber } = saved.proposal
+  const navigate = useNavigate()
+  const order = useOrder(proposalNumber)
+  const actions = useProposalActions(proposalNumber)
+  const { saveReview } = useOfficeActions()
+  const { office, windows } = useOrderOffice()
+  const { data: account } = useAccount(accountNumber)
+  const site = account?.sites.find((s) => s.siteNumber === siteNumber)
+  return (
+    <>
+      <QueryState query={order} label="this order">
+        {(detail) => (
+          <OfficeOrderView
+            detail={detail}
+            saved={saved}
+            tab={tab}
+            onTab={(next) => void navigate(orderPath(saved.proposal, next))}
+            onRefresh={() => order.refetch({ throwOnError: true })}
+            office={office}
+            onSaveReview={(review) => saveReview(proposalNumber, review)}
+            onUpload={actions.uploadFiles}
+            proposal={
+              account &&
+              site && (
+                <SavedProposalView
+                  readOnly
+                  saved={saved}
+                  account={account.account}
+                  site={site}
+                  actions={actions}
+                />
+              )
+            }
+          />
+        )}
+      </QueryState>
+      {windows}
+    </>
   )
 }

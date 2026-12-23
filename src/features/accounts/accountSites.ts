@@ -17,7 +17,7 @@ export function siteDetail(detail: AccountDetail, siteNumber: string): AccountDe
 
 /** True when an order for the site was sent back to the dealer. */
 export const siteNeedsYou = (detail: AccountDetail, siteNumber: string) =>
-  detail.orders.some((o) => o.siteNumber === siteNumber && o.orderStatus === 'Requires Attention')
+  detail.orders.some((o) => o.siteNumber === siteNumber && o.orderStatus === 'Attention Required')
 
 /**
  * The site to open when the address doesn't name one: an order that needs changes first, then

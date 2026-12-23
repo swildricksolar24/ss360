@@ -1,5 +1,6 @@
 import type { AccountDetail, Order, Proposal } from '../../api/types'
 import { formatDate } from '../../lib/format'
+import { officeStops } from '../orders/officeStops'
 
 export type StageState = 'done' | 'now' | 'need' | 'todo'
 
@@ -26,7 +27,7 @@ export interface NextStep {
 export function mainProposal(detail: AccountDetail): Proposal | undefined {
   const byNumber = (n?: string) => detail.proposals.find((p) => p.proposalNumber === n)
   const ordered =
-    byNumber(detail.orders.find((o) => o.orderStatus === 'Requires Attention')?.proposalNumber) ??
+    byNumber(detail.orders.find((o) => o.orderStatus === 'Attention Required')?.proposalNumber) ??
     byNumber(detail.orders[0]?.proposalNumber)
   if (ordered) return ordered
   const rank = (p: Proposal) => (p.status === 'Accepted' ? 2 : p.status === 'Canceled' ? 0 : 1)
@@ -51,6 +52,7 @@ export function accountStages(detail: AccountDetail): Stage[] {
   const accepted = Boolean(p?.acceptedOn)
   const signed = p?.agreement === 'Signed' && p.utilityPacket === 'Signed'
   const status = order?.orderStatus
+  const stopped = status && officeStops[status]
 
   return [
     { label: 'Account', sub: detail.account.source, state: 'done' },
@@ -74,13 +76,15 @@ export function accountStages(detail: AccountDetail): Stage[] {
       : signed
         ? { label: 'Submitted', sub: 'Ready to submit', state: 'need' }
         : { label: 'Submitted', sub: 'Not yet', state: 'todo' },
-    status === 'Requires Attention'
+    status === 'Attention Required'
       ? { label: 'Office review', sub: 'Sent back to you', state: 'need' }
-      : status === 'Submitted'
-        ? { label: 'Office review', sub: 'In review', state: 'now' }
-        : status === 'Approved'
-          ? { label: 'Office review', sub: 'Done', state: 'done' }
-          : { label: 'Office review', sub: 'After submitting', state: 'todo' },
+      : status === 'Pending Review' || status === 'Under Review'
+        ? { label: 'Office review', sub: status, state: 'now' }
+        : stopped
+          ? { label: 'Office review', sub: stopped.short, state: 'now' }
+          : status === 'Approved'
+            ? { label: 'Office review', sub: 'Done', state: 'done' }
+            : { label: 'Office review', sub: 'After submitting', state: 'todo' },
     status === 'Approved'
       ? { label: 'Approved', sub: 'Then install', state: 'done' }
       : { label: 'Approved', sub: 'Then install', state: 'todo' },
@@ -107,12 +111,12 @@ export function nextStep(detail: AccountDetail): NextStep {
       text: `This ${detail.account.siteCount > 1 ? 'site' : 'account'} has no proposals yet.`,
       action: { label: 'Add Proposal', form: 'Add Proposal' },
     }
-  if (order?.orderStatus === 'Requires Attention')
+  if (order?.orderStatus === 'Attention Required')
     return {
       tone: 'need',
       kind: 'Needs you',
       title: 'The order needs changes',
-      text: `Order ${order.proposalNumber}: documents ${order.documentStatus.toLowerCase()}, engineering ${order.engineeringStatus.toLowerCase()}. Fix what was flagged so the order can be approved.`,
+      text: `Order ${order.proposalNumber}: documents ${order.documentStatus?.toLowerCase()}, engineering ${order.engineeringStatus?.toLowerCase()}. Fix what was flagged so the order can be approved.`,
       action: { label: 'See the order', proposal: p },
     }
   if (order?.orderStatus === 'Approved')
@@ -122,7 +126,9 @@ export function nextStep(detail: AccountDetail): NextStep {
       title: 'The order is approved',
       text: `Order ${order.proposalNumber} is approved. Installation comes next.`,
     }
-  if (order?.orderStatus === 'Submitted')
+  const stop = order && officeStops[order.orderStatus]
+  if (stop) return { tone: stop.tone, kind: order.orderStatus, title: stop.title, text: stop.text }
+  if (order?.orderStatus === 'Pending Review' || order?.orderStatus === 'Under Review')
     return {
       tone: 'wait',
       kind: 'With the office',

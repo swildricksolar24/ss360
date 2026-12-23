@@ -7,6 +7,7 @@ import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined'
 import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined'
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined'
+import type { Role } from '../auth/sampleAccounts'
 
 /**
  * The live portal's nine account tabs, here the items of the account's own menu. Each has its own
@@ -24,6 +25,10 @@ export const accountTabs = [
   { id: 'referrals', label: 'Referrals', icon: HandshakeOutlined },
 ] as const
 export type AccountTab = (typeof accountTabs)[number]['id']
+
+/** The office and the DRM have a Chat page instead of a chat in each account. */
+export const accountTabsFor = (role: Role) =>
+  role === 'Dealer' ? accountTabs : accountTabs.filter((t) => t.id !== 'chats')
 
 /** Addresses from when the account was one long page, so existing links still land somewhere useful. */
 const aliases: Record<string, AccountTab> = { overview: 'details', people: 'contacts', chat: 'chats' }

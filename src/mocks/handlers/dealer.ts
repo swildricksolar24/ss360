@@ -3,8 +3,11 @@ import type { AccountStatusChange, AccountTransfer } from '../../api/accounts'
 import type {
   Account,
   AccountDetail,
+  Dealer,
+  DealerDetail,
   NewAccount,
   NewContact,
+  NewDesignRequest,
   NewFiles,
   NewNote,
   NewPerson,
@@ -20,19 +23,20 @@ import type {
 } from '../../api/types'
 import type { UserStatusChange } from '../../api/users'
 import { signedInUser } from '../../features/auth/signedInUser'
+import { accountDetail, dashboardFor, resources } from '../data/dealer'
 import {
-  accountDetail,
-  accounts,
-  dashboard,
-  dashboardRows,
-  resources,
-  sales,
-  salesReport,
-  sites,
-  users,
-} from '../data/dealer'
+  dealershipOf,
+  dealershipOfUser,
+  dealerships,
+  firstAccount,
+  isMine,
+  isMyDealership,
+} from '../data/dealerships'
+import { addDesignRequest, resetDesignRequests } from '../data/designRequests'
+import { every } from '../data/everyDealer'
 import { areaChoices, detailsFromNewSite, detailsFromSite, siteFromDetails } from '../data/projectDetails'
-import { currentOrders, currentProposals, resetProposals } from '../data/proposalStore'
+import { currentOrders, currentProposals, findOrder, resetProposals } from '../data/proposalStore'
+import { companyInfo } from '../data/companyInfo'
 import { softwareUpdates } from '../data/softwareUpdates'
 import { utilitiesFor } from '../data/utilities'
 import { newRolePermissions } from '../../features/users/permissions'
@@ -52,11 +56,25 @@ const userExtras = new Map<string, Partial<Pick<UserDetail, 'defaults' | 'deacti
 /** By site number: details from Add Site, or saved on Project Details. */
 const savedDetails = new Map<string, ProjectDetails>()
 const siteChanges = new Map<string, Partial<Site>>()
+const deletedSites = new Set<string>()
 
-const allAccounts = () => [...accounts, ...newAccounts]
+/** Those the person signed in may see, as is everything else here. */
+const allAccounts = () => [...every.accounts, ...newAccounts].filter((a) => isMine(a.accountNumber))
 export const findAccount = (accountNumber: unknown) =>
   allAccounts().find((a) => a.accountNumber === accountNumber)
-const allUsers = () => [...users, ...newUsers].map((u) => ({ ...u, ...userChanges.get(u.id) }))
+/** A dealership's team. The office gets everyone's and a DRM their dealers', to look up a rep. */
+const allUsers = () => {
+  return [...every.users, ...newUsers]
+    .filter((u) => isMyDealership(dealershipOfUser(u.id)))
+    .map((u) => ({ ...u, ...userChanges.get(u.id) }))
+}
+
+/** Those who run a dealership. The office's list has only them; a DRM's has their teams as well. */
+const isDealer = ({ role }: PortalUser) => role === 'Dealer' || role === 'Dealer Manager'
+const dealerOf = (user: PortalUser): Dealer => {
+  const { id, company } = dealershipOfUser(user.id)
+  return { ...user, dealerId: id, company }
+}
 
 /** The dealer's own role isn't one of the roles they can give out. It can do everything. */
 const ownerRole = (name: string): PortalRole => ({
@@ -71,7 +89,13 @@ const roleOf = (user: PortalUser) => allRoles().find((r) => r.name === user.role
 function changeUser(id: string, change: Partial<PortalUser>) {
   userChanges.set(id, { ...userChanges.get(id), ...change, modified: new Date().toISOString() })
 }
-const allSites = () => [...sites, ...newSites].map((s) => ({ ...s, ...siteChanges.get(s.siteNumber) }))
+const allSites = () =>
+  [...every.sites, ...newSites]
+    .filter((s) => isMine(s.accountNumber) && !deletedSites.has(s.siteNumber))
+    .map((s) => ({ ...s, ...siteChanges.get(s.siteNumber) }))
+const siteOfProposal = ({ proposalNumber }: { proposalNumber: string }) =>
+  allSites().find((s) => proposalNumber.startsWith(s.siteNumber))
+const mine = <T extends { accountNumber: string }>(all: T[]) => all.filter((r) => isMine(r.accountNumber))
 const sitesOf = (accountNumber: string) => allSites().filter((s) => s.accountNumber === accountNumber)
 
 export const findSite = (siteNumber: string) => allSites().find((s) => s.siteNumber === siteNumber)
@@ -106,13 +130,13 @@ function add<K extends keyof Additions>(
 export function addActivity(account: Account, activity: string) {
   add(account.accountNumber, 'activity', {
     activity,
-    modifiedBy: current(account).accountRep,
+    modifiedBy: signedInUser().role === 'Dealer' ? current(account).accountRep : author(),
     modifiedOn: new Date().toISOString(),
   })
 }
 
 /** Who is signed in, for the "Created by" column. */
-const author = () => signedInUser().name ?? signedInUser().email
+export const author = () => signedInUser().name ?? signedInUser().email
 
 /** A note about a proposal, by whoever is signed in. */
 export function addNote({ accountNumber }: Account, note: string, proposalNumber: string) {
@@ -137,23 +161,30 @@ export function resetSampleChanges() {
   additions.clear()
   newAccounts = []
   resetProposals()
+  resetDesignRequests()
   newSites = []
   newUsers = []
   userChanges.clear()
   userExtras.clear()
   savedDetails.clear()
   siteChanges.clear()
+  deletedSites.clear()
 }
 
 /** A request about one of an account's sites. The account's activity shows it until the page reloads. */
-const siteRequest = (path: string, activity: string) =>
+const siteRequest = <T extends { siteNumber: string }>(
+  path: string,
+  activity: string,
+  keep?: (site: Site, sent: T) => void,
+) =>
   http.post(`/api/accounts/:accountNumber/${path}`, async ({ params, request }) => {
     const accountNumber = String(params.accountNumber)
-    const { siteNumber } = (await request.json()) as { siteNumber: string }
+    const sent = (await request.json()) as T
     const account = findAccount(accountNumber)
-    if (!account || !sitesOf(accountNumber).some((s) => s.siteNumber === siteNumber))
-      return new HttpResponse(null, { status: 404 })
-    addActivity(account, `${activity} for site ${siteNumber}`)
+    const site = sitesOf(accountNumber).find((s) => s.siteNumber === sent.siteNumber)
+    if (!account || !site) return new HttpResponse(null, { status: 404 })
+    keep?.(site, sent)
+    addActivity(account, `${activity} for site ${site.siteNumber}`)
     return new HttpResponse(null, { status: 204 })
   })
 
@@ -175,12 +206,22 @@ const listed = ({ name, email, phones }: NewPerson, modified: string) => ({
   modified,
 })
 
+/** The next number in the signed-in person's dealership. What the office adds goes to the first one. */
+function nextAccountNumber() {
+  const own = signedInUser().dealerId ?? dealerships[0].id
+  const start = firstAccount + 100 * dealerships.findIndex((d) => d.id === own)
+  const used = [...every.accounts, ...newAccounts]
+    .filter((a) => dealershipOf(a.accountNumber).id === own)
+    .map((a) => Number(a.accountNumber.slice(1)))
+  return `C${Math.max(start - 1, ...used) + 1}`
+}
+
 /** The account's rep is whoever is signed in. */
 function makeAccount(added: NewAccount): Account {
   const { name, email, phones, source, company, title, referredBy } = added
   const now = new Date().toISOString()
   return {
-    accountNumber: `C${Math.max(...allAccounts().map((a) => Number(a.accountNumber.slice(1)))) + 1}`,
+    accountNumber: nextAccountNumber(),
     name,
     email,
     phone: phones.find((p) => p.primary)?.number ?? '',
@@ -225,16 +266,18 @@ function makeSite(account: Account, added: NewSite): Site {
 /** Endpoints for the Dealer view (see src/api/<section>.ts). Changes last until the page reloads. */
 export const dealerHandlers = [
   http.get('/api/dashboard', () =>
-    HttpResponse.json({ ...dashboard, rows: dashboardRows(currentProposals()) }),
+    HttpResponse.json(dashboardFor(mine(every.commissions), currentProposals())),
   ),
   http.get('/api/accounts', () => HttpResponse.json(allAccounts().map(current))),
   http.post('/api/accounts', async ({ request }) => {
+    if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
     const account = makeAccount((await request.json()) as NewAccount)
     newAccounts = [...newAccounts, account]
     addActivity(account, 'Account created')
     return HttpResponse.json(account, { status: 201 })
   }),
   http.post('/api/accounts/status', async ({ request }) => {
+    if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
     const { accountNumbers, status } = (await request.json()) as AccountStatusChange
     return changeAccounts(accountNumbers, { status })
   }),
@@ -245,7 +288,9 @@ export const dealerHandlers = [
     return changeAccounts(accountNumbers, { accountRep: user.name, role: user.role })
   }),
   http.get('/api/accounts/:accountNumber', ({ params }) => {
-    const detail = accountDetail(String(params.accountNumber)) ?? newDetail(params.accountNumber)
+    const accountNumber = String(params.accountNumber)
+    if (!isMine(accountNumber)) return new HttpResponse(null, { status: 404 })
+    const detail = accountDetail(accountNumber, every) ?? newDetail(accountNumber)
     const more = additionsTo(String(params.accountNumber))
     return detail
       ? HttpResponse.json({
@@ -262,8 +307,11 @@ export const dealerHandlers = [
         })
       : new HttpResponse(null, { status: 404 })
   }),
-  siteRequest('design-requests', 'Design request sent'),
+  siteRequest<NewDesignRequest>('design-requests', 'Design request sent', (site, form) =>
+    addDesignRequest(site, form, author()),
+  ),
   siteRequest('survey-requests', 'Site survey request sent'),
+  siteRequest('survey-complete', 'Site survey marked complete'),
   addition<NewFiles>('files', (accountNumber, { names, utility }, now) => {
     for (const name of names)
       add(accountNumber, 'files', { name, date: now, type: utility ? 'Utility' : 'Other' })
@@ -289,6 +337,7 @@ export const dealerHandlers = [
     return `Referral ${referral.name} added`
   }),
   http.post('/api/accounts/:accountNumber/sites', async ({ params, request }) => {
+    if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
     const account = findAccount(params.accountNumber)
     if (!account) return new HttpResponse(null, { status: 404 })
     const added = (await request.json()) as NewSite
@@ -313,6 +362,30 @@ export const dealerHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
   http.get('/api/sites', () => HttpResponse.json(allSites())),
+  http.post('/api/sites/:siteNumber/status', async ({ params, request }) => {
+    const site = findSite(String(params.siteNumber))
+    const account = site && findAccount(site.accountNumber)
+    if (!account) return new HttpResponse(null, { status: 404 })
+    const { status } = (await request.json()) as { status: Site['siteStatus'] }
+    siteChanges.set(site.siteNumber, {
+      ...siteChanges.get(site.siteNumber),
+      siteStatus: status,
+      lastModified: new Date().toISOString(),
+    })
+    addActivity(account, `Site ${site.siteNumber} status changed to ${status}`)
+    return new HttpResponse(null, { status: 204 })
+  }),
+  http.delete('/api/sites/:siteNumber', ({ params }) => {
+    const site = findSite(String(params.siteNumber))
+    const account = site && findAccount(site.accountNumber)
+    if (!account) return new HttpResponse(null, { status: 404 })
+    // Its proposals would have nowhere to go.
+    if (currentProposals().some((p) => p.siteNumber === site.siteNumber))
+      return new HttpResponse(null, { status: 409 })
+    deletedSites.add(site.siteNumber)
+    addActivity(account, `Site ${site.siteNumber} deleted`)
+    return new HttpResponse(null, { status: 204 })
+  }),
   http.get('/api/area-choices', ({ request }) => {
     const area = new URL(request.url).searchParams
     return HttpResponse.json(areaChoices(area.get('state') ?? '', area.get('city') ?? ''))
@@ -321,17 +394,47 @@ export const dealerHandlers = [
     const area = new URL(request.url).searchParams
     return HttpResponse.json(utilitiesFor(area.get('state') ?? '', area.get('zip') ?? ''))
   }),
-  http.get('/api/sales', () => HttpResponse.json(sales)),
-  http.get('/api/reports/sales', () => HttpResponse.json(salesReport)),
+  http.get('/api/sales', () =>
+    HttpResponse.json({
+      summary: mine(every.commissions).map((c) => ({
+        ...c,
+        siteCompanyName: siteOfProposal(c)?.companyName ?? null,
+        submittedOn: findOrder(c.proposalNumber)?.submittedOn ?? null,
+      })),
+      entries: mine(every.entries).map((e) => ({
+        ...e,
+        accountRep: every.commissions.find((c) => c.proposalNumber === e.proposalNumber)?.accountRep,
+      })),
+    }),
+  ),
+  http.get('/api/reports/sales', () =>
+    HttpResponse.json({ projects: mine(every.projects), bonusTiers: every.bonusTiers }),
+  ),
   http.get('/api/resources', () => HttpResponse.json(resources)),
   http.get('/api/software-updates', () => HttpResponse.json(softwareUpdates)),
   http.get('/api/users', () => HttpResponse.json(allUsers())),
+  http.get('/api/dealers', () =>
+    signedInUser().role === 'Dealer'
+      ? new HttpResponse(null, { status: 403 })
+      : HttpResponse.json(
+          allUsers()
+            .filter((u) => (signedInUser().role === 'DRM' ? u.email !== signedInUser().email : isDealer(u)))
+            .map(dealerOf),
+        ),
+  ),
+  http.get('/api/dealers/:id', ({ params }) => {
+    const user = allUsers().find((u) => u.id === params.id)
+    if (signedInUser().role === 'Dealer') return new HttpResponse(null, { status: 403 })
+    return user && isDealer(user)
+      ? HttpResponse.json({ dealer: dealerOf(user), company: companyInfo(user) } satisfies DealerDetail)
+      : new HttpResponse(null, { status: 404 })
+  }),
   http.post('/api/users', async ({ request }) => {
     const { name, email, phone, roleId, newRole, defaults } = (await request.json()) as NewUser
     const role = newRole ? addRole(newRole) : allRoles().find((r) => r.id === roleId)
     if (!role) return new HttpResponse(null, { status: 404 })
     const added: PortalUser = {
-      id: `U${allUsers().length + 1}`,
+      id: `${signedInUser().dealerId === dealerships[0].id ? '' : `${signedInUser().dealerId}-`}U${allUsers().length + 1}`,
       name,
       email,
       phone,
