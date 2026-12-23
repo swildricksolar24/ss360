@@ -17,7 +17,7 @@ export const Default: Story = {}
 export const AllTones: Story = {
   render: () => (
     <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-      {['Created', 'Accepted', 'Submitted', 'Not Sent', 'Requires Attention'].map((label) => (
+      {['Created', 'Accepted', 'Under Review', 'Not Sent', 'Attention Required'].map((label) => (
         <StatusChip key={label} label={label} />
       ))}
     </Box>

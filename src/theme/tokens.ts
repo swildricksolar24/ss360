@@ -236,6 +236,8 @@ export const layout = {
   planColumns: 1000,
   /** Not in Round 12: a phase on an order's page. Four fit side by side on a wide screen. */
   phaseMinWidth: 260,
+  /** Not in Round 12: how wide the office's checklist has to be for its three columns. */
+  reviewColumns: 900,
   /** Not in Round 12: the Manage Columns and Support panels. */
   sidePanelWidth: 360,
   /** Not in Round 12: the chat window. The width, both heights and the gaps to the screen's edges are the live portal's. */
@@ -245,6 +247,10 @@ export const layout = {
   siteChatMinHeight: 380,
   /** Not in Round 12: the search box of a chat that is part of a page. */
   chatSearchMaxWidth: 320,
+  /** Not in Round 12: the list of people on the office's Chat page. */
+  chatPeopleWidth: 340,
+  /** Not in Round 12: who gets a message to several people, beside it. */
+  campaignContactsWidth: 260,
   chatRight: 20,
   chatBottom: 10,
   /** Not in Round 12: a picture, video or recording in a chat message. */
@@ -256,6 +262,10 @@ export const layout = {
   sitePickerMaxWidth: 520,
   /** Not in Round 12: its list, about four sites, before it scrolls. */
   siteListMaxHeight: 264,
+  /** Not in Round 12: the search box above the office's dashboard cards. */
+  dashboardSearchMaxWidth: 480,
+  /** Not in Round 12: a list of people to pick one from, in a window. */
+  pickListHeight: 240,
 } as const
 
 /** Animation times in ms. `menu` is Round 12's left-menu slide (0.18s); `filter` matches it. */

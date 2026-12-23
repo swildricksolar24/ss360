@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { userEvent, within } from 'storybook/test'
 import { salesReport } from '../../mocks/data/dealer'
+import { every } from '../../mocks/data/everyDealer'
 import { withRouter } from '../../test/withRouter'
 import { ReportsView } from './ReportsView'
 
@@ -25,3 +26,9 @@ export const Annually: Story = {
   },
 }
 export const Empty: Story = { args: { report: { ...salesReport, projects: [] } } }
+/** Order Processor Admin: every dealer's projects, with live's columns and filters for the office. */
+export const ForTheOffice: Story = {
+  args: { report: { projects: every.projects, bonusTiers: every.bonusTiers }, forOffice: true },
+}
+/** DRM: the office's filters with the dealer's columns. */
+export const ForTheDrm: Story = { args: { ...ForTheOffice.args, forDrm: true } }

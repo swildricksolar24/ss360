@@ -15,8 +15,8 @@ import { milestones, orderPhases } from './orderPhases'
 
 const sample = (status: Order['orderStatus']) => orders.find((o) => o.orderStatus === status)!
 const approved = sample('Approved')
-const submitted = sample('Submitted')
-const flagged = sample('Requires Attention')
+const submitted = sample('Under Review')
+const flagged = sample('Attention Required')
 const pending = sample('Pending Submission')
 const detailOf = (o: Order) => orderDetail(o, findProposal(o.proposalNumber)!)
 const heading = (o: Order) => screen.findByRole('heading', { level: 2, name: `Order ${o.proposalNumber}` })
@@ -80,7 +80,7 @@ describe('Order page', () => {
     renderRoute(orderPath(submitted, 'checklist'))
     await heading(submitted)
     const part = (name: string) => within(screen.getByRole('region', { name }))
-    expect(part('Order Validation 2 of 5 answered').getAllByText('Yes')).toHaveLength(2)
+    expect(part('Order Validation 2 of 5 answered').getAllByText('Yes')).toHaveLength(4)
     for (const name of ['Document Approval 0 of 3', 'Engineering 0 of 2', 'Order Approval 0 of 1'])
       expect(screen.getByRole('region', { name: `${name} answered` })).toBeInTheDocument()
     const main = within(screen.getByRole('main'))

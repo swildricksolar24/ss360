@@ -47,6 +47,8 @@ export interface ChatComposerProps {
   /** Something to tell the person, e.g. that the microphone is off. */
   onSay: (text: string) => void
   saving?: boolean
+  /** Leaves out the @ and # lists, for a message to several people. */
+  plain?: boolean
   /** On phones Enter starts a new line, as in other phone chats. */
   enterSends?: boolean
   inputRef: RefObject<HTMLTextAreaElement | null>
@@ -65,6 +67,7 @@ export function ChatComposer({
   onCancelEdit,
   onSay,
   saving = false,
+  plain = false,
   enterSends = true,
   inputRef: input,
   tools = voiceTools,
@@ -80,7 +83,7 @@ export function ChatComposer({
   // The @ and # lists.
   const [closedAt, setClosedAt] = useState<number | null>(null)
   const [picked, setPicked] = useState({ for: '', index: 0 })
-  const looking = lookingFor(draft.text, caret, draft.links)
+  const looking = plain ? null : lookingFor(draft.text, caret, draft.links)
   const search = looking?.search.trim() ?? ''
   const links = useChatLinks(useDeferredValue(looking?.kind === '#' ? search : null))
   const found: Suggestion[] = !looking
@@ -251,7 +254,7 @@ export function ChatComposer({
           multiline
           fullWidth
           maxRows={5}
-          placeholder="Type here... @ for people, # for sites"
+          placeholder={plain ? 'Type here...' : 'Type here... @ for people, # for sites'}
           value={draft.text}
           inputRef={input}
           onChange={(event) => {

@@ -76,7 +76,7 @@ export function useProposalActions(proposalNumber: string) {
       queryClient.setQueryData(savedKey(proposalNumber), saved)
       // The lists, the account and the dashboard all show parts of it.
       void queryClient.invalidateQueries({ queryKey: ['proposals'], exact: true })
-      for (const key of ['accounts', 'orders', 'dashboard'])
+      for (const key of ['accounts', 'orders', 'dashboard', 'design-requests'])
         void queryClient.invalidateQueries({ queryKey: [key] })
     },
   })
@@ -94,6 +94,8 @@ export function useProposalActions(proposalNumber: string) {
     saveChecklist: (checklist: Checklist) => act('checklist', checklist),
     uploadFiles: (files: string[]) => act('files', { files }),
     submitOrder: () => act('submit'),
+    /** The office's: the design team is done with it. */
+    completeDesign: () => act('design-complete'),
     cancel: () => act('cancel'),
   }
 }

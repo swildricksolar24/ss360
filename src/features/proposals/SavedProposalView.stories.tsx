@@ -54,6 +54,7 @@ const meta = {
       saveChecklist: unchanged,
       uploadFiles: unchanged,
       submitOrder: unchanged,
+      completeDesign: unchanged,
       cancel: unchanged,
     },
   },
@@ -87,9 +88,9 @@ export const Sent: Story = { args: sample((p) => p.status === 'Sent') }
 export const Accepted: Story = {
   args: sample((p) => p.orderStatus === 'Pending Submission' && p.agreement === 'Not Sent'),
 }
-export const OrderNeedsChanges: Story = { args: sample((p) => p.orderStatus === 'Requires Attention') }
+export const OrderNeedsChanges: Story = { args: sample((p) => p.orderStatus === 'Attention Required') }
 /** With the office, so the checklist can only be read. */
-export const OrderSubmitted: Story = { args: sample((p) => p.orderStatus === 'Submitted') }
+export const OrderSubmitted: Story = { args: sample((p) => p.orderStatus === 'Under Review') }
 export const Canceled: Story = { args: sample((p) => p.status === 'Canceled') }
 export const AcceptFailed: Story = {
   args: { actions: { ...meta.args.actions, acceptPlan: () => Promise.reject(new Error('offline')) } },

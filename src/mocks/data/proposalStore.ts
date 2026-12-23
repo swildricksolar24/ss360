@@ -18,7 +18,10 @@ import {
 } from '../../features/proposals/newProposal'
 import { checklistGroups } from '../../features/proposals/checklistQuestions'
 import { arrayTotals, proposalTotals } from '../../features/proposals/proposalTotals'
-import { makeOrder, orders, proposals } from './dealer'
+import { makeOrder, officeColumns } from './dealer'
+import { isMine } from './dealerships'
+import { every } from './everyDealer'
+import { resetWork, workOf } from './orderWork'
 import { proposalCatalog as catalog } from './proposalCatalog'
 import { standardSystemSettings, systemChoices } from './settings'
 
@@ -28,30 +31,43 @@ export type ProposalRecord = Omit<SavedProposal, 'signers'>
 /** Proposals added or changed since the page loaded, by number. The sample data itself is never edited. */
 const records = new Map<string, ProposalRecord>()
 
-export const resetProposals = () => records.clear()
+export function resetProposals() {
+  records.clear()
+  resetWork()
+}
 
-export const currentProposals = (): Proposal[] => [
-  ...proposals.map((p) => records.get(p.proposalNumber)?.proposal ?? p),
-  ...[...records.values()]
-    .map((r) => r.proposal)
-    .filter((r) => !proposals.some((p) => p.proposalNumber === r.proposalNumber)),
-]
+/** Those the person signed in may see. */
+export const currentProposals = (): Proposal[] =>
+  [
+    ...every.proposals.map((p) => records.get(p.proposalNumber)?.proposal ?? p),
+    ...[...records.values()]
+      .map((r) => r.proposal)
+      .filter((r) => !every.proposals.some((p) => p.proposalNumber === r.proposalNumber)),
+  ].filter((p) => isMine(p.accountNumber))
 
 /** An order starts when its proposal is accepted. */
 export const currentOrders = (): Order[] =>
   currentProposals().flatMap((p) => {
     if (!p.orderStatus) return []
     const record = records.get(p.proposalNumber)
-    const sample = orders.find((o) => o.proposalNumber === p.proposalNumber)
+    const sample = every.orders.find((o) => o.proposalNumber === p.proposalNumber)
     if (!record) return sample ? [sample] : []
-    return [{ ...makeOrder(p, record.plans[0]?.name ?? ''), submittedOn: record.submittedOn }]
+    const order = { ...makeOrder(p, record.plans[0]?.name ?? ''), submittedOn: record.submittedOn }
+    return [{ ...order, ...officeColumns(order, workOf(order)) }]
   })
 
+export const findOrder = (proposalNumber: unknown) =>
+  currentOrders().find((o) => o.proposalNumber === proposalNumber)
+
+/** Whoever's it is. The fake API answers with findProposal, which leaves out other dealerships'. */
+export function recordOf(proposalNumber: unknown): ProposalRecord | undefined {
+  const sample = every.proposals.find((p) => p.proposalNumber === proposalNumber)
+  return records.get(String(proposalNumber)) ?? (sample && fromSample(sample))
+}
+
 export function findProposal(proposalNumber: unknown): ProposalRecord | undefined {
-  const saved = records.get(String(proposalNumber))
-  if (saved) return saved
-  const sample = proposals.find((p) => p.proposalNumber === proposalNumber)
-  return sample && fromSample(sample)
+  const found = recordOf(proposalNumber)
+  return found && isMine(found.proposal.accountNumber) ? found : undefined
 }
 
 export function keepProposal(record: ProposalRecord) {
@@ -241,7 +257,7 @@ function fromSample(proposal: Proposal): ProposalRecord {
     kwh: Math.round(a.kwh * scale),
   }))
   const accepted = proposal.status === 'Accepted'
-  const order = orders.find((o) => o.proposalNumber === proposal.proposalNumber)
+  const order = every.orders.find((o) => o.proposalNumber === proposal.proposalNumber)
   const all = makePlans(content, defaults.solarPlans)
   const [first, ...others] = all.map((plan) =>
     plan.letter === 'A' && proposal.status === 'Sent' ? { ...plan, status: 'Sent' as const } : plan,

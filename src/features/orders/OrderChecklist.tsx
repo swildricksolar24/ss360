@@ -3,13 +3,13 @@ import type { OrderReview } from '../../api/types'
 import { ListRow, RowList } from '../../components/data'
 import { layout, textStyle } from '../../theme'
 import { AccountSection } from '../accounts/AccountSection'
-import { answeredIn, orderReview, type ReviewPart } from './orderReview'
+import { answeredIn, asked, picked, reviewParts, type ReviewGroup, type ReviewPart } from './orderReview'
 
 const columnSx = { display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0 }
 
 /** What the office has checked on the order so far, to read. The dealer's own checklist is on the proposal. */
-export function OrderChecklist({ review }: { review: OrderReview }) {
-  const [first, ...others] = orderReview
+export function OrderChecklist({ review, financed }: { review: OrderReview; financed: boolean }) {
+  const [first, ...others] = reviewParts(financed)
   return (
     <Box
       sx={{
@@ -29,6 +29,14 @@ export function OrderChecklist({ review }: { review: OrderReview }) {
   )
 }
 
+/** The group's own notes, and those that belong to an answer, such as the survey's. */
+function notesOf(group: ReviewGroup, { answers, notes }: OrderReview): [label: string, note: string][] {
+  const boxes = asked(group.questions, answers).flatMap((q) => picked(q, answers)?.noteBox ?? [])
+  return [...boxes, { id: group.id, label: 'Notes' }].flatMap(({ id, label }) =>
+    notes[id] ? [[label, notes[id]] as [string, string]] : [],
+  )
+}
+
 function Part({ part, review }: { part: ReviewPart; review: OrderReview }) {
   const { answered, all } = answeredIn(part, review)
   return (
@@ -36,7 +44,7 @@ function Part({ part, review }: { part: ReviewPart; review: OrderReview }) {
       {part.groups.map((group) => (
         <Box key={group.id}>
           <RowList label={group.title ?? part.title} showLabel={group.title !== undefined}>
-            {group.questions.map(([id, text]) => (
+            {asked(group.questions, review.answers).map(({ id, text }) => (
               <Box
                 key={id}
                 component="li"
@@ -55,19 +63,20 @@ function Part({ part, review }: { part: ReviewPart; review: OrderReview }) {
                 </Box>
               </Box>
             ))}
-            {review.notes[group.id] && (
+            {notesOf(group, review).map(([label, note]) => (
               <ListRow
+                key={label}
                 dense
                 detail={
                   <>
                     <Box component="span" sx={{ ...textStyle.label }}>
-                      Notes:
+                      {label}:
                     </Box>{' '}
-                    {review.notes[group.id]}
+                    {note}
                   </>
                 }
               />
-            )}
+            ))}
           </RowList>
         </Box>
       ))}

@@ -33,6 +33,7 @@ export interface AccountTableProps {
   siteLabel?: string
   /** Opens the form behind a tab's "Add" button. */
   onAdd: (what: AccountAddition) => void
+  canAddReferral?: boolean
 }
 
 /** One card: a tab's heading, what it covers, the button that adds to it and the table. */
@@ -261,7 +262,7 @@ const orderColumns: Column<Order>[] = [
   },
 ]
 
-/** As on live. Orders here are never canceled or on hold, so those two are empty for now. */
+/** As on live. Active is everything that isn't canceled or on hold. */
 type OrderFilter = 'all' | 'active' | 'canceled' | 'hold'
 const orderFilters = [
   { value: 'all', label: 'All' },
@@ -269,6 +270,9 @@ const orderFilters = [
   { value: 'canceled', label: 'Canceled' },
   { value: 'hold', label: 'Hold' },
 ] as const
+
+const filterOf = ({ orderStatus }: Order): OrderFilter =>
+  orderStatus === 'Canceled' ? 'canceled' : orderStatus === 'Hold' ? 'hold' : 'active'
 
 function OrdersTab({ detail, siteLabel }: AccountTableProps) {
   const [filter, setFilter] = useState<OrderFilter>('active')
@@ -279,7 +283,7 @@ function OrdersTab({ detail, siteLabel }: AccountTableProps) {
         label="Orders"
         tableId="account-orders"
         columns={orderColumns}
-        rows={filter === 'all' || filter === 'active' ? orders : []}
+        rows={orders.filter((o) => filter === 'all' || filterOf(o) === filter)}
         allRows={orders}
         getRowId={(o) => o.proposalNumber}
         searchText={(o) => `${o.proposalNumber} ${o.planName} ${o.orderStatus}`}
@@ -548,13 +552,13 @@ const referralColumns: Column<Referral>[] = [
   },
 ]
 
-function ReferralsTab({ detail, siteLabel, onAdd }: AccountTableProps) {
+function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true }: AccountTableProps) {
   const { referrals } = detail
   return (
     <TableTab
       title="Referrals"
       covers={allSites(siteLabel)}
-      add={{ label: 'Add Referral', onClick: () => onAdd('referral') }}
+      add={canAddReferral ? { label: 'Add Referral', onClick: () => onAdd('referral') } : undefined}
     >
       <DataTable
         label="Referrals"

@@ -6,7 +6,7 @@ import { layout } from '../../theme'
 import { AccountMenu } from './AccountMenu'
 import { accountMenuItems } from './useAccountMenu'
 
-const { accountNumber } = orders.find((o) => o.orderStatus === 'Requires Attention')!
+const { accountNumber } = orders.find((o) => o.orderStatus === 'Attention Required')!
 const items = accountMenuItems(accountNumber, 'details', accountDetail(accountNumber))
 
 /** The open account's menu. The page frame picks the form that fits the screen. */

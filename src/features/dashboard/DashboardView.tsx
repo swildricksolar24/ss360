@@ -4,7 +4,14 @@ import Typography from '@mui/material/Typography'
 import { useState, type ReactNode } from 'react'
 import { Link as RouterLink } from 'react-router'
 import type { DashboardData, DashboardFilter, DashboardRow } from '../../api/types'
-import { RecordList, SectionTitle, StatCard, StatusChip, type RecordListItem } from '../../components/data'
+import {
+  RecordList,
+  SectionTitle,
+  StatCard,
+  statGridSx,
+  StatusChip,
+  type RecordListItem,
+} from '../../components/data'
 import { formatCurrency, formatDate } from '../../lib/format'
 import { radius } from '../../theme'
 import { proposalPath } from '../../lib/paths'
@@ -156,18 +163,7 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
         {actions}
       </Box>
 
-      <Box
-        sx={{
-          display: 'grid',
-          gap: 1.5,
-          gridTemplateColumns: {
-            xs: '1fr',
-            sm: 'repeat(2, minmax(0, 1fr))',
-            md: 'repeat(3, minmax(0, 1fr))',
-            lg: 'repeat(5, minmax(0, 1fr))',
-          },
-        }}
-      >
+      <Box sx={statGridSx}>
         {queues.map((q) => {
           const n = count(q.id)
           return (

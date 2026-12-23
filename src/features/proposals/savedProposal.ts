@@ -1,5 +1,6 @@
 import type { Proposal, SavedProposal } from '../../api/types'
 import { formatDate } from '../../lib/format'
+import { officeStops } from '../orders/officeStops'
 import { isComplete } from './checklistQuestions'
 
 /** Can still be edited, sent and accepted. */
@@ -7,7 +8,7 @@ export const isOpen = ({ status }: Proposal) => status !== 'Accepted' && status 
 
 /** The order is with the dealer, so its checklist and documents can change. */
 export const orderWithDealer = ({ orderStatus }: Proposal) =>
-  orderStatus === 'Pending Submission' || orderStatus === 'Requires Attention'
+  orderStatus === 'Pending Submission' || orderStatus === 'Attention Required'
 
 export const canGeneratePlans = ({ proposal, equipment }: Pick<SavedProposal, 'proposal' | 'equipment'>) =>
   isOpen(proposal) && equipment.length > 0
@@ -80,14 +81,16 @@ export function proposalStep(saved: SavedProposal): ProposalStep {
       title: 'The order is approved',
       text: 'Installation comes next.',
     }
-  if (proposal.orderStatus === 'Submitted')
+  const stop = proposal.orderStatus && officeStops[proposal.orderStatus]
+  if (stop) return { tone: stop.tone, kind: proposal.orderStatus!, title: stop.title, text: stop.text }
+  if (proposal.orderStatus === 'Pending Review' || proposal.orderStatus === 'Under Review')
     return {
       tone: 'wait',
       kind: 'With the office',
       title: 'Nothing for you right now',
       text: `The order was submitted ${formatDate(submittedOn)} and is being reviewed.`,
     }
-  if (proposal.orderStatus === 'Requires Attention')
+  if (proposal.orderStatus === 'Attention Required')
     return {
       tone: 'need',
       kind: 'Needs you',

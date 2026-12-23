@@ -3,7 +3,7 @@ import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import Link from '@mui/material/Link'
 import Tooltip from '@mui/material/Tooltip'
-import { Link as RouterLink, useLocation } from 'react-router'
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import { ColorModeToggle } from '../app/ColorModeToggle'
 import { headerButtonSx } from '../app/headerButton'
 import { HelperMenu } from '../features/auth/HelperMenu'
@@ -12,7 +12,7 @@ import { ChatButton } from '../features/chat/ChatButton'
 import { useChatWindow } from '../features/chat/useChatWindow'
 import { ProfileMenu } from '../features/profile/ProfileMenu'
 import { useSupport } from '../features/support/useSupport'
-import { sections } from '../app/navigation'
+import { sections, sectionsFor } from '../app/navigation'
 import { layout } from '../theme'
 
 /** Breadcrumb from the address: the section, then the record (e.g. an account number). */
@@ -25,6 +25,8 @@ function useCrumbs() {
   if (!section) return []
   if (!second) return [{ label: section.label, to: undefined }]
   const list = { label: section.label, to: section.path }
+  // The office's page about one dealer. Its address only has an id, which means nothing to a person.
+  if (first === 'users') return [list, { label: 'User Details', to: undefined }]
   const record = decodeURIComponent(second)
   // A saved proposal has its own page under its account.
   if (third === 'proposals' && fourth && fourth !== 'new') {
@@ -58,8 +60,12 @@ function useCrumbs() {
 export function TopBar() {
   const crumbs = useCrumbs()
   const user = useSignedInUser()
+  const navigate = useNavigate()
+  const chatInMenu = sectionsFor(user.role).some((s) => s.id === 'chat')
   const { chatWindow, chatOpen, unreadCount, openChat, toggleChat } = useChatWindow()
-  const { openSupport, support } = useSupport({ onChat: openChat })
+  const { openSupport, support } = useSupport({
+    onChat: chatInMenu ? () => void navigate('/chat') : openChat,
+  })
   return (
     <Box
       component="header"
@@ -124,7 +130,8 @@ export function TopBar() {
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <HelperMenu />
         <ColorModeToggle />
-        <ChatButton unread={unreadCount} open={chatOpen} onClick={toggleChat} />
+        {/* The office has Chat in the left menu instead. */}
+        {!chatInMenu && <ChatButton unread={unreadCount} open={chatOpen} onClick={toggleChat} />}
         {/* Phones only have room for it in the profile menu. */}
         <Tooltip title="Support">
           <IconButton
@@ -136,10 +143,15 @@ export function TopBar() {
             <HeadsetMicOutlined />
           </IconButton>
         </Tooltip>
-        <ProfileMenu user={user} onSupport={openSupport} onChat={openChat} unread={unreadCount} />
+        <ProfileMenu
+          user={user}
+          onSupport={openSupport}
+          onChat={chatInMenu ? undefined : openChat}
+          unread={chatInMenu ? 0 : unreadCount}
+        />
       </Box>
       {support}
-      {chatWindow}
+      {!chatInMenu && chatWindow}
     </Box>
   )
 }

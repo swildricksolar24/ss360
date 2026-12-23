@@ -83,6 +83,8 @@ export const theme = createTheme({
           whiteSpace: 'nowrap',
           '&.MuiButton-sizeSmall': { minHeight: size.controlSmall, padding: '0 12px', fontSize: 14 },
           '&.MuiButton-containedPrimary': { fontWeight: 600 },
+          // The button green is too dark to read as text on a dark card.
+          '&.MuiButton-textPrimary': { color: st(theme).accent },
           '&.MuiButton-containedPrimary:hover': { backgroundColor: st(theme).primaryHover },
         }),
         // Round 12 has one quiet secondary button: white, gray border, green border on hover.

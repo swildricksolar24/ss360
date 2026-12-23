@@ -5,19 +5,33 @@ import { Link as RouterLink } from 'react-router'
 import { ActionBar } from '../../components/form'
 import { layout } from '../../theme'
 
-export interface ProposalFooterProps {
-  /** Which proposal this is, on the left. Phones have only the buttons. */
+export interface RecordFooterProps {
+  /** For screen readers, e.g. "Proposal actions". */
+  label: string
+  /** Before the facts, e.g. a button. On phones too. */
+  start?: ReactNode
+  /** Which record this is, on the left. Phones have only the buttons. */
   facts: [term: string, value: string][]
+  factsLabel: string
   /** The list it was opened from. */
   backTo: string
+  backLabel?: string
   /** From left to right, the main one last. */
   children: ReactNode
 }
 
-/** The live portal's bar at the bottom of a proposal, in sight while the page scrolls. */
-export function ProposalFooter({ facts, backTo, children }: ProposalFooterProps) {
+/** The live portal's bar at the bottom of a proposal or order, in sight while the page scrolls. */
+export function RecordFooter({
+  label,
+  start,
+  facts,
+  factsLabel,
+  backTo,
+  backLabel = 'Back',
+  children,
+}: RecordFooterProps) {
   return (
-    <ActionBar label="Proposal actions">
+    <ActionBar label={label}>
       <Box sx={{ containerType: 'inline-size' }}>
         <Box
           sx={{
@@ -32,9 +46,10 @@ export function ProposalFooter({ facts, backTo, children }: ProposalFooterProps)
             rowGap: 1,
           }}
         >
+          {start}
           <Box
             component="dl"
-            aria-label="This proposal"
+            aria-label={factsLabel}
             sx={{
               m: 0,
               flex: { xs: '1 1 100%', [`@${layout.proposalThreeColumns}`]: '1 1 0' },
@@ -66,7 +81,7 @@ export function ProposalFooter({ facts, backTo, children }: ProposalFooterProps)
             }}
           >
             <Button variant="outlined" component={RouterLink} to={backTo}>
-              Back
+              {backLabel}
             </Button>
             {children}
           </Box>

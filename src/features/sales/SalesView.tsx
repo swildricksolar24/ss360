@@ -91,8 +91,77 @@ const entryColumns: Column<CommissionEntry>[] = [
 
 type SalesTab = 'summary' | 'entries'
 
+const date = <T,>(id: string, label: string, value: (row: T) => string | null | undefined): Column<T> => ({
+  id,
+  label,
+  width: 124,
+  render: (row) => formatDate(value(row) ?? undefined),
+  sortValue: (row) => value(row) ?? null,
+})
+
+const [officeAgreement, officeName] = agreementColumns<Commission>()
+const summaryColumn = (id: string) => summaryColumns.find((c) => c.id === id)!
+
+/** Live's columns for the office, in its order. */
+const officeSummaryColumns: Column<Commission>[] = [
+  officeAgreement,
+  summaryColumn('rep'),
+  { ...officeName, defaultFrozen: false },
+  {
+    id: 'company',
+    label: 'Site Company Name',
+    width: 170,
+    render: (c) => c.siteCompanyName ?? '--',
+    sortValue: (c) => c.siteCompanyName ?? null,
+  },
+  ...['net', 'paid', 'pending'].map(summaryColumn),
+  date('submitted', 'Submit Date', (c) => c.submittedOn),
+  date('approved', 'Approve Date', (c) => c.approvedOn),
+  summaryColumn('status'),
+]
+
+const drmSummaryColumns = officeSummaryColumns.map((c) =>
+  c.id === 'submitted' || c.id === 'approved' ? { ...c, defaultHidden: true } : c,
+)
+
+const [entryAgreement, entryName] = agreementColumns<CommissionEntry>()
+const officeEntryColumns: Column<CommissionEntry>[] = [
+  entryAgreement,
+  {
+    id: 'rep',
+    label: 'Account Rep',
+    width: 120,
+    render: (e) => e.accountRep ?? '--',
+    sortValue: (e) => e.accountRep ?? null,
+  },
+  { ...entryName, defaultFrozen: false },
+  {
+    id: 'type',
+    label: 'Payment Type',
+    width: 134,
+    render: (e) => (e.amount < 0 ? 'Payment' : 'Commission'),
+    sortValue: (e) => (e.amount < 0 ? 'Payment' : 'Commission'),
+  },
+  entryColumns.find((c) => c.id === 'amount')!,
+  {
+    id: 'applied',
+    label: 'Applied to',
+    width: 110,
+    render: (e) => /Milestone (\d)/.exec(e.description)?.[1].replace(/^/, 'M') ?? '--',
+  },
+  date('posted', 'Entry Date', (e) => e.postedOn),
+]
+
+export interface SalesViewProps {
+  data: SalesData
+  /** Every dealer's commissions, with live's columns for the office. */
+  forOffice?: boolean
+  /** Like the office's, for a DRM's own dealers, and without the two dates. */
+  forDrm?: boolean
+}
+
 /** Commissions: totals, a per-agreement summary and the individual entries. */
-export function SalesView({ data }: { data: SalesData }) {
+export function SalesView({ data, forOffice = false, forDrm = false }: SalesViewProps) {
   const [tab, setTab] = useState<SalesTab>('summary')
   const [range, setRange] = useState<DateRange>(emptyRange)
   const summary = data.summary.filter((c) => inRange(c.approvedOn, range))
@@ -103,7 +172,16 @@ export function SalesView({ data }: { data: SalesData }) {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <PageHeader title="Sales" subtitle="Your commissions by agreement." />
+      <PageHeader
+        title="Sales"
+        subtitle={
+          forDrm
+            ? "Your dealers' commissions by agreement."
+            : forOffice
+              ? "Every dealer's commissions by agreement."
+              : 'Your commissions by agreement.'
+        }
+      />
       <Box
         sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' } }}
       >
@@ -125,10 +203,10 @@ export function SalesView({ data }: { data: SalesData }) {
           // Keys keep each tab's sort, search and checked rows apart.
           key="summary"
           label="Commission summary"
-          columns={summaryColumns}
+          columns={forDrm ? drmSummaryColumns : forOffice ? officeSummaryColumns : summaryColumns}
           rows={summary}
           allRows={data.summary}
-          tableId="sales-summary"
+          tableId={forDrm ? 'drm-sales-summary' : forOffice ? 'office-sales-summary' : 'sales-summary'}
           getRowId={(c) => c.agreementNumber}
           searchText={(c) => `${c.agreementNumber} ${c.name} ${c.accountRep}`}
           searchPlaceholder="Search name or agreement #"
@@ -143,10 +221,10 @@ export function SalesView({ data }: { data: SalesData }) {
         <DataTable
           key="entries"
           label="Commission entries"
-          columns={entryColumns}
+          columns={forOffice ? officeEntryColumns : entryColumns}
           rows={entries}
           allRows={data.entries}
-          tableId="sales-entries"
+          tableId={forOffice ? 'office-sales-entries' : 'sales-entries'}
           getRowId={(e) => e.id}
           rowLabel={(e) => `${e.agreementNumber}, ${e.name}`}
           searchText={(e) => `${e.agreementNumber} ${e.name}`}

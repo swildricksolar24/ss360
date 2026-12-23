@@ -6,7 +6,7 @@ import { DashboardView } from '../features/dashboard/DashboardView'
 import { accountDetail, accounts, dashboard, orders, users } from '../mocks/data/dealer'
 import { AppShell } from './AppShell'
 
-const { accountNumber } = orders.find((o) => o.orderStatus === 'Requires Attention')!
+const { accountNumber } = orders.find((o) => o.orderStatus === 'Attention Required')!
 // Stories have no API, so the account the menu asks for is already here.
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
 queryClient.setQueryData(['accounts', accountNumber], accountDetail(accountNumber))

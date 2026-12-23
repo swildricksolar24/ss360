@@ -22,6 +22,8 @@ export type ConversationProps = Omit<
 export interface ChatPanelProps extends ConversationProps {
   /** For the heading, so what holds the panel can be named by it. */
   titleId: string
+  /** Who or what it's with. */
+  title?: string
   /** Small text under the title, e.g. which site this is about. */
   aside?: string
   /** Before the title. */
@@ -41,6 +43,7 @@ export interface ChatPanelProps extends ConversationProps {
 export function ChatPanel({
   chat,
   titleId,
+  title = 'Chat',
   aside,
   handle,
   sizeButton,
@@ -92,9 +95,15 @@ export function ChatPanel({
         ) : (
           handle
         )}
-        <Box sx={{ flex: details || searchBelow ? 1 : 'none', userSelect: dragHandlers && 'none' }}>
+        <Box
+          sx={{
+            flex: details || searchBelow ? 1 : aside ? '0 1 auto' : 'none',
+            minWidth: 0,
+            userSelect: dragHandlers && 'none',
+          }}
+        >
           <Typography id={titleId} variant="h2">
-            {details ? 'Details' : 'Chat'}
+            {details ? 'Details' : title}
           </Typography>
           {aside && (
             <Typography variant="caption" component="p" color="textSecondary" sx={{ m: 0 }}>

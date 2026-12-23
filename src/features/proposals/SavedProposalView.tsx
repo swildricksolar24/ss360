@@ -20,6 +20,7 @@ import { formatDate } from '../../lib/format'
 import { accountPath, orderPath, proposalPath } from '../../lib/paths'
 import { layout } from '../../theme'
 import { useAccountRequests } from '../accounts/accountRequests'
+import { RecordFooter } from '../accounts/RecordFooter'
 import { RecordHeading } from '../accounts/RecordHeading'
 import { OrderHeading } from '../orders/OrderHeading'
 import { OrderChecklist, type ChecklistState } from './OrderChecklist'
@@ -28,7 +29,6 @@ import { PlanDialog } from './PlanDialog'
 import { PlansSection } from './PlansSection'
 import { ProposalDetails, type ProposalEditing } from './ProposalDetails'
 import type { ProposalSetup } from './proposalFigures'
-import { ProposalFooter } from './ProposalFooter'
 import { ProposalNoteDialog } from './ProposalNoteDialog'
 import { ProposalOverview } from './ProposalOverview'
 import { ProposalPartDialog, type EditPart } from './ProposalPartDialog'
@@ -53,7 +53,7 @@ const places = {
 } as const
 
 type Asking =
-  | { what: 'submit' | 'cancel' | 'upload' | 'note' | 'generate' }
+  | { what: 'submit' | 'cancel' | 'upload' | 'note' | 'generate' | 'design' }
   | { what: 'share' | 'accept' | 'remove'; plan: string }
   | { what: 'part'; part: EditPart; addedOnly?: boolean; setup: ProposalSetup }
   | { what: 'plan'; letter: string; setup: ProposalSetup }
@@ -70,6 +70,10 @@ export interface SavedProposalViewProps {
   loadSetup?: () => Promise<ProposalSetup>
   /** Shows only the order still to submit: the next step, documents and checklist. */
   asOrder?: boolean
+  /** On an order's page in the office: everything is there to see, and only documents can be added. */
+  readOnly?: boolean
+  /** For the office and the DRM, who complete designs. The menu under More is also different for each. */
+  office?: { onHistory: () => void; isDrm: boolean }
 }
 
 /**
@@ -86,10 +90,13 @@ export function SavedProposalView({
   repPhone,
   loadSetup,
   asOrder = false,
+  readOnly = false,
+  office,
 }: SavedProposalViewProps) {
   const { proposal, plans, checklist } = saved
   const number = proposal.proposalNumber
-  const open = isOpen(proposal)
+  const open = !readOnly && isOpen(proposal)
+  const withDealer = !readOnly && orderWithDealer(proposal)
   const accepted = proposal.status === 'Accepted'
   const step = proposalStep(saved)
   const ready = canSubmitOrder(saved)
@@ -201,6 +208,11 @@ export function SavedProposalView({
     )
   }
 
+  const completeDesign = () =>
+    proposal.designStatus === 'Completed'
+      ? setDone('Design Complete has already been performed for this proposal.')
+      : setAsking({ what: 'design' })
+
   const comingSoon = (label: string) => ({ label, onSelect: () => show(label) })
   const place = { tabIndex: -1, sx: { scrollMarginTop: 16, outline: 'none', minWidth: 0 } }
 
@@ -255,7 +267,7 @@ export function SavedProposalView({
         flexDirection: 'column',
         gap: { xs: 2, lg: 3 },
         minWidth: 0,
-        mb: 'calc(-1 * var(--page-pad-bottom, 0px))',
+        mb: readOnly ? undefined : 'calc(-1 * var(--page-pad-bottom, 0px))',
       }}
     >
       {asOrder && proposal.orderStatus ? (
@@ -282,27 +294,29 @@ export function SavedProposalView({
         </>
       )}
 
-      <Card
-        component="section"
-        aria-label="Next step"
-        sx={{
-          p: { xs: 2, sm: 3 },
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 2,
-        }}
-      >
-        <Box sx={{ flex: '1 1 280px', display: 'grid', justifyItems: 'start', gap: 0.5 }}>
-          <StatusChip label={step.kind} tone={stepTone[step.tone]} />
-          <Typography variant="h2" sx={{ mt: 0.5 }}>
-            {step.title}
-          </Typography>
-          <Typography color="textSecondary">{step.text}</Typography>
-        </Box>
-        {step.action && stepButton(step.action)}
-      </Card>
+      {!readOnly && (
+        <Card
+          component="section"
+          aria-label="Next step"
+          sx={{
+            p: { xs: 2, sm: 3 },
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 2,
+          }}
+        >
+          <Box sx={{ flex: '1 1 280px', display: 'grid', justifyItems: 'start', gap: 0.5 }}>
+            <StatusChip label={step.kind} tone={stepTone[step.tone]} />
+            <Typography variant="h2" sx={{ mt: 0.5 }}>
+              {step.title}
+            </Typography>
+            <Typography color="textSecondary">{step.text}</Typography>
+          </Box>
+          {step.action && stepButton(step.action)}
+        </Card>
+      )}
 
       {!asOrder && (
         <Box
@@ -387,7 +401,7 @@ export function SavedProposalView({
                               >
                                 Preview
                               </Button>
-                              {status !== 'Signed' && (
+                              {!readOnly && status !== 'Signed' && (
                                 <Button
                                   size="small"
                                   variant={status === 'Not Sent' ? 'contained' : 'outlined'}
@@ -423,17 +437,17 @@ export function SavedProposalView({
                       }
                       end={
                         <>
-                          {orderWithDealer(proposal) ? (
+                          {withDealer ? (
                             <StatusChip
                               label={
-                                proposal.orderStatus === 'Requires Attention'
-                                  ? 'Requires Attention'
+                                proposal.orderStatus === 'Attention Required'
+                                  ? 'Attention Required'
                                   : ready
                                     ? 'Ready'
                                     : 'Not Ready'
                               }
                               tone={
-                                proposal.orderStatus === 'Requires Attention'
+                                proposal.orderStatus === 'Attention Required'
                                   ? undefined
                                   : ready
                                     ? 'success'
@@ -443,7 +457,7 @@ export function SavedProposalView({
                           ) : (
                             <StatusChip label={proposal.orderStatus ?? '--'} />
                           )}
-                          {saved.submittedOn && (
+                          {!readOnly && saved.submittedOn && (
                             <Button
                               size="small"
                               variant="outlined"
@@ -457,7 +471,7 @@ export function SavedProposalView({
                       }
                     />
                   </RowList>
-                  {orderWithDealer(proposal) && (
+                  {withDealer && (
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                       {!asOrder && (
                         <Button variant="outlined" onClick={() => setAsking({ what: 'cancel' })}>
@@ -502,7 +516,7 @@ export function SavedProposalView({
             <OrderChecklist
               plan={plans[0]}
               saved={checklist}
-              locked={!orderWithDealer(proposal)}
+              locked={!withDealer}
               id={checklistId}
               onState={setChecklistState}
               onSave={async (answers) => {
@@ -519,70 +533,85 @@ export function SavedProposalView({
         </>
       )}
 
-      <ProposalFooter
-        facts={[
-          ['Proposal #', number],
-          ['EC', proposal.accountRep],
-          ['PH', repPhone || '--'],
-          ['Name', account.name],
-          ['Status', proposal.status],
-        ]}
-        backTo={accountPath(account.accountNumber, asOrder ? 'orders' : 'proposals', site.siteNumber)}
-      >
-        {open && openRequest && (
-          <Button variant="outlined" onClick={() => openRequest('design')}>
-            Design Request
-          </Button>
-        )}
-        <ActionsMenu
-          label="More"
-          fullLabel="More actions"
-          actions={[
-            ...(openRequest && proposal.status !== 'Canceled'
-              ? [
-                  // Live's name for it once the button is gone.
-                  ...(open
-                    ? []
-                    : [{ label: 'Design Request Support', onSelect: () => openRequest('design') }]),
-                  { label: 'Request Site Survey', onSelect: () => openRequest('survey') },
-                ]
-              : []),
-            comingSoon('Copy Proposal'),
-            ...(proposal.status === 'Canceled' || asOrder
-              ? []
-              : [{ label: 'Cancel Proposal', onSelect: () => setAsking({ what: 'cancel' }) }]),
-            comingSoon('View History'),
-            comingSoon('View Design Guidelines'),
-            comingSoon('View Financing Matrix'),
-            {
-              label: 'Back to Account',
-              onSelect: () => void navigate(accountPath(account.accountNumber, 'details', site.siteNumber)),
-            },
+      {!readOnly && (
+        <RecordFooter
+          label="Proposal actions"
+          factsLabel="This proposal"
+          facts={[
+            ['Proposal #', number],
+            ['EC', proposal.accountRep],
+            ['PH', repPhone || '--'],
+            ['Name', account.name],
+            ['Status', proposal.status],
           ]}
-        />
-        {open && (
-          <Button variant="contained" loading={saving} onClick={() => void saveAll()}>
-            Save
-          </Button>
-        )}
-        {accepted && (
-          <>
-            {/* Both stay off while the order is with the office. */}
-            <Button
-              type="submit"
-              form={checklistId}
-              variant="outlined"
-              disabled={!checklistState.dirty}
-              loading={checklistState.saving}
-            >
-              Save Checklist
+          backTo={accountPath(account.accountNumber, asOrder ? 'orders' : 'proposals', site.siteNumber)}
+        >
+          {office && proposal.status !== 'Canceled' && (
+            <Button variant="outlined" onClick={completeDesign}>
+              Design Complete
             </Button>
-            <Button variant="contained" disabled={!ready} onClick={() => setAsking({ what: 'submit' })}>
-              Submit Order
+          )}
+          {open && openRequest && !office && (
+            <Button variant="outlined" onClick={() => openRequest('design')}>
+              Design Request
             </Button>
-          </>
-        )}
-      </ProposalFooter>
+          )}
+          <ActionsMenu
+            label="More"
+            fullLabel="More actions"
+            actions={[
+              ...(openRequest && proposal.status !== 'Canceled'
+                ? [
+                    // Live's name for it once the button is gone.
+                    ...((open && !office) || (office && !office.isDrm)
+                      ? []
+                      : [{ label: 'Design Request Support', onSelect: () => openRequest('design') }]),
+                    { label: 'Request Site Survey', onSelect: () => openRequest('survey') },
+                    ...(office && !office.isDrm
+                      ? [
+                          { label: 'Site Survey Complete', onSelect: () => openRequest('survey complete') },
+                          { label: 'Design Complete', onSelect: completeDesign },
+                        ]
+                      : []),
+                  ]
+                : []),
+              comingSoon('Copy Proposal'),
+              ...(proposal.status === 'Canceled' || asOrder
+                ? []
+                : [{ label: 'Cancel Proposal', onSelect: () => setAsking({ what: 'cancel' }) }]),
+              office ? { label: 'View History', onSelect: office.onHistory } : comingSoon('View History'),
+              comingSoon('View Design Guidelines'),
+              comingSoon('View Financing Matrix'),
+              {
+                label: 'Back to Account',
+                onSelect: () => void navigate(accountPath(account.accountNumber, 'details', site.siteNumber)),
+              },
+            ]}
+          />
+          {open && (
+            <Button variant="contained" loading={saving} onClick={() => void saveAll()}>
+              Save
+            </Button>
+          )}
+          {accepted && (
+            <>
+              {/* Both stay off while the order is with the office. */}
+              <Button
+                type="submit"
+                form={checklistId}
+                variant="outlined"
+                disabled={!checklistState.dirty}
+                loading={checklistState.saving}
+              >
+                Save Checklist
+              </Button>
+              <Button variant="contained" disabled={!ready} onClick={() => setAsking({ what: 'submit' })}>
+                Submit Order
+              </Button>
+            </>
+          )}
+        </RecordFooter>
+      )}
 
       {asking?.what === 'part' && (
         <ProposalPartDialog
@@ -720,6 +749,17 @@ export function SavedProposalView({
             Proposal {number} stays on the account but can't be used again.
             {accepted && ' Its order is canceled too.'}
           </Typography>
+        </ConfirmDialog>
+      )}
+      {asking?.what === 'design' && (
+        <ConfirmDialog
+          title="Design Complete"
+          confirmLabel="Mark Complete"
+          failedMessage="Couldn't mark the design complete. Check your connection and try again."
+          onConfirm={() => finish(actions.completeDesign(), 'Design marked complete.')}
+          onClose={close}
+        >
+          <Typography>{proposal.accountRep} will be told that the design is complete.</Typography>
         </ConfirmDialog>
       )}
       {asking?.what === 'upload' && (

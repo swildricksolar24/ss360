@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { FindUtilities } from '../../api/sites'
 import type { AccountDetail, NewDesignRequest, NewSite, NewSurveyRequest, Site } from '../../api/types'
-import { useNotYetBuilt } from '../../components/data'
+import { ConfirmDialog, useNotYetBuilt } from '../../components/data'
 import { visuallyHiddenSx } from '../../components/form/fieldLayout'
 import { accountPath } from '../../lib/paths'
 import { layout } from '../../theme'
@@ -46,6 +46,14 @@ export interface AccountViewProps {
   chat: (site: Site) => ReactNode
   /** One of the site's proposals or orders, shown on its tab in place of the list. */
   record?: ReactNode
+  /** Takes the place of the account's own card, e.g. an order's facts. */
+  card?: ReactNode
+  /** For the office, which can also mark a site's survey complete. */
+  onSurveyComplete?: (site: { siteNumber: string }) => Promise<void>
+  /** For the office and the DRM, who don't send design requests. */
+  forOffice?: boolean
+  /** For a DRM, who can't add sites or referrals. */
+  forDrm?: boolean
 }
 
 /**
@@ -68,6 +76,10 @@ export function AccountView({
   projectDetails,
   chat,
   record,
+  card,
+  onSurveyComplete,
+  forOffice = onSurveyComplete !== undefined,
+  forDrm = false,
 }: AccountViewProps) {
   const detail = siteDetail(whole, siteNumber)
   const { account, sites } = detail
@@ -119,27 +131,32 @@ export function AccountView({
         minHeight: tab === 'chats' ? '100%' : undefined,
       }}
     >
-      <AccountHeader
-        account={account}
-        siteNumber={siteNumber}
-        picker={
-          sites.length > 0 && (
-            <SitePicker
-              sites={whole.sites}
-              picked={siteNumber}
-              onPick={(site) =>
-                // Leaving a proposal or order for another site can be undone with Back.
-                void navigate(accountPath(account.accountNumber, tab, several ? site : undefined), {
-                  replace: !record,
-                })
-              }
-              needsYou={(site) => siteNeedsYou(whole, site)}
-            />
-          )
-        }
-        onRequest={setRequesting}
-        onNotBuilt={show}
-      />
+      {card ?? (
+        <AccountHeader
+          account={account}
+          siteNumber={siteNumber}
+          picker={
+            sites.length > 0 && (
+              <SitePicker
+                sites={whole.sites}
+                picked={siteNumber}
+                onPick={(site) =>
+                  // Leaving a proposal or order for another site can be undone with Back.
+                  void navigate(accountPath(account.accountNumber, tab, several ? site : undefined), {
+                    replace: !record,
+                  })
+                }
+                needsYou={(site) => siteNeedsYou(whole, site)}
+              />
+            )
+          }
+          onRequest={setRequesting}
+          onNotBuilt={show}
+          forOffice={forOffice || forDrm}
+          canAddSite={!forDrm}
+          surveyComplete={onSurveyComplete !== undefined}
+        />
+      )}
       <Box
         ref={content}
         sx={{
@@ -178,12 +195,13 @@ export function AccountView({
             detail={detail}
             siteLabel={several ? siteAddress : undefined}
             onAdd={setAdding}
+            canAddReferral={!forDrm}
           />
         ) : (
           <AccountDetailsTab
             detail={detail}
             siteLabel={several ? siteAddress : undefined}
-            onAddSite={() => setRequesting('site')}
+            onAddSite={forDrm ? undefined : () => setRequesting('site')}
             projectDetails={projectDetails}
           />
         )}
@@ -217,6 +235,20 @@ export function AccountView({
           }}
           onClose={() => setRequesting(null)}
         />
+      )}
+      {requesting === 'survey complete' && sites[0] && onSurveyComplete && (
+        <ConfirmDialog
+          title="Site Survey Complete"
+          confirmLabel="Mark Complete"
+          failedMessage="Couldn't mark the survey complete. Check your connection and try again."
+          onConfirm={async () => {
+            await onSurveyComplete({ siteNumber: sites[0].siteNumber })
+            setDone(`Site survey marked complete for ${siteAddress}.`)
+          }}
+          onClose={() => setRequesting(null)}
+        >
+          <Typography>The Account Rep will be told that the survey of {siteAddress} is complete.</Typography>
+        </ConfirmDialog>
       )}
       {requesting === 'site' && (
         <AddSiteDialog

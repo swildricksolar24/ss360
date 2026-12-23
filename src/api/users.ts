@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiCreate, apiGet, apiPost, apiPut } from './client'
-import type { NewUser, PortalUser, UserDetail, UserStatus, UserUpdate } from './types'
+import type { Dealer, DealerDetail, NewUser, PortalUser, UserDetail, UserStatus, UserUpdate } from './types'
 
 export function useUsers() {
   return useQuery({
@@ -12,6 +12,22 @@ export function useUsers() {
 /** An account rep's phone number. Reps are users too. */
 export function useRepPhone(name: string) {
   return useUsers().data?.find((user) => user.name === name)?.phone
+}
+
+/** Everyone who runs a dealership, for the office. */
+export function useDealers() {
+  return useQuery({
+    queryKey: ['users', 'dealers'],
+    queryFn: () => apiGet<Dealer[]>('/dealers'),
+  })
+}
+
+/** One of them, with what is known about the company. */
+export function useDealer(id: string) {
+  return useQuery({
+    queryKey: ['users', 'dealers', id],
+    queryFn: () => apiGet<DealerDetail>(`/dealers/${id}`),
+  })
 }
 
 export function useAddUser() {

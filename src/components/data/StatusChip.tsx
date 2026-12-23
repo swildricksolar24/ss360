@@ -16,7 +16,10 @@ const tones: Record<string, StatusTone> = {
   Paid: 'success',
   Signed: 'success',
   Sold: 'success',
-  Submitted: 'info',
+  'Pending Review': 'info',
+  'Under Review': 'info',
+  New: 'info',
+  Ready: 'success',
   Sent: 'info',
   'In Progress': 'info',
   Requested: 'info',
@@ -26,8 +29,9 @@ const tones: Record<string, StatusTone> = {
   Pending: 'warning',
   'Pending Submission': 'warning',
   'Partially Paid': 'warning',
-  Incomplete: 'warning',
-  'Requires Attention': 'error',
+  'Attention Required': 'error',
+  Rejected: 'error',
+  Hold: 'warning',
   Invalid: 'error',
   Canceled: 'error',
   Lost: 'error',
@@ -44,13 +48,15 @@ const styles: Record<StatusTone, Record<string, string>> = {
 }
 
 export interface StatusChipProps {
-  label: string
+  /** Null, or nothing, shows "--". */
+  label: string | null
   /** Overrides the tone looked up from the label. */
   tone?: StatusTone
 }
 
 /** Round 12 pill chip for a record's status, e.g. "Not Sent" or "Accepted". */
 export function StatusChip({ label, tone }: StatusChipProps) {
+  if (!label) return '--'
   return (
     <Box
       component="span"

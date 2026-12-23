@@ -1,6 +1,7 @@
 import { Navigate, useLocation, useParams, useSearchParams } from 'react-router'
 import { AccountScreen } from './AccountScreen'
-import { tabFor } from './accountTabs'
+import { useRole } from '../auth/signedInUser'
+import { accountTabsFor, tabFor } from './accountTabs'
 
 /**
  * /accounts/:accountNumber/:tab?site=:siteNumber. Older addresses go to their tab; anything else to
@@ -11,7 +12,9 @@ export function AccountPage() {
   const { accountNumber = '', tab: named } = useParams()
   const { search } = useLocation()
   const [params] = useSearchParams()
-  const tab = tabFor(named)
+  const role = useRole()
+  const found = tabFor(named)
+  const tab = accountTabsFor(role).find((t) => t.id === found)?.id
   if (!tab || tab !== named)
     return <Navigate to={`/accounts/${accountNumber}/${tab ?? 'details'}${search}`} replace />
   return (

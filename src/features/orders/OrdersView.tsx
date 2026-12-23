@@ -8,14 +8,18 @@ import {
   inRange,
   PageHeader,
   PageTabs,
-  SelectFilter,
   StatusChip,
   TableLink,
+  useSelectFilters,
   type Column,
   type DateRange,
 } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { orderLinkPath } from '../../lib/paths'
+import type { ProposalOffice } from '../proposals/useProposalOffice'
+import { officeColumns, statusFilters } from './orderColumns'
+import { PendingOrders } from './ProcessorOrdersView'
+import type { OrderOffice } from './useOrderOffice'
 
 /** The number, name and rep, first in both tables. Live calls a submitted order's number its agreement's. */
 const whose = (numberLabel: string): Column<Order>[] => [
@@ -106,10 +110,26 @@ const submittedColumns: Column<Order>[] = [
   },
 ]
 
+const [numberColumn, nameColumn, repColumn, ...submittedDetails] = submittedColumns
+/** Live has the rep before the name for a DRM. */
+const drmSubmittedColumns = [
+  numberColumn,
+  repColumn,
+  { ...nameColumn, defaultFrozen: false },
+  ...submittedDetails,
+  { ...officeColumns.dealer, defaultHidden: true },
+]
+
 type OrdersTab = 'pending' | 'submitted'
 
+export interface OrdersViewProps {
+  orders: Order[]
+  /** For a DRM, who sees several dealers' orders and can act on those still to submit. */
+  drm?: { office: Pick<OrderOffice, 'proposalHistory'>; proposalOffice: ProposalOffice }
+}
+
 /** Orders split into those still to submit and those already submitted. Each has live's own columns. */
-export function OrdersView({ orders }: { orders: Order[] }) {
+export function OrdersView({ orders, drm }: OrdersViewProps) {
   const [tab, setTab] = useState<OrdersTab>('pending')
   const pending = orders.filter((o) => o.orderStatus === 'Pending Submission')
   const submitted = orders.filter((o) => o.orderStatus !== 'Pending Submission')
@@ -125,7 +145,11 @@ export function OrdersView({ orders }: { orders: Order[] }) {
           { value: 'submitted', label: 'Submitted', count: submitted.length },
         ]}
       />
-      {tab === 'pending' ? (
+      {tab === 'submitted' ? (
+        <SubmittedOrders orders={submitted} forDrm={drm !== undefined} />
+      ) : drm ? (
+        <PendingOrders orders={pending} {...drm} forDrm />
+      ) : (
         <DataTable
           key="pending"
           {...shared}
@@ -135,8 +159,6 @@ export function OrdersView({ orders }: { orders: Order[] }) {
           rows={pending}
           initialSort={{ columnId: 'accepted', direction: 'desc' }}
         />
-      ) : (
-        <SubmittedOrders orders={submitted} />
       )}
     </Box>
   )
@@ -149,67 +171,37 @@ const shared = {
   rowLines: 2,
 } as const
 
-const any = 'All'
-/** "All", then every status the orders have. */
-const choices = (statuses: string[]) =>
-  [any, ...[...new Set(statuses)].sort()].map((status) => ({ value: status, label: status }))
+interface SubmittedOrdersProps {
+  orders: Order[]
+  forDrm: boolean
+}
 
 /** With live's four filters: each status, and when the order was submitted. */
-function SubmittedOrders({ orders }: { orders: Order[] }) {
-  const [status, setStatus] = useState(any)
-  const [documents, setDocuments] = useState(any)
-  const [engineering, setEngineering] = useState(any)
+function SubmittedOrders({ orders, forDrm }: SubmittedOrdersProps) {
   const [range, setRange] = useState<DateRange>(emptyRange)
-  const is = (picked: string, value: string) => picked === any || picked === value
-  const rows = orders.filter(
-    (o) =>
-      is(status, o.orderStatus) &&
-      is(documents, o.documentStatus) &&
-      is(engineering, o.engineeringStatus) &&
-      inRange(o.submittedOn, range),
+  const picks = useSelectFilters(
+    orders,
+    forDrm ? [...statusFilters, { label: 'Dealer', value: (o: Order) => o.dealer }] : statusFilters,
   )
   return (
     <DataTable
       {...shared}
-      tableId="orders-submitted"
+      tableId={forDrm ? 'drm-orders-submitted' : 'orders-submitted'}
       label="Submitted orders"
-      columns={submittedColumns}
-      rows={rows}
+      columns={forDrm ? drmSubmittedColumns : submittedColumns}
+      rows={picks.rows.filter((o) => inRange(o.submittedOn, range))}
       allRows={orders}
       shortSearch
       initialSort={{ columnId: 'submitted', direction: 'desc' }}
       filters={
         <>
-          <SelectFilter
-            label="Order"
-            value={status}
-            options={choices(orders.map((o) => o.orderStatus))}
-            onChange={setStatus}
-          />
-          <SelectFilter
-            label="Document"
-            value={documents}
-            options={choices(orders.map((o) => o.documentStatus))}
-            onChange={setDocuments}
-          />
-          <SelectFilter
-            label="Engineering"
-            value={engineering}
-            options={choices(orders.map((o) => o.engineeringStatus))}
-            onChange={setEngineering}
-          />
+          {picks.filters}
           <DateRangeFilter label="Submitted" value={range} onChange={setRange} />
         </>
       }
-      filtersActive={
-        [status, documents, engineering].some((picked) => picked !== any) ||
-        range.from !== '' ||
-        range.to !== ''
-      }
+      filtersActive={picks.active || range.from !== '' || range.to !== ''}
       onClearFilters={() => {
-        setStatus(any)
-        setDocuments(any)
-        setEngineering(any)
+        picks.clear()
         setRange(emptyRange)
       }}
     />

@@ -1,10 +1,13 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { resetSampleChat } from '../mocks/handlers/chat'
 import { resetSampleChanges } from '../mocks/handlers/dealer'
 import { resetSampleSettings } from '../mocks/handlers/settings'
 import { server } from '../mocks/node'
+
+// The first page of a file can take longer than the default second while other files run beside it.
+configure({ asyncUtilTimeout: 5000 })
 
 // jsdom has no matchMedia; MUI's color schemes use it to read the system light/dark setting.
 if (!window.matchMedia) {

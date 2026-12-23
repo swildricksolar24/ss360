@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderRoute } from '../test/renderRoute'
-import { sections } from './navigation'
+import { sectionsFor } from './navigation'
 
 describe('app routes', () => {
   it('opens on the login form', () => {
@@ -14,7 +14,11 @@ describe('app routes', () => {
   it('shows the Dealer sidebar and highlights the current section', async () => {
     renderRoute('/orders')
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    for (const s of sections) expect(nav).toHaveTextContent(s.label)
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(sectionsFor('Dealer').map((s) => s.label))
     expect(within(nav).getByRole('link', { name: 'Orders' })).toHaveClass('active')
     expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument()
   })

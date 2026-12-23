@@ -1,7 +1,9 @@
 import Box from '@mui/material/Box'
 import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import type { Site, SiteType } from '../../api/types'
 import {
+  ActionsMenu,
   DataTable,
   PageHeader,
   SelectFilter,
@@ -86,8 +88,25 @@ const typeOptions = [
   { value: 'Commercial', label: 'Commercial' },
 ] as const
 
+/** Live's order for the office, with its short words for the type. */
+const officeColumns: Column<Site>[] = (
+  ['number', 'name', 'address', 'status', 'rep', 'type', 'modified'] as const
+).map((id) => {
+  const column = columns.find((c) => c.id === id)!
+  return id === 'type'
+    ? { ...column, width: 80, render: (s) => (s.type === 'Commercial' ? 'COM' : 'RES') }
+    : column
+})
+
+export interface SitesViewProps {
+  sites: Site[]
+  /** What the office can do from the list. Without it there is no row menu. */
+  office?: { updateStatus: (site: Site) => void; remove: (site: Site) => void }
+}
+
 /** Every install site, across all accounts. */
-export function SitesView({ sites }: { sites: Site[] }) {
+export function SitesView({ sites, office }: SitesViewProps) {
+  const navigate = useNavigate()
   const [type, setType] = useState<TypeFilter>('all')
   const rows = sites.filter((s) => type === 'all' || s.type === type)
   return (
@@ -95,10 +114,29 @@ export function SitesView({ sites }: { sites: Site[] }) {
       <PageHeader title="Sites" count={sites.length} />
       <DataTable
         label="Sites"
-        columns={columns}
+        columns={office ? officeColumns : columns}
+        rowActions={
+          office && {
+            width: 56,
+            render: (s) => (
+              <ActionsMenu
+                dots
+                label={`Actions for ${s.siteNumber}`}
+                actions={[
+                  {
+                    label: 'View',
+                    onSelect: () => void navigate(accountPath(s.accountNumber, 'details', s.siteNumber)),
+                  },
+                  { label: 'Update Site Status', onSelect: () => office.updateStatus(s) },
+                  { label: 'Delete', onSelect: () => office.remove(s) },
+                ]}
+              />
+            ),
+          }
+        }
         rows={rows}
         allRows={sites}
-        tableId="sites"
+        tableId={office ? 'office-sites' : 'sites'}
         getRowId={(s) => s.siteNumber}
         searchText={(s) => `${s.siteNumber} ${s.name} ${s.address} ${s.accountRep}`}
         searchPlaceholder="Search name, address or #"

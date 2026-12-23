@@ -19,6 +19,7 @@ import { useId, useState } from 'react'
 import type { Account, PortalUser } from '../../api/types'
 import { StatusChip } from '../../components/data'
 import { FieldError } from '../../components/form/FieldError'
+import { layout } from '../../theme'
 import { AccountNames } from './AccountNames'
 import { countAccounts } from './countAccounts'
 
@@ -87,7 +88,7 @@ export function TransferDialog({ accounts, users, onConfirm, onClose }: Transfer
             Couldn't load the users.
           </Alert>
         ) : !users.data ? (
-          <Box role="status" sx={{ display: 'grid', placeItems: 'center', height: 240 }}>
+          <Box role="status" sx={{ display: 'grid', placeItems: 'center', height: layout.pickListHeight }}>
             <CircularProgress color="secondary" aria-label="Loading users" />
           </Box>
         ) : (
@@ -122,7 +123,7 @@ export function TransferDialog({ accounts, users, onConfirm, onClose }: Transfer
               }}
               // A set height, so the window doesn't jump while searching.
               sx={{
-                height: 240,
+                height: layout.pickListHeight,
                 overflowY: 'auto',
                 flexWrap: 'nowrap',
                 border: 1,

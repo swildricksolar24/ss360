@@ -19,13 +19,25 @@ export const proposalPath = ({
   proposalNumber: string
 }) => `/accounts/${accountNumber}/proposals/${proposalNumber}`
 
-export type OrderTab = 'commission' | 'overview' | 'checklist' | 'project'
+export type OrderTab = 'commission' | 'overview' | 'proposal' | 'checklist' | 'accounting' | 'project'
 
 /** A submitted order, inside its account, at one of its tabs. */
 export const orderPath = (
   { accountNumber, proposalNumber }: { accountNumber: string; proposalNumber: string },
   tab: OrderTab = 'overview',
 ) => `/accounts/${accountNumber}/orders/${proposalNumber}/${tab}`
+
+/** A design request's window, on the office's Request page. */
+export const requestPath = (requestNumber: string) => `/requests?request=${encodeURIComponent(requestNumber)}`
+
+/** A dealer's User Details, for the office. */
+export const dealerPath = (userId: string) => `/users/${userId}`
+
+/** One person's conversation, on the office's Chat page. */
+export const chatPath = (personId: string) => `/chat?person=${encodeURIComponent(personId)}`
+
+/** A message sent to several people, or without an id the one being written. */
+export const campaignPath = (id = 'new') => `/chat?campaign=${encodeURIComponent(id)}`
 
 /** An order still to submit, inside its account. */
 export const pendingOrderPath = ({

@@ -11,7 +11,7 @@ import { OrderCommissionTab } from './OrderCommissionTab'
 import { OrderHeading } from './OrderHeading'
 import { OrderOverview } from './OrderOverview'
 import { OrderProject } from './OrderProject'
-import { orderTabs } from './orderTabs'
+import { orderTabsFor } from './orderTabs'
 
 export interface OrderViewProps {
   detail: OrderDetail
@@ -30,7 +30,7 @@ export function OrderView({ detail, saved, tab, onTab, onRefresh }: OrderViewPro
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0 }}>
       <OrderHeading order={order} />
-      {order.orderStatus === 'Requires Attention' && (
+      {order.orderStatus === 'Attention Required' && (
         <Card
           component="section"
           aria-label="Next step"
@@ -57,10 +57,10 @@ export function OrderView({ detail, saved, tab, onTab, onRefresh }: OrderViewPro
           </Button>
         </Card>
       )}
-      <PageTabs label="Order" tabs={orderTabs} value={tab} onChange={onTab} />
+      <PageTabs label="Order" tabs={orderTabsFor('Dealer')} value={tab} onChange={onTab} />
       {tab === 'commission' && <OrderCommissionTab detail={detail} />}
       {tab === 'overview' && <OrderOverview detail={detail} saved={saved} />}
-      {tab === 'checklist' && <OrderChecklist review={detail.review} />}
+      {tab === 'checklist' && <OrderChecklist review={detail.review} financed={detail.financed} />}
       {tab === 'project' && <OrderProject detail={detail} onRefresh={onRefresh} />}
     </Box>
   )

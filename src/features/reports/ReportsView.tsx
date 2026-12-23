@@ -10,7 +10,16 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { useMemo, useState } from 'react'
 import type { SalesReport, SalesReportRow } from '../../api/types'
-import { DataTable, PageHeader, StatCard, TableButton, TableLink, type Column } from '../../components/data'
+import {
+  DataTable,
+  PageHeader,
+  StatCard,
+  TableButton,
+  TableLink,
+  useSelectFilters,
+  type Column,
+  type FilterField,
+} from '../../components/data'
 import { formatDate, formatDollars, formatKw } from '../../lib/format'
 import { proposalPath } from '../../lib/paths'
 import { motion, radius } from '../../theme'
@@ -129,16 +138,34 @@ const monthColumns = (openMonth: (month: string) => void): Column<MonthSummary>[
   ].map((c) => ({ ...c, sortValue: undefined })),
 ]
 
+/** The ones live shows the office. */
+const officeIds = ['project', 'ec', 'approved', 'markup', 'backCharge', 'netCommission', 'paid', 'pending']
+const officeColumns = projectColumns.filter((c) => officeIds.includes(c.id))
+const officeFilters: FilterField<SalesReportRow>[] = [
+  { label: 'Dealer', value: (r) => r.dealer },
+  { label: 'Energy Consultant', value: (r) => r.energyConsultant },
+]
+
 type Period = 'monthly' | 'annually'
+
+export interface ReportsViewProps {
+  report: SalesReport
+  initialMonth?: string
+  /** Every dealer's projects, to narrow down by dealer and consultant. */
+  forOffice?: boolean
+  /** Like the office's, with the dealer's columns, for a DRM. */
+  forDrm?: boolean
+}
 
 /** "Generate Sales Report": pick a month or a year, see totals and the detail table, print it. */
 export function ReportsView({
-  report: { projects, bonusTiers },
+  report: { projects: all, bonusTiers },
   initialMonth = '2026-12',
-}: {
-  report: SalesReport
-  initialMonth?: string
-}) {
+  forOffice = false,
+  forDrm = false,
+}: ReportsViewProps) {
+  const picks = useSelectFilters(all, officeFilters)
+  const projects = forOffice ? picks.rows : all
   const [period, setPeriod] = useState<Period>('monthly')
   const [month, setMonth] = useState(initialMonth)
   const [year, setYear] = useState(initialMonth.slice(0, 4))
@@ -177,6 +204,7 @@ export function ReportsView({
         <Typography variant="h3" component="h2" sx={{ mr: 'auto' }}>
           Generate Sales Report
         </Typography>
+        {forOffice && picks.filters}
         <ToggleButtonGroup
           exclusive
           size="small"
@@ -256,9 +284,9 @@ export function ReportsView({
         <DataTable
           key={month}
           label="Sales report details"
-          columns={projectColumns}
+          columns={forOffice && !forDrm ? officeColumns : projectColumns}
           rows={inPeriod}
-          tableId="sales-report-monthly"
+          tableId={forOffice && !forDrm ? 'office-sales-report' : 'sales-report-monthly'}
           getRowId={(r) => r.proposalNumber}
           rowLabel={(r) => `${r.proposalNumber}, ${r.name}`}
           searchText={(r) =>

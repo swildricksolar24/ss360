@@ -23,7 +23,8 @@ export interface AccountDetailsTabProps {
   detail: AccountDetail
   /** Which site this is about, for accounts with several. */
   siteLabel?: string
-  onAddSite: () => void
+  /** Left out for someone who can't add sites. */
+  onAddSite?: () => void
   /** The site's own card and the cards with everything on file for it. */
   projectDetails: (site: Site, siteLabel?: string) => ReactNode
 }
@@ -73,13 +74,13 @@ export function AccountDetailsTab({ detail, siteLabel, onAddSite, projectDetails
               {next.action.label}
             </Button>
           )}
-          {next.action?.form && (
+          {next.action?.form && (sites.length > 0 || onAddSite) && (
             <Button
               variant="contained"
               onClick={() =>
                 sites.length
                   ? void navigate(newProposalPath(account.accountNumber, sites[0].siteNumber))
-                  : onAddSite()
+                  : onAddSite?.()
               }
             >
               {next.action.label}

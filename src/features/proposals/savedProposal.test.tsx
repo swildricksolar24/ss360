@@ -18,8 +18,8 @@ const sample = (test: (p: Proposal) => boolean) => proposals.find(test)!
 const created = sample((p) => p.status === 'Created' && p.type === 'Solar')
 const accepted = sample((p) => p.proposalNumber === '130-0030-02-01')
 const canceled = sample((p) => p.status === 'Canceled')
-const submitted = sample((p) => p.orderStatus === 'Submitted')
-const flagged = sample((p) => p.orderStatus === 'Requires Attention')
+const submitted = sample((p) => p.orderStatus === 'Under Review')
+const flagged = sample((p) => p.orderStatus === 'Attention Required')
 
 const pageOf = (p: Proposal) => `/accounts/${p.accountNumber}/proposals/${p.proposalNumber}`
 async function open(p: Proposal) {
@@ -208,7 +208,7 @@ describe('Saved proposal', () => {
     expect(step().getByText('The order needs changes')).toBeInTheDocument()
     await userEvent.click(footer().getByRole('button', { name: 'Submit Order' }))
     await confirm('Submit this order?', 'Submit Order')
-    expect((await savedNow(flagged)).proposal.orderStatus).toBe('Submitted')
+    expect((await savedNow(flagged)).proposal.orderStatus).toBe('Under Review')
   })
 
   it('uploads order documents, and asks for at least one file', async () => {

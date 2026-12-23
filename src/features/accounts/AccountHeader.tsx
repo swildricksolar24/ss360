@@ -14,7 +14,7 @@ import { accountCard, accountCardPadding } from './accountCard'
 /** Request forms still to be rebuilt. */
 const comingRequests = ['STF Credit Check']
 
-export type AccountRequest = 'design' | 'survey' | 'site'
+export type AccountRequest = 'design' | 'survey' | 'survey complete' | 'site'
 
 export interface AccountHeaderProps {
   account: Account
@@ -25,10 +25,25 @@ export interface AccountHeaderProps {
   /** Opens one of the forms. */
   onRequest: (request: AccountRequest) => void
   onNotBuilt: (form: string) => void
+  /** Live's buttons for the office and the DRM, who don't send design requests. */
+  forOffice?: boolean
+  /** Whether they may add a site. On live a DRM sees the button, switched off. */
+  canAddSite?: boolean
+  /** Adds the office's Site Survey Complete. */
+  surveyComplete?: boolean
 }
 
 /** The card at the top of the account page: who it is, which property, and what can be started from here. */
-export function AccountHeader({ account, siteNumber, picker, onRequest, onNotBuilt }: AccountHeaderProps) {
+export function AccountHeader({
+  account,
+  siteNumber,
+  picker,
+  onRequest,
+  onNotBuilt,
+  forOffice = false,
+  surveyComplete = false,
+  canAddSite = true,
+}: AccountHeaderProps) {
   return (
     <Box
       component="header"
@@ -108,26 +123,46 @@ export function AccountHeader({ account, siteNumber, picker, onRequest, onNotBui
           >
             Add Proposal
           </Button>
-          <Button size="small" variant="contained" startIcon={<Add />} onClick={() => onRequest('site')}>
+          <Button
+            size="small"
+            variant="contained"
+            startIcon={<Add />}
+            disabled={!canAddSite}
+            onClick={() => onRequest('site')}
+          >
             Add Site
           </Button>
         </Box>
-        <Button
-          size="small"
-          variant="outlined"
-          href={designStudioUrl}
-          target="_blank"
-          rel="noopener"
-          endIcon={<OpenInNew titleAccess="(opens in a new tab)" />}
-        >
-          Design Studio
-        </Button>
-        <Button size="small" variant="outlined" disabled={!siteNumber} onClick={() => onRequest('design')}>
-          Design Request
-        </Button>
+        {!forOffice && (
+          <Button
+            size="small"
+            variant="outlined"
+            href={designStudioUrl}
+            target="_blank"
+            rel="noopener"
+            endIcon={<OpenInNew titleAccess="(opens in a new tab)" />}
+          >
+            Design Studio
+          </Button>
+        )}
+        {!forOffice && (
+          <Button size="small" variant="outlined" disabled={!siteNumber} onClick={() => onRequest('design')}>
+            Design Request
+          </Button>
+        )}
         <Button size="small" variant="outlined" disabled={!siteNumber} onClick={() => onRequest('survey')}>
           Survey Request
         </Button>
+        {surveyComplete && (
+          <Button
+            size="small"
+            variant="outlined"
+            disabled={!siteNumber}
+            onClick={() => onRequest('survey complete')}
+          >
+            Site Survey Complete
+          </Button>
+        )}
         {comingRequests.map((f) => (
           <Button key={f} size="small" variant="outlined" onClick={() => onNotBuilt(f)}>
             {f}
