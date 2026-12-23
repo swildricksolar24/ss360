@@ -2,7 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, screen, userEvent } from 'storybook/test'
 import type { Proposal, SavedProposal } from '../../api/types'
 import { accountDetail, proposals } from '../../mocks/data/dealer'
+import { detailsFromSite } from '../../mocks/data/projectDetails'
+import { proposalCatalog } from '../../mocks/data/proposalCatalog'
 import { findProposal } from '../../mocks/data/proposalStore'
+import { dealerInfo, standardSystemSettings, systemChoices, systemSettings } from '../../mocks/data/settings'
+import { InsideAccount } from '../../test/InsideAccount'
 import { withLeaveRouter } from '../../test/withRouter'
 import { SavedProposalView } from './SavedProposalView'
 
@@ -19,9 +23,15 @@ function sample(test: (p: Proposal) => boolean, change: Partial<SavedProposal> =
 }
 const created = sample((p) => p.status === 'Created' && p.type === 'Solar')
 const unchanged = async () => created.saved
+const setup = {
+  catalog: proposalCatalog,
+  system: { saved: systemSettings, standard: standardSystemSettings, choices: systemChoices },
+  dealer: dealerInfo,
+  details: detailsFromSite(created.site),
+}
 
 /**
- * A saved proposal's own page (live: /manageSalesProposal/…/proposal/:id). The card at the top says what to
+ * A saved proposal, which opens inside its account (live: /manageSalesProposal/…/proposal/:id). The card at the top says what to
  * do next. Prices, rates and plans are made up.
  */
 const meta = {
@@ -30,9 +40,14 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     ...created,
+    repPhone: '(602) 555-0100',
+    loadSetup: async () => setup,
     actions: {
       saveContent: unchanged,
+      addNote: unchanged,
       generatePlans: unchanged,
+      changePlan: unchanged,
+      removePlan: unchanged,
       sendPlan: unchanged,
       acceptPlan: unchanged,
       sendDocument: unchanged,
@@ -41,8 +56,6 @@ const meta = {
       submitOrder: unchanged,
       cancel: unchanged,
     },
-    onDesignRequest: async () => {},
-    onSurveyRequest: async () => {},
   },
   decorators: [withLeaveRouter],
 } satisfies Meta<typeof SavedProposalView>
@@ -50,6 +63,18 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+/** The same order still to submit, as it shows inside its account, under Orders. */
+export const OrderToSubmit: Story = {
+  args: { ...sample((p) => p.orderStatus === 'Pending Submission'), asOrder: true },
+}
+/** As it is on the page: under the account's own card. */
+export const InsideItsAccount: Story = {
+  render: (args) => (
+    <InsideAccount {...args.saved.proposal} tab="proposals">
+      <SavedProposalView {...args} />
+    </InsideAccount>
+  ),
+}
 /** Four plans to compare. */
 export const Created: Story = {}
 export const Draft: Story = {
@@ -73,6 +98,21 @@ export const AcceptFailed: Story = {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Accept Proposal' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Accept' }))
     await expect(await screen.findByText(/Couldn't accept the plan/)).toBeInTheDocument()
+  },
+}
+/** The pencil and buttons on each card open just that part of the form. */
+export const EditingACard: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Array' }))
+    await expect(await screen.findByRole('dialog', { name: 'System' })).toBeInTheDocument()
+  },
+}
+/** Another lender's plan in place of one. */
+export const ChangingAPlan: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Plan B' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Change Plan' }))
+    await expect(await screen.findByRole('dialog', { name: 'Change Plan B' })).toBeInTheDocument()
   },
 }
 export const Upload: Story = {

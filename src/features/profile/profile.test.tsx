@@ -50,13 +50,11 @@ describe('profile menu', () => {
     expect(screen.getByRole('button', { name: 'Your profile' })).toHaveFocus()
   })
 
-  it('closes with Escape and says when a page is still to come', async () => {
+  it('closes with Escape and returns to the button', async () => {
     renderRoute('/orders')
     await openMenu()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Your profile' })).toHaveFocus()
-    await pick('Support')
-    expect(await screen.findByText(/"Support" is being rebuilt/)).toBeInTheDocument()
   })
 })

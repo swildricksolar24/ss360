@@ -4,6 +4,7 @@ import type { AgreementSigner, ProjectDetails } from '../../api/types'
 import { formatCurrency, formatNumber } from '../../lib/format'
 import { columnTotal, monthKwh, toEntries } from '../sites/monthlyUsage'
 import type { Signee } from '../sites/signees'
+import { layout } from '../../theme'
 import { AccountSection, Facts } from './AccountSection'
 
 /** A number with its unit, or nothing when it wasn't given. */
@@ -29,13 +30,13 @@ function usageFacts(details: ProjectDetails): { bill: string; usage: string } {
   return { bill, usage: monthly ? `${formatNumber(usageKwh)} kWh a month, ${yearly}` : yearly }
 }
 
-/** Two cards side by side where there's room. */
+/** Two cards side by side where there's room, which depends on the menus as well as the screen. */
 const Pair = ({ children }: { children: ReactNode }) => (
   <Box
     sx={{
       display: 'grid',
       gap: { xs: 2, lg: 3 },
-      gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+      gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
     }}
   >
     {children}
@@ -48,8 +49,8 @@ export interface ProjectDetailsCardsProps {
 }
 
 /**
- * What is on file for one site, in the live portal's Details cards and order. Changing any of it
- * happens on Project Details, behind "Edit details".
+ * What is on file for one site, in the live portal's Details cards and order, laid out like the form. Its address is on
+ * <SiteCard>. "Edit details" swaps these cards for <ProjectDetailsForm>.
  */
 export function ProjectDetailsCards({ details: d, signees }: ProjectDetailsCardsProps) {
   const { bill, usage } = usageFacts(d)
@@ -71,56 +72,43 @@ export function ProjectDetailsCards({ details: d, signees }: ProjectDetailsCards
   }
   return (
     <>
-      <AccountSection title="Site Address">
-        <Facts
-          items={[
-            ['Site Name', d.siteName],
-            ['Address', d.address],
-            ['Unit #', d.unit],
-            ['City', d.city],
-            ['State', d.state],
-            ['Zip', d.zip],
-            ['County', d.county],
-            ['AHJ (permit office)', d.ahj],
-          ]}
-        />
-      </AccountSection>
       <AccountSection title="Utility">
         <Facts
+          columns={2}
+          required={['Utility', 'Rate Plan']}
           items={[
             ['Utility', d.utility],
             ['Rate Plan', d.ratePlan],
+            ['Account #', d.utilityAccount],
+            ['Meter #', d.meterNumber],
             ['Energy Bill', bill],
             ['Usage', usage],
             ['Desired Offset', withUnit(d.desiredOffset, '%')],
             ['Demand', withUnit(d.demandKw, ' kW')],
-            ['Account #', d.utilityAccount],
-            ['Meter #', d.meterNumber],
           ]}
         />
       </AccountSection>
-      <Pair>
-        <AccountSection title="MSP + Install Type">
-          <Facts
-            columns={2}
-            items={[
-              ['Service Rating', `${d.mainService.serviceRating} AMP`],
-              ['Main Breaker', `${d.mainService.mainBreaker} AMP`],
-              ['Busbar Rating', `${d.mainService.busbarRating} AMP`],
-              ['Install Type', d.installType],
-            ]}
-          />
-        </AccountSection>
-        <AccountSection title="HOA Details">
-          <Facts
-            columns={2}
-            items={[
-              ['Is there an HOA?', d.hasHoa === null ? '' : d.hasHoa ? 'Yes' : 'No'],
-              ...(d.hasHoa ? [['Community Name', d.hoaCommunity] as [string, string]] : []),
-            ]}
-          />
-        </AccountSection>
-      </Pair>
+      <AccountSection title="MSP + Install Type">
+        <Facts
+          columns={2}
+          required={['Service Rating']}
+          items={[
+            ['Service Rating', `${d.mainService.serviceRating} AMP`],
+            ['Main Breaker', `${d.mainService.mainBreaker} AMP`],
+            ['Busbar Rating', `${d.mainService.busbarRating} AMP`],
+            ['Install Type', d.installType],
+          ]}
+        />
+      </AccountSection>
+      <AccountSection title="HOA Details">
+        <Facts
+          columns={2}
+          items={[
+            ['Is there an HOA?', d.hasHoa === null ? '' : d.hasHoa ? 'Yes' : 'No'],
+            ...(d.hasHoa ? [['Community Name', d.hoaCommunity] as [string, string]] : []),
+          ]}
+        />
+      </AccountSection>
       <Pair>
         {agreement('Installation Agreement', d.installationAgreement)}
         {agreement('Utility Packet Agreement', d.utilityPacket)}

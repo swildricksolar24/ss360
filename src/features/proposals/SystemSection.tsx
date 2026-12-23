@@ -12,7 +12,8 @@ import { installTypes } from '../sites/installTypes'
 import {
   assembliesFor,
   changeMaker,
-  nextId,
+  withArrayCopy,
+  withNewArray,
   type ArrayRow,
   type ProposalErrors,
   type ProposalForm,
@@ -36,6 +37,8 @@ export interface SystemSectionProps {
   /** e.g. "About 20 panels (8.2 kW) would cover…", when there is enough to go on. */
   recommendation?: string
   hideCosts: boolean
+  /** 3 in a window. */
+  headingLevel?: 2 | 3
 }
 
 /** Panels, inverter, and the arrays: one group of fields for each roof face or ground mount. */
@@ -50,30 +53,17 @@ export function SystemSection({
   startInstallType,
   recommendation,
   hideCosts,
+  headingLevel,
 }: SystemSectionProps) {
   const { arrays } = form
   const assemblies = assembliesFor(choices, form)
   const set = (update: Partial<ProposalForm>) => onChange({ ...form, ...update })
 
   const addArray = () =>
-    set({
-      arrays: [
-        ...arrays,
-        {
-          id: nextId(arrays),
-          assembly:
-            arrays.at(-1)?.assembly ??
-            (assemblies.includes(startAssembly) ? startAssembly : (assemblies[0] ?? '')),
-          installType: arrays.at(-1)?.installType ?? startInstallType,
-          azimuth: '270',
-          pitch: '20',
-          qty: '',
-        },
-      ],
-    })
+    onChange(withNewArray(form, choices, { assembly: startAssembly, installType: startInstallType }))
 
   return (
-    <FormSection title="System" description={recommendation}>
+    <FormSection title="System" description={recommendation} headingLevel={headingLevel}>
       <FieldGrid columns={2}>
         <SelectField
           label="Panel Manufacturer"
@@ -133,7 +123,7 @@ export function SystemSection({
           onChange={(update) =>
             set({ arrays: arrays.map((r) => (r.id === row.id ? { ...r, ...update } : r)) })
           }
-          onCopy={() => set({ arrays: arrays.toSpliced(i + 1, 0, { ...row, id: nextId(arrays) }) })}
+          onCopy={() => onChange(withArrayCopy(form, i))}
           onRemove={() => set({ arrays: arrays.filter((r) => r.id !== row.id) })}
         />
       ))}

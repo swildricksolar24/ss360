@@ -177,6 +177,8 @@ export const textStyle = {
   chip: { fontSize: 12.5, fontWeight: 600, lineHeight: '20px' },
   /** Not in Round 12: the number in a notification badge. */
   badge: { fontSize: 11.5, fontWeight: 700, lineHeight: 1 },
+  /** Not in Round 12: the same, in the corner of an icon. */
+  badgeSmall: { fontSize: 10, fontWeight: 700, lineHeight: 1 },
   button: { fontSize: 14.5, fontWeight: 500, lineHeight: 1.2 },
 } as const
 
@@ -184,7 +186,11 @@ export const textStyle = {
 export const radius = { control: 8, card: 10, pill: 999 } as const
 
 /** Round 12 cards are flat (border only); only the slide-in panel casts a shadow. */
-export const shadow = { panel: '-16px 0 48px rgba(17, 21, 27, 0.14)' } as const
+export const shadow = {
+  panel: '-16px 0 48px rgba(17, 21, 27, 0.14)',
+  /** Not in Round 12: the chat window, which floats over the page. */
+  floating: '0 12px 40px rgba(17, 21, 27, 0.22)',
+} as const
 
 /** Control sizes from Round 12: 44px touch targets, 48px inputs. */
 export const size = {
@@ -195,8 +201,9 @@ export const size = {
   tableRow: 40,
   tableRowTwoLines: 60,
   tableRowThreeLines: 80,
-  /** Not in Round 12: a tab's count, as a notification badge. */
+  /** Not in Round 12: a menu item's count, as a notification badge. Small is for an icon's corner. */
   countBadge: 20,
+  countBadgeSmall: 16,
   /** Not in Round 12: a person's photo or a logo on a settings form. */
   photo: 88,
   logoPreviewWidth: 280,
@@ -210,14 +217,41 @@ export const size = {
   coverTile: 200,
   /** Not in Round 12: a box for "how many" in a row. */
   quantity: 112,
+  /** Not in Round 12: one solar panel in a proposal's drawing of its design. */
+  solarPanel: 12,
 } as const
 
 export const layout = {
   topBarHeight: 60,
   sideNavWidth: 216,
   sideNavCollapsedWidth: 72,
-  /** Not in Round 12: the Manage Columns panel. */
+  /** Not in Round 12: an account's own menu, beside its page. */
+  accountMenuWidth: 200,
+  /** Not in Round 12: cards that sit side by side stack when they would be narrower than this. */
+  pairedCardMinWidth: 400,
+  /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */
+  proposalTwoColumns: 560,
+  proposalThreeColumns: 840,
+  /** From this window width the plans fit side by side. Below it each is a card. */
+  planColumns: 1000,
+  /** Not in Round 12: a phase on an order's page. Four fit side by side on a wide screen. */
+  phaseMinWidth: 260,
+  /** Not in Round 12: the Manage Columns and Support panels. */
   sidePanelWidth: 360,
+  /** Not in Round 12: the chat window. The width, both heights and the gaps to the screen's edges are the live portal's. */
+  chatWidth: 455,
+  chatHeight: 500,
+  /** Not in Round 12: the least a site's chat takes on the account page, so it fits under the top card. */
+  siteChatMinHeight: 380,
+  /** Not in Round 12: the search box of a chat that is part of a page. */
+  chatSearchMaxWidth: 320,
+  chatRight: 20,
+  chatBottom: 10,
+  /** Not in Round 12: a picture, video or recording in a chat message. */
+  chatPictureWidth: 260,
+  chatPictureHeight: 160,
+  /** Not in Round 12: a screenshot or recording on the Report an Issue form. */
+  capturePreviewMaxHeight: 220,
   /** Not in Round 12: the dropdown that switches an account's sites. */
   sitePickerMaxWidth: 520,
   /** Not in Round 12: its list, about four sites, before it scrolls. */

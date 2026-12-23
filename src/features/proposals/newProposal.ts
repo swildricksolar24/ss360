@@ -13,6 +13,13 @@ import { parseNumber } from '../../lib/parseNumber'
 export type Quantities = Record<string, string>
 export const itemLists = ['batteries', 'adders', 'mainService'] as const
 export type ItemList = (typeof itemLists)[number]
+export const listTitles: Record<ItemList, string> = {
+  batteries: 'Battery',
+  adders: 'Adders',
+  mainService: 'Main Service',
+}
+/** How long each warranty lasts. */
+export const warrantyYears = { panel: 25, inverter: 10, battery: 10, roof: 10, workmanship: 10, racking: 25 }
 
 export interface ArrayRow {
   id: number
@@ -146,6 +153,37 @@ export const nextId = (rows: { id: number }[]) => Math.max(0, ...rows.map((r) =>
 /** Picked items with how many of each, in the catalog's order. */
 export const pickedItems = (items: CatalogItem[], picked: Quantities) =>
   items.filter((i) => i.id in picked).map((item) => ({ item, qty: Number(picked[item.id]) }))
+
+/** With one more array, starting like the last one. */
+export function withNewArray(
+  form: ProposalForm,
+  choices: SystemChoices,
+  start: { assembly: string; installType: string },
+): ProposalForm {
+  const { arrays } = form
+  const assemblies = assembliesFor(choices, form)
+  const row: ArrayRow = {
+    id: nextId(arrays),
+    assembly:
+      arrays.at(-1)?.assembly ??
+      (assemblies.includes(start.assembly) ? start.assembly : (assemblies[0] ?? '')),
+    installType: arrays.at(-1)?.installType ?? start.installType,
+    azimuth: '270',
+    pitch: '20',
+    qty: '',
+  }
+  return { ...form, arrays: [...arrays, row] }
+}
+/** With a copy of an array right after it. */
+export const withArrayCopy = (form: ProposalForm, index: number): ProposalForm => ({
+  ...form,
+  arrays: form.arrays.toSpliced(index + 1, 0, { ...form.arrays[index], id: nextId(form.arrays) }),
+})
+
+export const warrantyTypes: { value: WarrantyType; label: string }[] = [
+  { value: 'Standard', label: 'Standard' },
+  { value: 'Extended', label: 'Extended' },
+]
 
 export type RowErrors = Partial<Record<keyof ArrayRow, string>>
 export interface ProposalErrors extends Partial<Record<Amount, string>> {

@@ -15,7 +15,7 @@ import {
   type DateRange,
 } from '../../components/data'
 import { formatCurrency, formatDate } from '../../lib/format'
-import { proposalPath } from '../../lib/paths'
+import { orderPath } from '../../lib/paths'
 
 const money = (
   value: (row: Commission) => number,
@@ -26,13 +26,13 @@ const money = (
   align: 'right',
 })
 
-/** The first two columns of both tables, as on Accounts. The number opens the proposal it came from. */
+/** The first two columns of both tables, as on Accounts. The number opens the order's commission. */
 const agreementColumns = <T extends Commission | CommissionEntry>(): Column<T>[] => [
   {
     id: 'agreement',
     label: 'Agreement #',
     width: 132,
-    render: (row) => <TableLink to={proposalPath(row)}>{row.agreementNumber}</TableLink>,
+    render: (row) => <TableLink to={orderPath(row, 'commission')}>{row.agreementNumber}</TableLink>,
     sortValue: (row) => row.agreementNumber,
     defaultFrozen: true,
   },

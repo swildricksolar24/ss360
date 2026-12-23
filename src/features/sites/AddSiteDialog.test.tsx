@@ -5,6 +5,7 @@ import type { FindUtilities } from '../../api/sites'
 import { Providers } from '../../app/providers'
 import { accounts, sites } from '../../mocks/data/dealer'
 import { utilitiesFor } from '../../mocks/data/utilities'
+import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { AddSiteDialog } from './AddSiteDialog'
 
@@ -154,12 +155,15 @@ describe('Add New Site', () => {
     await userEvent.click(picker)
     expect(screen.getAllByRole('option')).toHaveLength(2)
     await userEvent.keyboard('{Escape}')
-    expect(screen.getByRole('region', { name: /^Site 410 Palo Verde Ln/ })).toHaveTextContent(added)
-    expect(await screen.findByRole('region', { name: 'Site Address' })).toHaveTextContent(
-      /Address410 Palo Verde LnUnit #4CityTempeStateArizonaZip85282/,
+    const card = screen.getByRole('region', { name: /^Site address 410 Palo Verde Ln/ })
+    expect(picker).toHaveTextContent(added)
+    await waitFor(() =>
+      expect(card).toHaveTextContent(
+        /Address \*410 Palo Verde LnUnit #4City \*TempeState \*ArizonaZip \*85282/,
+      ),
     )
     expect(screen.getByRole('region', { name: 'Utility' })).toHaveTextContent('12,000 kWh a year')
-    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(`Site ${added} added`)
   })
 })

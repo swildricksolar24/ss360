@@ -4,18 +4,7 @@ import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import type { SystemSettingsAnswer } from '../../api/settings'
-import type {
-  DealerInfo,
-  NewProposal,
-  ProjectDetails,
-  Proposal,
-  ProposalCatalog,
-  ProposalPart,
-  SavedProposal,
-  Site,
-  WarrantyType,
-} from '../../api/types'
+import type { NewProposal, Proposal, ProposalPart, SavedProposal, Site, WarrantyType } from '../../api/types'
 import { ListRow, RowList, useNotYetBuilt } from '../../components/data'
 import {
   CheckboxGroup,
@@ -38,16 +27,19 @@ import { ItemsSection } from './ItemsSection'
 import {
   formFromProposal,
   itemLists,
+  listTitles,
   proposalErrors,
   proposalFromForm,
   proposalLimits,
   startingForm,
+  warrantyTypes,
+  warrantyYears,
   type ItemList,
   type ProposalForm,
 } from './newProposal'
 import { PriceSection } from './PriceSection'
+import { proposalFigures, type ProposalSetup } from './proposalFigures'
 import { ProposalSummary } from './ProposalSummary'
-import { inverterFor, proposalTotals, recommendedPanels } from './proposalTotals'
 import { SystemSection } from './SystemSection'
 
 const kinds = [
@@ -59,23 +51,6 @@ const customers = [
   { value: 'existing', label: 'Existing Solar Topps Customer' },
   { value: 'new', label: 'New Customer', description: "Solar Topps didn't install their system" },
 ]
-const listTitles: Record<ItemList, string> = {
-  batteries: 'Battery',
-  adders: 'Adders',
-  mainService: 'Main Service',
-}
-const warrantyTypes: { value: WarrantyType; label: string }[] = [
-  { value: 'Standard', label: 'Standard' },
-  { value: 'Extended', label: 'Extended' },
-]
-
-/** What a new proposal starts from. */
-export interface ProposalSetup {
-  catalog: ProposalCatalog
-  system: SystemSettingsAnswer
-  dealer: DealerInfo
-  details: ProjectDetails
-}
 
 export interface NewProposalViewProps {
   customer: string
@@ -125,14 +100,9 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
 
   const set = (update: Partial<ProposalForm>) => setForm((f) => ({ ...f, ...update }))
   const errors = tried ? proposalErrors(form) : {}
-  const totals = proposalTotals(form, catalog)
-  const inverter = inverterFor(form, choices.inverters[form.inverterMaker] ?? [], catalog, totals.kw)
+  const { totals, inverter, recommendation } = proposalFigures(form, setup, site)
   // Settings → System can hide costs for good. Otherwise it's a switch on this page.
   const hideCosts = defaults.hideCosts || costsHidden
-
-  const wantedOffset = details.desiredOffset ?? 100
-  const panels = recommendedPanels(form, catalog, site.usageKwh, wantedOffset)
-  const panelKw = (panels ?? 0) * ((catalog.panelWatts[form.panelModel] ?? 0) / 1000)
 
   /** Checks and saves. Answers whether it was saved. */
   async function save() {
@@ -156,23 +126,25 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
     })
   }
 
-  const warranty = (label: string, field: 'roofWarranty' | 'workmanshipWarranty') => (
+  const warranty = (label: string, field: 'roofWarranty' | 'workmanshipWarranty', years: number) => (
     <SelectField
       label={label}
       options={warrantyTypes}
       value={form[field]}
       onChange={(value) => set({ [field]: value as WarrantyType })}
-      helperText="10 years"
+      helperText={`${years} years`}
     />
   )
   const equipmentWarranties: [string, number][] = [
     ...(form.arrays.length
       ? ([
-          ['Panel', 25],
-          ['Inverter', 10],
+          ['Panel', warrantyYears.panel],
+          ['Inverter', warrantyYears.inverter],
         ] as [string, number][])
       : []),
-    ...(Object.keys(form.batteries).length ? ([['Battery', 10]] as [string, number][]) : []),
+    ...(Object.keys(form.batteries).length
+      ? ([['Battery', warrantyYears.battery]] as [string, number][])
+      : []),
   ]
 
   return (
@@ -198,7 +170,8 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
       >
         {editing && editing.plans.length > 0 && (
           <Alert severity="info">
-            Saving clears the current plans, because their prices no longer match. Generate them again after.
+            Changing the equipment, price or warranty clears the current plans, because their prices no longer
+            match. Generate them again after.
           </Alert>
         )}
         <ProposalSummary
@@ -265,11 +238,7 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
           inverter={inverter}
           startAssembly={defaults.useForNew ? defaults.assembly : ''}
           startInstallType={details.installType}
-          recommendation={
-            panels
-              ? `About ${panels} panels (${formatNumber(panelKw)} kW) would cover ${wantedOffset}% of this site's yearly usage.`
-              : undefined
-          }
+          recommendation={recommendation}
           hideCosts={hideCosts}
         />
 
@@ -321,15 +290,15 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
             </Typography>
           )}
           <FieldGrid>
-            {warranty('Roof Penetration', 'roofWarranty')}
-            {warranty('Workmanship', 'workmanshipWarranty')}
+            {warranty('Roof Penetration', 'roofWarranty', warrantyYears.roof)}
+            {warranty('Workmanship', 'workmanshipWarranty', warrantyYears.workmanship)}
             <SelectField
               label="Racking"
               options={warrantyTypes.slice(0, 1)}
               value="Standard"
               onChange={() => {}}
               disabled
-              helperText="25 years"
+              helperText={`${warrantyYears.racking} years`}
             />
           </FieldGrid>
         </FormSection>

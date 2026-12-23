@@ -59,20 +59,51 @@ export interface Account {
 export type PhoneType = 'Cell' | 'Cell 2' | 'Cell 3' | 'Home' | 'Work'
 
 /** What Add Account sends. */
-export interface NewAccount {
+/** What's asked about anyone who is added: a customer, a contact or a referral. */
+export interface NewPerson {
   name: string
   email: string
-  /** Who else gets the emails sent to this customer. */
+  /** Who else gets the emails sent to this person. */
   cc: string[]
   bcc: string[]
   phones: { type: PhoneType; number: string; smsOptIn: boolean; primary: boolean }[]
+  /** Business accounts only. */
+  company: string | null
+  title: string | null
+}
+
+export interface NewAccount extends NewPerson {
   source: AccountSource
   /** Only when the source is Referral. */
   referredBy: string | null
   role: 'Homeowner' | 'Agent'
-  /** Business accounts only. */
-  company: string | null
-  title: string | null
+}
+
+export interface NewContact extends NewPerson {
+  role: 'Homeowner' | 'Agent' | null
+  notes: string
+}
+
+export interface NewReferral extends NewPerson {
+  /** How the customer knows them. */
+  relation: Referral['relation']
+  notes: string
+}
+
+export type NotifyPerson = 'Account Rep' | 'DRM' | 'Order Processor'
+
+export interface NewNote {
+  note: string
+  /** Stays at the top of the account's notes. */
+  pinned: boolean
+  notify: NotifyPerson[]
+}
+
+export interface NewFiles {
+  /** File names. The prototype doesn't upload the files themselves. */
+  names: string[]
+  /** Files them under Utility. */
+  utility: boolean
 }
 
 /** An electrical panel's ratings, in amps. */
@@ -149,6 +180,8 @@ export interface AgreementSigner {
 
 /** The Project Details form: everything kept about one site. Text is empty when not given. */
 export interface ProjectDetails {
+  /** Commercial sites only. */
+  companyName: string
   siteName: string
   address: string
   unit: string
@@ -251,6 +284,66 @@ export interface CommissionEntry {
   description: string
   amount: number
   postedOn: string
+}
+
+/** A payment on an order's Commission tab. M1 and M2 are the two halves a commission is paid in. */
+export interface OrderPayment {
+  id: string
+  type: 'Payment' | 'Back Charge'
+  milestone: 'M1' | 'M2'
+  amount: number
+  category: string
+  paidOn: string
+  method: string
+  notes: string
+}
+
+export interface OrderCommission {
+  systemCost: number
+  markup: number
+  cos: number
+  discount: number
+  financeCost: number
+  salesPrice: number
+  backCharged: number
+  net: number
+  paid: number
+  pending: number
+  payments: OrderPayment[]
+}
+
+export type OrderReviewAnswer = 'Yes' | 'No' | 'N/A'
+
+/** What the office has checked on an order, by the ids in features/orders/orderReview.ts. */
+export interface OrderReview {
+  answers: Partial<Record<string, OrderReviewAnswer>>
+  notes: Partial<Record<string, string>>
+}
+
+export interface OrderEquipment {
+  qty: number
+  description: string
+  /** "Module", "Inverter", "Battery" and so on. */
+  type: string
+  model: string | null
+  maker: string | null
+  hasSpecification: boolean
+  hasWarranty: boolean
+}
+
+/** A submitted order. The proposal it came from is asked for separately. */
+export interface OrderDetail {
+  order: Order
+  equipment: OrderEquipment[]
+  review: OrderReview
+  projectNumber: string
+  /** Null until the office has set up the commission. */
+  agreementNumber: string | null
+  /** The phase the order is in, or "Completed". */
+  stage: string
+  /** Each task's status, and its dates or answers, by the ids in features/orders/orderPhases.ts. */
+  progress: Partial<Record<string, string>>
+  commission: OrderCommission | null
 }
 
 export interface SalesData {
@@ -357,6 +450,8 @@ export interface AccountNote {
   type: 'Site Status' | 'Proposal' | 'General'
   proposalNumber: string | null
   note: string
+  /** Stays at the top of the list. */
+  pinned?: boolean
   createdBy: string
   modifiedOn: string
 }
@@ -381,8 +476,9 @@ export interface Referral {
   name: string
   phone: string
   email: string
-  relation: 'Brother' | 'Father' | 'Friend' | 'Mother'
-  type: 'Homeowner' | 'Agent'
+  relation: 'Brother' | 'Father' | 'Friend' | 'Mother' | null
+  /** null until known. Add Referral doesn't ask. */
+  type: 'Homeowner' | 'Agent' | null
   modified: string
 }
 
@@ -415,7 +511,7 @@ export interface NewSurveyRequest {
   attachments: string[]
 }
 
-/** Everything the account page shows: the header, its sites and the eight tabs. */
+/** Everything the account page shows: the header, its sites and what the tabs list. Chats load on their own. */
 export interface AccountDetail {
   account: Account
   sites: Site[]
@@ -432,6 +528,24 @@ export interface AccountDetail {
 export interface SoftwareUpdate {
   releasedOn: string
   topics: { title: string; changes: string[] }[]
+}
+
+/** One team in the Support panel. */
+export interface SupportContact {
+  team: string
+  phones: string[]
+  email: string
+  /** Dealers can book a meeting with this team. */
+  takesMeetings?: boolean
+}
+
+/** The "Report an Issue" form. Prototype only: files are named, never uploaded. */
+export interface IssueReport {
+  issue: string
+  /** The address of the page the problem is on. */
+  page: string
+  screenshot: { name: string; size: number } | null
+  recording: { name: string; size: number } | null
 }
 
 /** Settings are kept apart for the two kinds of project. */
@@ -654,11 +768,48 @@ export interface Checklist {
 }
 
 /** A proposal's own page. */
+/** An item on a proposal, with what one costs. */
+export interface ProposalItem {
+  /** Its id in the catalog. */
+  id: string
+  name: string
+  /** Its manufacturer, unit or type. */
+  detail: string
+  qty: number
+  price: number
+}
+
+export interface ProposalWarranty {
+  covers: string
+  type: string
+  years: number
+  /** null when it isn't priced yet. */
+  cost: number | null
+}
+
+/** What a proposal's system is made of and costs, worked out by the portal. Amounts are in dollars. */
+export interface ProposalBreakdown {
+  arrays: (NewProposal['arrays'][number] & { kw: number; kwh: number; cost: number })[]
+  batteries: ProposalItem[]
+  adders: ProposalItem[]
+  mainService: ProposalItem[]
+  baseCost: number
+  commission: number
+  /** Per watt, or null without panels. */
+  basePpw: number | null
+  systemPpw: number | null
+  fees: { name: string; amount: number }[]
+  rebate: number
+  equipmentWarranty: ProposalWarranty[]
+  installerWarranty: ProposalWarranty[]
+}
+
 export interface SavedProposal {
   proposal: Proposal
   /** What was filled in, for editing or copying it. */
   content: NewProposal
   equipment: { part: string; name: string; qty: number }[]
+  breakdown: ProposalBreakdown
   /** In a year. */
   productionKwh: number
   /** Up to four. Only the accepted one once there is one. */
@@ -730,3 +881,72 @@ export interface Registration {
   phone: string
   comments: string
 }
+
+/** Someone in the chat between a dealer and the Solar Topps team. */
+export interface ChatMember {
+  id: string
+  name: string
+  /** What they do, as the chat shows it, e.g. "Project Manager". */
+  role: string
+  online: boolean
+}
+
+export type ChatFileKind = 'image' | 'video' | 'audio' | 'document'
+
+export interface ChatFile {
+  name: string
+  /** Size in bytes. */
+  size: number
+  kind: ChatFileKind
+  /** Where to see or download it. Prototype only: an added file's address works until the page reloads. */
+  url: string
+}
+
+/** An account, site or proposal named in a message, which opens its page. */
+export interface ChatLink {
+  /** As it is written in the message, e.g. "Site #101-0001-01". */
+  label: string
+  to: string
+}
+
+export interface ChatLinkSuggestion extends ChatLink {
+  group: 'Accounts' | 'Sites' | 'Proposals'
+  detail: string
+}
+
+export interface ChatReaction {
+  emoji: string
+  /** Ids of the members who reacted. */
+  by: string[]
+}
+
+export interface ChatMessage {
+  id: string
+  /** The sender's member id. */
+  from: string
+  sentAt: string
+  text: string
+  files: ChatFile[]
+  links: ChatLink[]
+  /** The id of the message this one answers. */
+  replyTo?: string
+  edited?: boolean
+  reactions: ChatReaction[]
+  /** Who has seen it, other than its sender. */
+  seenBy: { member: string; at: string }[]
+}
+
+export interface Chat {
+  /** The signed-in person's member id. */
+  me: string
+  members: ChatMember[]
+  /** Oldest first. */
+  messages: ChatMessage[]
+  /** The last message the signed-in person has read. */
+  lastReadId: string | null
+  /** The member who is writing something right now. */
+  typing: string | null
+}
+
+/** A message to send. The sender picks its id, so sending it again never makes a second one. */
+export type NewChatMessage = Pick<ChatMessage, 'id' | 'text' | 'files' | 'links' | 'replyTo'>

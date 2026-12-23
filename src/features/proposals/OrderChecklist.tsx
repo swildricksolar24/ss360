@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
 import FormControl from '@mui/material/FormControl'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import FormLabel from '@mui/material/FormLabel'
@@ -7,7 +6,7 @@ import Alert from '@mui/material/Alert'
 import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Checklist, ProposalPlan } from '../../api/types'
 import { FormSection, TextField, useFormSending, useUnsavedChanges } from '../../components/form'
 import { checklistGroups } from './checklistQuestions'
@@ -21,10 +20,19 @@ export interface OrderChecklistProps {
   /** The order is with the office, so the answers can only be read. */
   locked: boolean
   onSave: (checklist: Checklist) => Promise<unknown>
+  /** The form's id, for the Save Checklist button in the page's footer. */
+  id: string
+  /** Tells the footer whether there is something to save, and when it's being saved. */
+  onState: (state: ChecklistState) => void
+}
+
+export interface ChecklistState {
+  dirty: boolean
+  saving: boolean
 }
 
 /** What the dealer confirms before the order goes in. Can be saved half done; leaving with edits asks first. */
-export function OrderChecklist({ plan, saved, locked, onSave }: OrderChecklistProps) {
+export function OrderChecklist({ plan, saved, locked, onSave, id, onState }: OrderChecklistProps) {
   const [answers, setAnswers] = useState(saved.answers)
   const [notes, setNotes] = useState(saved.notes)
   const { state, send, reset } = useFormSending()
@@ -34,6 +42,9 @@ export function OrderChecklist({ plan, saved, locked, onSave }: OrderChecklistPr
   const answered = questions.filter((q) => answers[q.id]).length
   const dirty = notes !== saved.notes || questions.some((q) => answers[q.id] !== saved.answers[q.id])
 
+  const saving = state === 'sending'
+  useEffect(() => onState({ dirty, saving }), [onState, dirty, saving])
+
   const save = async () => {
     const done = await send(async () => {
       await onSave({ answers, notes })
@@ -41,12 +52,13 @@ export function OrderChecklist({ plan, saved, locked, onSave }: OrderChecklistPr
     if (done) reset()
     return done
   }
-  const unsaved = useUnsavedChanges({ dirty, saving: state === 'sending', save, form: root })
+  const unsaved = useUnsavedChanges({ dirty, saving, save, form: root })
 
   return (
     <>
       <Box
         component="form"
+        id={id}
         ref={root}
         noValidate
         onSubmit={(event) => {
@@ -106,17 +118,6 @@ export function OrderChecklist({ plan, saved, locked, onSave }: OrderChecklistPr
           />
           {state === 'failed' && (
             <Alert severity="error">Couldn't save the checklist. Check your connection and try again.</Alert>
-          )}
-          {!locked && (
-            <Button
-              type="submit"
-              variant="outlined"
-              disabled={!dirty}
-              loading={state === 'sending'}
-              sx={{ alignSelf: { sm: 'flex-start' } }}
-            >
-              Save Checklist
-            </Button>
           )}
         </FormSection>
       </Box>

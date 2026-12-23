@@ -4,21 +4,19 @@ import { accountDetail, accounts } from '../../mocks/data/dealer'
 import { areaChoices, detailsFromSite } from '../../mocks/data/projectDetails'
 import { utilitiesFor } from '../../mocks/data/utilities'
 import { withLeaveRouter } from '../../test/withRouter'
-import { ProjectDetailsView } from './ProjectDetailsView'
+import { ProjectDetailsForm } from './ProjectDetailsForm'
 
 const { account, sites } = accountDetail(accounts[0].accountNumber)!
 const details = detailsFromSite(sites[0])
 
 /**
- * Everything kept about one site (live: /accountSetup/:acct/site/:site/lead, the Details tab). Opens
- * from "Edit details" on the account page. Sample data is made up.
+ * The account page's Details cards while they are being edited, after "Edit details" (live:
+ * /accountSetup/:acct/site/:site/lead). Sample data is made up.
  */
 const meta = {
-  title: 'Pages/Dealer/Account/Project Details',
-  component: ProjectDetailsView,
-  parameters: { layout: 'fullscreen' },
+  title: 'Pages/Dealer/Account/Edit details',
+  component: ProjectDetailsForm,
   args: {
-    customer: account.name,
     site: sites[0],
     details,
     signees: [
@@ -31,7 +29,7 @@ const meta = {
     onSave: async () => {},
   },
   decorators: [withLeaveRouter],
-} satisfies Meta<typeof ProjectDetailsView>
+} satisfies Meta<typeof ProjectDetailsForm>
 
 export default meta
 type Story = StoryObj<typeof meta>

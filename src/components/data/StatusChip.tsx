@@ -20,6 +20,7 @@ const tones: Record<string, StatusTone> = {
   Sent: 'info',
   'In Progress': 'info',
   Requested: 'info',
+  Scheduled: 'info',
   'Proposal Sent': 'info',
   'Not Sent': 'warning',
   Pending: 'warning',

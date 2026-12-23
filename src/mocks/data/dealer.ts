@@ -51,7 +51,7 @@ const between = (min: number, max: number, from = random) => Math.floor(min + fr
 const round2 = (n: number) => Math.round(n * 100) / 100
 
 /** The prototype's "today", so dates stay put: Dec 21, 2026. */
-const today = new Date('2026-12-21T12:00:00')
+export const today = new Date('2026-12-21T12:00:00')
 function daysAgo(days: number, hour = between(8, 17)): string {
   const d = new Date(today)
   d.setDate(d.getDate() - days)
@@ -174,6 +174,9 @@ export const accounts: Account[] = []
 export const sites: Site[] = []
 export const proposals: Proposal[] = []
 
+/** A business customer's company, e.g. "Finch Holdings LLC". */
+const companyOf = (customer: string) => `${customer.split(' ')[1]} Holdings LLC`
+
 /**
  * The rest of an account's fields. Worked out from its other records rather than drawn at random,
  * so adding them leaves the rest of the sample data as it was.
@@ -185,7 +188,7 @@ function withExtras(account: AccountBasics, index: number): Account {
   created.setDate(created.getDate() - 130 - index * 9)
   return {
     ...account,
-    company: isBusiness ? `${account.name.split(' ')[1]} Holdings LLC` : null,
+    company: isBusiness ? companyOf(account.name) : null,
     title: isBusiness ? (index % 2 ? 'Facilities Manager' : 'Owner') : null,
     proposalCount: own.length,
     orderCount: own.filter((p) => p.orderStatus !== null).length,
@@ -255,7 +258,8 @@ firstNames.forEach((first, i) => {
         kwDc: panelQty ? round2(panelQty * 0.41) : null,
         panel: isAddOn ? null : pick(panels),
         panelQty,
-        battery: random() < 0.7 ? pick(batteries) : null,
+        // A battery add-on always has one.
+        battery: (random() < 0.7 ? pick(batteries) : null) ?? (isAddOn ? batteries[0] : null),
         batteryQty: between(1, 2),
         agreement,
         utilityPacket,
@@ -631,19 +635,27 @@ const commissionEntries: CommissionEntry[] = commissions.flatMap((c, i) => {
       postedOn: c.approvedOn,
     },
   ]
-  if (c.paid > 0)
-    entries.push({
-      id: `E${i}-2`,
-      agreementNumber: c.agreementNumber,
-      proposalNumber: c.proposalNumber,
-      accountNumber: c.accountNumber,
-      name: c.name,
-      description: c.paid === c.netCommission ? 'Paid in full' : 'Advance paid',
-      amount: -c.paid,
-      postedOn: pastAccounts.has(c.accountNumber)
-        ? new Date(new Date(c.approvedOn).getTime() + 14 * 86_400_000).toISOString()
-        : daysAgo(between(1, 10)),
-    })
+  if (c.paid > 0) {
+    // Half is paid once the order is verified (M1), and the rest once it is installed (M2).
+    const start = new Date(c.approvedOn).getTime()
+    const full = c.paid === c.netCommission
+    const last = pastAccounts.has(c.accountNumber)
+      ? Math.min(start + (full ? 75 : 21) * 86_400_000, today.getTime() - 86_400_000)
+      : new Date(daysAgo(between(1, 10))).getTime()
+    const pay = (id: string, description: string, time: number) =>
+      entries.push({
+        id: `E${i}-${id}`,
+        agreementNumber: c.agreementNumber,
+        proposalNumber: c.proposalNumber,
+        accountNumber: c.accountNumber,
+        name: c.name,
+        description,
+        amount: -c.netCommission / 2,
+        postedOn: new Date(time).toISOString(),
+      })
+    pay('2', 'Milestone 1 paid', full ? start + (last - start) * 0.3 : last)
+    if (full) pay('3', 'Milestone 2 paid', last)
+  }
   return entries
 })
 
@@ -665,6 +677,8 @@ const bonusTiers: BonusTier[] = [
   { name: 'Tier 1', overKw: 10, perWatt: 0.01 },
 ]
 
+for (const site of sites) if (site.type === 'Commercial') site.companyName = companyOf(site.name)
+
 const reportProjects: SalesReportRow[] = orders
   .filter((o) => o.orderStatus !== 'Pending Submission')
   .map((o) => {
@@ -679,7 +693,7 @@ const reportProjects: SalesReportRow[] = orders
       accountNumber: o.accountNumber,
       name: o.name,
       address: site.address,
-      siteCompanyName: site.type === 'Commercial' ? `${o.name.split(' ')[1]} Holdings LLC` : null,
+      siteCompanyName: site.companyName ?? null,
       energyConsultant: o.accountRep,
       approvedOn: o.submittedOn ?? o.acceptedOn,
       kw,

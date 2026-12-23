@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, screen, userEvent } from 'storybook/test'
+import { expect, fn, screen, userEvent } from 'storybook/test'
 import { withRouter } from '../../test/withRouter'
 import { ProfileMenu } from './ProfileMenu'
 
@@ -7,7 +7,7 @@ import { ProfileMenu } from './ProfileMenu'
 const meta = {
   title: 'Layout/ProfileMenu',
   component: ProfileMenu,
-  args: { user: { name: 'Dana Dealer', email: 'dana.dealer@example.com' } },
+  args: { user: { name: 'Dana Dealer', email: 'dana.dealer@example.com' }, onSupport: fn(), onChat: fn() },
   decorators: [withRouter('/dashboard')],
 } satisfies Meta<typeof ProfileMenu>
 

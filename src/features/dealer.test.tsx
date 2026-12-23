@@ -13,6 +13,7 @@ import {
 } from '../mocks/data/dealer'
 import { formatDollars } from '../lib/format'
 import { server } from '../mocks/node'
+import { accountLink } from '../test/accountMenu'
 import { renderRoute } from '../test/renderRoute'
 
 /** Rows in a table, not counting the header row. */
@@ -132,33 +133,52 @@ describe('Table checkboxes', () => {
 describe('Account page', () => {
   const account = accounts[0]
 
-  it('opens on Details, with the live portal tabs and their counts', async () => {
+  it('opens on Details, with the live portal tabs in its own menu', async () => {
     const { router } = renderRoute(`/accounts/${account.accountNumber}`)
     expect(await screen.findByRole('heading', { level: 1, name: account.name })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/details`)
     expect(screen.getByText(new RegExp(account.email))).toBeInTheDocument()
-    expect(within(screen.getByRole('tablist')).getAllByRole('tab')).toHaveLength(8)
-    expect(screen.getByRole('tabpanel', { name: 'Details' })).toBeInTheDocument()
-    for (const name of ['Where it stands', 'Site'])
+    const menu = screen.getByRole('navigation', { name: 'Account' })
+    expect(within(menu).getAllByRole('link')).toHaveLength(9)
+    expect(accountLink('Details')).toHaveAttribute('aria-current', 'page')
+    for (const name of ['Where it stands', 'Site address'])
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Progress' })).toBeInTheDocument()
 
     const requests = screen.getByRole('group', { name: 'Account actions' })
     expect(within(requests).getByRole('link', { name: 'Add Proposal' })).toBeInTheDocument()
+    const studio = within(requests).getByRole('link', { name: /^Design Studio/ })
+    expect(studio).toHaveAttribute('href', 'https://portal.solartopps.com/dstudio/')
+    expect(studio).toHaveAttribute('target', '_blank')
     for (const name of ['Design Request', 'Survey Request', 'STF Credit Check', 'Add Site'])
       expect(within(requests).getByRole('button', { name })).toBeInTheDocument()
   })
 
   it('shows the site in the live portal Details cards, and says what is missing', async () => {
     renderRoute('/accounts/C1000130/details?site=130-0030-02')
-    const address = await screen.findByRole('region', { name: 'Site Address' })
-    expect(address).toHaveTextContent('6042 Agave Trl')
+    const address = await screen.findByRole('region', { name: 'Site address 6042 Agave Trl' })
+    await waitFor(() => expect(address).toHaveTextContent('Address *6042 Agave Trl'))
     expect(address).toHaveTextContent('CountyNot given')
+    // The live portal's required fields, marked while reading too.
+    const marked = [...document.querySelectorAll('dt')]
+      .map((term) => term.textContent)
+      .filter((term) => term?.endsWith('*'))
+    expect(marked).toEqual([
+      'Address *',
+      'City *',
+      'State *',
+      'Zip *',
+      'Utility *',
+      'Rate Plan *',
+      'Service Rating *',
+    ])
+    // These are at the top of the page.
+    for (const label of ['Site #', 'Type', 'Status', 'Rep'])
+      expect(within(address).queryByText(label)).not.toBeInTheDocument()
     const cards = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(cards).toEqual([
       'Where it stands6042 Agave Trl',
-      'Site6042 Agave Trl',
-      'Site Address',
+      'Site address6042 Agave Trl',
       'Utility',
       'MSP + Install Type',
       'HOA Details',
@@ -168,7 +188,7 @@ describe('Account page', () => {
     await userEvent.click(screen.getByRole('combobox', { name: /^Property address/ }))
     await userEvent.click(await screen.findByRole('option', { name: /3318 Cholla St/ }))
     await waitFor(() =>
-      expect(screen.getByRole('region', { name: 'Site Address' })).toHaveTextContent('3318 Cholla St'),
+      expect(screen.getByRole('region', { name: /^Site/ })).toHaveTextContent('Address *3318 Cholla St'),
     )
   })
 
@@ -186,7 +206,7 @@ describe('Account page', () => {
   it('shows one table for each of the other tabs', async () => {
     const detail = accountDetail(account.accountNumber)!
     const { router } = renderRoute(`/accounts/${account.accountNumber}/details`)
-    await screen.findByRole('tablist')
+    await screen.findByRole('heading', { level: 1 })
     const expected = [
       [
         'proposals',
@@ -205,10 +225,10 @@ describe('Account page', () => {
       ['referrals', 'Referrals', 'Name, Phone, Email, Relation, Type, Modified'],
     ] as const
     for (const [id, name, columns] of expected) {
-      const tab = screen.getByRole('tab', { name: new RegExp(`^${name} \\(${detail[id].length}\\)`) })
-      await userEvent.click(tab)
+      const link = accountLink(new RegExp(`^${name} \\(${detail[id].length}\\)`))
+      await userEvent.click(link)
       expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/${id}`)
-      expect(tab).toHaveAttribute('aria-selected', 'true')
+      expect(link).toHaveAttribute('aria-current', 'page')
       const [table, ...others] = screen.getAllByRole('table')
       expect(others).toHaveLength(0)
       expect(table).toHaveAccessibleName(name)
@@ -228,10 +248,8 @@ describe('Account page', () => {
     ['nonsense', 'details', 'Details'],
   ])('sends /%s to /%s', async (old, now, title) => {
     const { router } = renderRoute(`/accounts/${account.accountNumber}/${old}`)
-    expect(await screen.findByRole('tab', { name: new RegExp(`^${title}`) })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    )
+    await screen.findByRole('heading', { level: 1 })
+    expect(accountLink(title)).toHaveAttribute('aria-current', 'page')
     expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/${now}`)
   })
 
@@ -266,20 +284,9 @@ describe('Account page', () => {
     const empty = accounts.find((a) => accountDetail(a.accountNumber)!.orders.length === 0)!
     renderRoute(`/accounts/${empty.accountNumber}/orders`)
     expect(await screen.findByText(/^No orders yet/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    await userEvent.click(accountLink('Activity Log'))
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search activity log' }), 'zzz')
     expect(screen.getByText('No data found')).toBeInTheDocument()
-  })
-
-  it.each([
-    ['files', 'Add File'],
-    ['notes', 'Add Note'],
-    ['contacts', 'Add Contact'],
-    ['referrals', 'Add Referral'],
-  ])('%s has %s, which is still to come', async (tab, label) => {
-    renderRoute(`/accounts/${account.accountNumber}/${tab}`)
-    await userEvent.click(await screen.findByRole('button', { name: label }))
-    expect(await screen.findByText(new RegExp(`"${label}" is being rebuilt`))).toBeInTheDocument()
   })
 
   it('leads with an order that needs changes', async () => {
@@ -288,7 +295,7 @@ describe('Account page', () => {
     expect(
       await screen.findByRole('heading', { level: 3, name: 'The order needs changes' }),
     ).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /^Orders .*needs changes/ })).toBeInTheDocument()
+    expect(accountLink(/^Orders .*needs changes/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See the order' })).toHaveAttribute(
       'href',
       `/accounts/${order.accountNumber}/proposals/${order.proposalNumber}`,
@@ -305,6 +312,33 @@ describe('Orders', () => {
     expect(pendingTab).toHaveAttribute('aria-selected', 'true')
     await userEvent.click(screen.getByRole('tab', { name: `Submitted (${submitted})` }))
     expect(screen.getByRole('table', { name: 'Submitted orders' })).toBeInTheDocument()
+    expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Agreement #',
+      'Name',
+      'Account Rep',
+      'Submitted',
+      'Order Status',
+      'Document Status',
+      'Engineering Status',
+    ])
+  })
+
+  it('filters submitted orders by status and by date', async () => {
+    renderRoute('/orders')
+    await userEvent.click(await screen.findByRole('tab', { name: /^Submitted/ }))
+    const shown = () => within(screen.getByRole('table', { name: 'Submitted orders' })).getAllByRole('link')
+    const flagged = orders.filter((o) => o.orderStatus === 'Requires Attention')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Order' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Requires Attention' }))
+    expect(shown()).toHaveLength(flagged.length)
+    const latest = flagged
+      .map((o) => o.submittedOn!.slice(0, 10))
+      .sort()
+      .at(-1)!
+    fireEvent.change(screen.getByLabelText('Submitted from'), { target: { value: latest } })
+    expect(shown()).toHaveLength(flagged.filter((o) => o.submittedOn!.slice(0, 10) === latest).length)
+    await userEvent.click(screen.getByRole('button', { name: 'Clear All' }))
+    expect(shown().length).toBeGreaterThan(flagged.length)
   })
 })
 
@@ -329,12 +363,14 @@ describe('Tables laid out like Accounts', () => {
     renderRoute(path)
     const [table] = await screen.findAllByRole('table')
     expect(headings()).toEqual(expected)
-    // The number is the row's one link, and opens the site or proposal.
+    // The number is the row's one link, and opens the site, proposal or order.
     const row = within(bodyRows(table)[0])
     expect(row.getAllByRole('link')).toHaveLength(1)
     expect(row.getByRole('link')).toHaveAttribute(
       'href',
-      expect.stringMatching(/^\/accounts\/C\d+\/(proposals\/|details\?site=)[\d-]+$/),
+      expect.stringMatching(
+        /^\/accounts\/C\d+\/((proposals\/|details\?site=)[\d-]+|orders\/[\d-]+(\/commission)?)$/,
+      ),
     )
   })
 

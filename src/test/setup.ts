@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
+import { resetSampleChat } from '../mocks/handlers/chat'
 import { resetSampleChanges } from '../mocks/handlers/dealer'
 import { resetSampleSettings } from '../mocks/handlers/settings'
 import { server } from '../mocks/node'
@@ -30,6 +31,7 @@ afterEach(() => {
   server.resetHandlers()
   resetSampleChanges()
   resetSampleSettings()
+  resetSampleChat()
   cleanup()
   localStorage.clear()
   sessionStorage.clear()

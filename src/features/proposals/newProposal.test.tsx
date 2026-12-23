@@ -6,6 +6,7 @@ import type { NewProposal } from '../../api/types'
 import { proposalCatalog as catalog } from '../../mocks/data/proposalCatalog'
 import { systemChoices, systemSettings } from '../../mocks/data/settings'
 import { server } from '../../mocks/node'
+import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { startingForm, type ArrayRow } from './newProposal'
 import { inverterFor, proposalTotals, recommendedPanels } from './proposalTotals'
@@ -132,10 +133,10 @@ describe('Add Proposal', () => {
       await screen.findByText(`Proposal ${siteNumber}-01 saved.`, undefined, { timeout: 5000 }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(`/accounts/C1000130/proposals/${siteNumber}-01`)
-    expect(screen.getByRole('heading', { level: 1, name: 'Roof and garage' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: 'Roof and garage' })).toBeInTheDocument()
     await act(() => router.navigate(`/accounts/C1000130/proposals?site=${siteNumber}`))
     expect(await screen.findByRole('link', { name: `${siteNumber}-01` })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: /^Notes/ }))
+    await userEvent.click(accountLink('Notes'))
     expect(screen.getByText('Call before noon')).toBeInTheDocument()
     expect(saved).toEqual([
       expect.objectContaining({

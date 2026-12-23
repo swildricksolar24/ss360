@@ -13,3 +13,7 @@ const meta = {
 
 export default meta
 export const Default: StoryObj<typeof meta> = {}
+/** Submitted orders have columns and filters of their own. */
+export const Submitted: StoryObj<typeof meta> = {
+  play: async ({ canvas, userEvent }) => userEvent.click(canvas.getByRole('tab', { name: /^Submitted/ })),
+}

@@ -1,4 +1,4 @@
-import type { AccountDetail } from '../../api/types'
+import type { AccountDetail, Order } from '../../api/types'
 import { mainProposal, nextStep } from './accountStatus'
 
 /**
@@ -33,4 +33,18 @@ export function siteToOpen(detail: AccountDetail): string {
     sites.find((s) => s.siteNumber === mainProposal(detail)?.siteNumber) ??
     sites[0]
   return site?.siteNumber ?? ''
+}
+
+/** The site the address names, or the one to open when it names none the account has. */
+export const siteOnScreen = (detail: AccountDetail, named?: string | null): string =>
+  detail.sites.find((s) => s.siteNumber === named)?.siteNumber ?? siteToOpen(detail)
+
+/** The site a proposal, or its order, is for. Undefined when the account has no such proposal. */
+export const recordSite = (detail: AccountDetail, proposalNumber: string): string | undefined =>
+  detail.proposals.find((p) => p.proposalNumber === proposalNumber)?.siteNumber
+
+/** The site's order, when it has just one and it has been submitted. */
+export function onlyOrder(detail: AccountDetail, siteNumber: string): Order | undefined {
+  const { orders } = siteDetail(detail, siteNumber)
+  return orders.length === 1 && orders[0].orderStatus !== 'Pending Submission' ? orders[0] : undefined
 }

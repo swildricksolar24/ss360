@@ -21,7 +21,8 @@ export function QueryState<T>({ query, label, children }: QueryStateProps<T>) {
       </Box>
     )
   }
-  if (query.isError) {
+  // Only when there is nothing to show: a failed refresh keeps what was already there.
+  if (query.isLoadingError) {
     return (
       <Alert
         severity="error"

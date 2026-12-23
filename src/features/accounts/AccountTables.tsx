@@ -1,3 +1,4 @@
+import PushPin from '@mui/icons-material/PushPin'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import { useState, type ReactElement, type ReactNode } from 'react'
@@ -20,7 +21,8 @@ import {
   type Column,
 } from '../../components/data'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
-import { proposalPath } from '../../lib/paths'
+import { orderLinkPath, proposalPath } from '../../lib/paths'
+import type { AccountAddition } from './AccountAddDialog'
 import { accountCard } from './accountCard'
 import type { AccountTab } from './accountTabs'
 
@@ -29,8 +31,8 @@ export interface AccountTableProps {
   detail: AccountDetail
   /** The picked site's address, for accounts with several sites. */
   siteLabel?: string
-  /** Says that a form isn't built yet. */
-  onNotBuilt: (form: string) => void
+  /** Opens the form behind a tab's "Add" button. */
+  onAdd: (what: AccountAddition) => void
 }
 
 /** One card: a tab's heading, what it covers, the button that adds to it and the table. */
@@ -217,7 +219,7 @@ const orderColumns: Column<Order>[] = [
     id: 'number',
     label: 'Proposal #',
     width: 160,
-    render: (o) => <TableLink to={proposalPath(o)}>{o.proposalNumber}</TableLink>,
+    render: (o) => <TableLink to={orderLinkPath(o, 'overview')}>{o.proposalNumber}</TableLink>,
     sortValue: (o) => o.proposalNumber,
     defaultFrozen: true,
   },
@@ -317,14 +319,14 @@ const fileFilters = [
   { value: 'Archive', label: 'Archive' },
 ] as const
 
-function FilesTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
+function FilesTab({ detail, siteLabel, onAdd }: AccountTableProps) {
   const [filter, setFilter] = useState<FileFilter>('all')
   const { files } = detail
   return (
     <TableTab
       title="Files"
       covers={allSites(siteLabel)}
-      add={{ label: 'Add File', onClick: () => onNotBuilt('Add File') }}
+      add={{ label: 'Add File', onClick: () => onAdd('file') }}
     >
       <DataTable
         label="Files"
@@ -346,6 +348,10 @@ function FilesTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
     </TableTab>
   )
 }
+
+/** As tall as the text beside it. */
+const pinSx = { fontSize: '1.15em', verticalAlign: 'text-bottom', mr: 0.5 }
+const isPinned = (note: AccountNote) => note.pinned === true
 
 const noteColumns = (accountNumber: string): Column<AccountNote>[] => [
   {
@@ -369,7 +375,21 @@ const noteColumns = (accountNumber: string): Column<AccountNote>[] => [
       ),
     sortValue: (n) => n.proposalNumber,
   },
-  { id: 'note', label: 'Note', width: 280, render: (n) => n.note, sortValue: (n) => n.note },
+  {
+    id: 'note',
+    label: 'Note',
+    width: 280,
+    render: (n) =>
+      n.pinned ? (
+        <>
+          <PushPin titleAccess="Pinned" color="secondary" sx={pinSx} />
+          {n.note}
+        </>
+      ) : (
+        n.note
+      ),
+    sortValue: (n) => n.note,
+  },
   {
     id: 'createdBy',
     label: 'Created by',
@@ -386,19 +406,20 @@ const noteColumns = (accountNumber: string): Column<AccountNote>[] => [
   },
 ]
 
-function NotesTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
+function NotesTab({ detail, siteLabel, onAdd }: AccountTableProps) {
   const { notes, account } = detail
   return (
     <TableTab
       title="Notes"
       covers={allSites(siteLabel)}
-      add={{ label: 'Add Note', onClick: () => onNotBuilt('Add Note') }}
+      add={{ label: 'Add Note', onClick: () => onAdd('note') }}
     >
       <DataTable
         label="Notes"
         tableId="account-notes"
         columns={noteColumns(account.accountNumber)}
         rows={notes}
+        pinned={isPinned}
         getRowId={(n) => n.id}
         rowLabel={(n) => `note from ${formatDateTime(n.modifiedOn)}`}
         searchText={(n) => `${n.note} ${n.proposalNumber ?? ''} ${n.createdBy} ${n.type}`}
@@ -465,7 +486,7 @@ const contactColumns: Column<Contact>[] = [
     defaultFrozen: true,
   },
   { id: 'email', label: 'Email', width: 250, render: (c) => c.email, sortValue: (c) => c.email },
-  { id: 'phone', label: 'Phone', width: 140, render: (c) => c.phone },
+  { id: 'phone', label: 'Phone', width: 140, render: (c) => c.phone || '--' },
   {
     id: 'modified',
     label: 'Modified',
@@ -475,13 +496,13 @@ const contactColumns: Column<Contact>[] = [
   },
 ]
 
-function ContactsTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
+function ContactsTab({ detail, siteLabel, onAdd }: AccountTableProps) {
   const { contacts } = detail
   return (
     <TableTab
       title="Contacts"
       covers={allSites(siteLabel)}
-      add={{ label: 'Add Contact', onClick: () => onNotBuilt('Add Contact') }}
+      add={{ label: 'Add Contact', onClick: () => onAdd('contact') }}
     >
       <DataTable
         label="Contacts"
@@ -508,16 +529,16 @@ const referralColumns: Column<Referral>[] = [
     sortValue: (r) => r.name,
     defaultFrozen: true,
   },
-  { id: 'phone', label: 'Phone', width: 140, render: (r) => r.phone },
+  { id: 'phone', label: 'Phone', width: 140, render: (r) => r.phone || '--' },
   { id: 'email', label: 'Email', width: 240, render: (r) => r.email, sortValue: (r) => r.email },
   {
     id: 'relation',
     label: 'Relation',
     width: 110,
-    render: (r) => r.relation,
+    render: (r) => r.relation ?? '--',
     sortValue: (r) => r.relation,
   },
-  { id: 'type', label: 'Type', width: 122, render: (r) => r.type, sortValue: (r) => r.type },
+  { id: 'type', label: 'Type', width: 122, render: (r) => r.type ?? '--', sortValue: (r) => r.type },
   {
     id: 'modified',
     label: 'Modified',
@@ -527,13 +548,13 @@ const referralColumns: Column<Referral>[] = [
   },
 ]
 
-function ReferralsTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
+function ReferralsTab({ detail, siteLabel, onAdd }: AccountTableProps) {
   const { referrals } = detail
   return (
     <TableTab
       title="Referrals"
       covers={allSites(siteLabel)}
-      add={{ label: 'Add Referral', onClick: () => onNotBuilt('Add Referral') }}
+      add={{ label: 'Add Referral', onClick: () => onAdd('referral') }}
     >
       <DataTable
         label="Referrals"
@@ -551,7 +572,7 @@ function ReferralsTab({ detail, siteLabel, onNotBuilt }: AccountTableProps) {
   )
 }
 
-type TableTabId = Exclude<AccountTab, 'details'>
+type TableTabId = Exclude<AccountTab, 'details' | 'chats'>
 
 const tabs: Record<TableTabId, (props: AccountTableProps) => ReactElement> = {
   proposals: ProposalsTab,
@@ -563,7 +584,7 @@ const tabs: Record<TableTabId, (props: AccountTableProps) => ReactElement> = {
   referrals: ReferralsTab,
 }
 
-/** The table behind each tab except Details, with the live portal's columns in the live order. */
+/** The table behind each tab except Details and Chats, with the live portal's columns in the live order. */
 export function AccountTable({ tab, ...props }: AccountTableProps & { tab: TableTabId }) {
   const Tab = tabs[tab]
   return <Tab {...props} />

@@ -4,6 +4,7 @@ import type {
   Order,
   PlanChoice,
   Proposal,
+  ProposalBreakdown,
   ProposalPlan,
   SavedProposal,
   Site,
@@ -12,10 +13,11 @@ import {
   formFromProposal,
   proposalFromForm,
   startingForm,
+  warrantyYears,
   type ProposalForm,
 } from '../../features/proposals/newProposal'
 import { checklistGroups } from '../../features/proposals/checklistQuestions'
-import { proposalTotals } from '../../features/proposals/proposalTotals'
+import { arrayTotals, proposalTotals } from '../../features/proposals/proposalTotals'
 import { makeOrder, orders, proposals } from './dealer'
 import { proposalCatalog as catalog } from './proposalCatalog'
 import { standardSystemSettings, systemChoices } from './settings'
@@ -63,6 +65,52 @@ const totalsOf = (content: NewProposal) => proposalTotals(formFromProposal(conte
 const nameOf = (list: 'batteries' | 'adders' | 'mainService', id: string) =>
   catalog[list].find((i) => i.id === id)?.name ?? id
 
+/** Costs and warranties, item by item. An extended warranty isn't priced in the sample data. */
+function breakdownOf(content: NewProposal): ProposalBreakdown {
+  const form = formFromProposal(content)
+  const { baseCost, commission, basePpw, systemPpw, panels } = proposalTotals(form, catalog)
+  const items = (list: 'batteries' | 'adders' | 'mainService') =>
+    content[list].flatMap(({ id, qty }) => {
+      const item = catalog[list].find((i) => i.id === id)
+      return item ? [{ id, name: item.name, detail: item.detail, price: item.price, qty }] : []
+    })
+  const maker = (covers: string, years: number) => ({ covers, type: 'Manufacturer Warranty', years, cost: 0 })
+  const installer = (covers: string, type: NewProposal['roofWarranty'], years: number) => ({
+    covers,
+    type,
+    years,
+    cost: type === 'Standard' ? 0 : null,
+  })
+  return {
+    arrays: form.arrays.map((row, i) => {
+      const { kw, kwh, cost } = arrayTotals(row, form.panelModel, catalog)
+      return { ...content.arrays[i], kw, kwh, cost }
+    }),
+    batteries: items('batteries'),
+    adders: items('adders'),
+    mainService: items('mainService'),
+    baseCost,
+    commission,
+    basePpw,
+    systemPpw,
+    fees: [
+      { name: 'Permit Fees', amount: 0 },
+      { name: 'Design Fees', amount: 0 },
+    ],
+    rebate: catalog.rebates.find((r) => r.code === content.rebateCode)?.amount ?? 0,
+    equipmentWarranty: [
+      ...(panels ? [maker('Panel', warrantyYears.panel)] : []),
+      ...(content.batteries.length ? [maker('Battery', warrantyYears.battery)] : []),
+      ...(panels ? [maker('Inverter', warrantyYears.inverter)] : []),
+    ],
+    installerWarranty: [
+      installer('Roof Penetration', content.roofWarranty, warrantyYears.roof),
+      installer('Workmanship', content.workmanshipWarranty, warrantyYears.workmanship),
+      installer('Racking', 'Standard', warrantyYears.racking),
+    ],
+  }
+}
+
 /** Everything that follows from what was filled in: the list's columns, the equipment and the production. */
 export function describe(content: NewProposal) {
   const totals = totalsOf(content)
@@ -78,6 +126,7 @@ export function describe(content: NewProposal) {
       batteryQty: content.batteries.reduce((sum, b) => sum + b.qty, 0) || null,
     },
     productionKwh: totals.kwh,
+    breakdown: breakdownOf(content),
     equipment: [
       ...(totals.panels
         ? [
@@ -100,14 +149,18 @@ const monthly = (amount: number, apr: number, months: number) => {
 }
 
 /** Up to four ways to pay, from the plans picked in Settings → System. The figures are made up. */
-export function makePlans(content: NewProposal, choices: PlanChoice[]): ProposalPlan[] {
+export function makePlans(
+  content: NewProposal,
+  choices: PlanChoice[],
+  letters: readonly string[] = ['A', 'B', 'C', 'D'],
+): ProposalPlan[] {
   const totals = totalsOf(content)
   const systemCost = round(totals.baseCost + totals.commission)
   const allowance = content.allowances.reduce((sum, a) => sum + a.amount, 0)
   const rebate = catalog.rebates.find((r) => r.code === content.rebateCode)?.amount ?? 0
   const specialDiscount = (content.consultantDiscount ?? 0) + (content.dealerDiscount ?? 0)
   return choices
-    .map((choice, i) => ({ choice, letter: 'ABCD'[i] }))
+    .map((choice, i) => ({ choice, letter: letters[i] }))
     .filter(({ choice }) => choice.company)
     .map(({ choice, letter }) => {
       const years = Number(choice.name.match(/(\d+)-year/)?.[1] ?? 0)
@@ -151,6 +204,17 @@ function fromSample(proposal: Proposal): ProposalRecord {
   const defaults = standardSystemSettings.own.residential
   const maker = ['Panasonic', 'REC'].find((m) => proposal.panel?.startsWith(m)) ?? 'Hyundai'
   const blank = startingForm(defaults, catalog, ['costBreakdown', 'payment', 'proposalName'])
+  // An accepted system has two roof faces and some extra work, so its page has something in every card.
+  const full = proposal.status === 'Accepted' && Boolean(proposal.panelQty)
+  const face = (id: number, qty: number, azimuth: string) => ({
+    id,
+    assembly: `${maker} + Tesla + Racking (sample)`,
+    installType: 'Concrete Tile',
+    azimuth,
+    pitch: '20',
+    qty: String(qty),
+  })
+  const onSecond = full ? Math.floor((proposal.panelQty ?? 0) / 3) : 0
   const form: ProposalForm = {
     ...blank,
     proposalName: proposal.proposalName,
@@ -159,22 +223,23 @@ function fromSample(proposal: Proposal): ProposalRecord {
     panelMaker: maker,
     panelModel: systemChoices.panels[maker][0],
     arrays: proposal.panelQty
-      ? [
-          {
-            id: 1,
-            assembly: `${maker} + Tesla + Racking (sample)`,
-            installType: 'Concrete Tile',
-            azimuth: '180',
-            pitch: '20',
-            qty: String(proposal.panelQty),
-          },
-        ]
+      ? [face(1, proposal.panelQty - onSecond, '180'), ...(onSecond ? [face(2, onSecond, '225')] : [])]
       : [],
+    adders: full ? { ...blank.adders, a8: '1' } : blank.adders,
+    mainService: full ? { m3: '1' } : {},
     batteries: proposal.battery ? { b1: String(proposal.batteryQty ?? 1) } : {},
     lumpSum: '1500',
   }
   const content = proposalFromForm(form, form.inverterModel)
-  const { equipment } = describe(content)
+  const { equipment, breakdown } = describe(content)
+  // The list's size and names win, so a proposal reads the same everywhere.
+  const drawn = breakdown.arrays.reduce((sum, a) => sum + a.kw, 0)
+  const scale = drawn && proposal.kwDc ? proposal.kwDc / drawn : 1
+  const arrays = breakdown.arrays.map((a) => ({
+    ...a,
+    kw: a.kw * scale,
+    kwh: Math.round(a.kwh * scale),
+  }))
   const accepted = proposal.status === 'Accepted'
   const order = orders.find((o) => o.proposalNumber === proposal.proposalNumber)
   const all = makePlans(content, defaults.solarPlans)
@@ -192,7 +257,11 @@ function fromSample(proposal: Proposal): ProposalRecord {
     proposal,
     content,
     plans,
-    // The list's own names, so a proposal reads the same everywhere.
+    breakdown: {
+      ...breakdown,
+      arrays,
+      batteries: breakdown.batteries.map((b) => ({ ...b, name: proposal.battery ?? b.name })),
+    },
     equipment: equipment.map((e) =>
       e.part === 'Panel'
         ? { ...e, name: proposal.panel! }
@@ -200,7 +269,7 @@ function fromSample(proposal: Proposal): ProposalRecord {
           ? { ...e, name: proposal.battery! }
           : e,
     ),
-    productionKwh: Math.round((proposal.kwDc ?? 0) * catalog.kwhPerKw),
+    productionKwh: arrays.reduce((sum, a) => sum + a.kwh, 0),
     checklist: {
       answers: order?.submittedOn ? { ...everyAnswer, recentPurchase: 'No' } : {},
       notes: '',
@@ -210,16 +279,40 @@ function fromSample(proposal: Proposal): ProposalRecord {
   }
 }
 
+export const joinNotes = (...notes: string[]) => notes.filter(Boolean).join('\n\n')
+
 const types = { solar: 'Solar', addOn: 'Add On', service: 'Service' } as const
 
-/** The parts of a proposal that come from the form. Any plans no longer match it, so they go. */
-export function withContent(record: ProposalRecord, content: NewProposal): ProposalRecord {
-  const { columns, equipment, productionKwh } = describe(content)
+/** What the plans are worked out from: everything but the name, the note and what the customer sees. */
+const priced = (content: NewProposal) =>
+  JSON.stringify({
+    ...content,
+    proposalName: '',
+    note: '',
+    show: [],
+    // Picked by size, so it only changes when something else does.
+    inverterModel: content.autoInverter ? '' : content.inverterModel,
+  })
+
+/** The parts of a proposal that come from the form. Plans that no longer match it go. */
+export function withContent(record: ProposalRecord, sent: NewProposal): ProposalRecord {
+  // The form sends a note only to add one.
+  const content = { ...sent, note: joinNotes(record.content.note, sent.note) }
+  if (record.plans.length && priced(content) === priced(record.content))
+    return {
+      ...record,
+      content,
+      proposal: {
+        ...record.proposal,
+        proposalName: content.proposalName || record.proposal.proposalName,
+        lastModified: new Date().toISOString(),
+      },
+    }
+  const { columns, ...worked } = describe(content)
   return {
     ...record,
     content,
-    equipment,
-    productionKwh,
+    ...worked,
     plans: [],
     proposal: {
       ...record.proposal,
@@ -264,9 +357,10 @@ export function newRecord(site: Site, content: NewProposal): ProposalRecord {
   return withContent(
     {
       proposal: blank,
-      content,
+      content: { ...content, note: '' },
       plans: [],
       equipment: [],
+      breakdown: breakdownOf(content),
       productionKwh: 0,
       checklist: { answers: {}, notes: '' },
       files: [],

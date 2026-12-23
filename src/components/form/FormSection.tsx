@@ -12,6 +12,8 @@ export interface FormSectionProps {
   optional?: boolean
   /** 2 on a page. 3 in a <FormDialog>, whose title is the h2. */
   headingLevel?: 2 | 3
+  /** Beside the title, e.g. an edit button. */
+  action?: ReactNode
   /** Usually a <FieldGrid>. */
   children: ReactNode
 }
@@ -22,6 +24,7 @@ export function FormSection({
   description,
   optional = false,
   headingLevel = 2,
+  action,
   children,
 }: FormSectionProps) {
   const headingId = useId()
@@ -36,7 +39,7 @@ export function FormSection({
         gap: 2.5,
       }}
     >
-      <Box>
+      <Box sx={{ position: action ? 'relative' : undefined, pr: action ? 5 : undefined }}>
         <Typography id={headingId} variant="h2" component={`h${headingLevel}`}>
           {optional ? `${title} ` : title}
           {optional && (
@@ -50,6 +53,8 @@ export function FormSection({
             {description}
           </Typography>
         )}
+        {/* Level with the title without making it any taller. */}
+        {action && <Box sx={{ position: 'absolute', top: -6, right: 0 }}>{action}</Box>}
       </Box>
       {children}
     </Card>

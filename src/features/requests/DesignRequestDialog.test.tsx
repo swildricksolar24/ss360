@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { Providers } from '../../app/providers'
 import { accounts, sites } from '../../mocks/data/dealer'
+import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { DesignRequestDialog } from './DesignRequestDialog'
 
@@ -152,7 +153,7 @@ describe('Design Request', () => {
     await submit()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByText(`Design request sent for ${second.address.split(',')[0]}.`)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: /^Activity Log/ }))
+    await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(
       `Design request sent for site ${second.siteNumber}`,
     )

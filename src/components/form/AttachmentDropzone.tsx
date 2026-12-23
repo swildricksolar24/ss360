@@ -6,12 +6,15 @@ import FormControl from '@mui/material/FormControl'
 import FormHelperText from '@mui/material/FormHelperText'
 import FormLabel from '@mui/material/FormLabel'
 import IconButton from '@mui/material/IconButton'
+import InputAdornment from '@mui/material/InputAdornment'
 import Typography from '@mui/material/Typography'
 import { useId, useState, type ChangeEvent, type DragEvent, type ReactNode } from 'react'
 import { radius } from '../../theme'
 import { FieldError } from './FieldError'
 import { FieldLabel } from './FieldLabel'
+import { formatSize, splitFileName } from './fileNames'
 import { focusRing, legendSx, requiredMarkSx, spanSx, visuallyHiddenSx, type FieldSpan } from './fieldLayout'
+import { TextField } from './TextField'
 
 /** A file in the list. Prototype only: the file is never uploaded. */
 export interface AttachedFile {
@@ -33,13 +36,14 @@ export interface AttachmentDropzoneProps {
   maxFiles?: number
   maxSizeMb?: number
   span?: FieldSpan
+  /** Lets each file be given another name. Its type, e.g. ".pdf", stays. */
+  renamable?: boolean
+  /** What's wrong with a file's name, by its place in the list. */
+  nameErrors?: Record<number, string>
 }
 
-function formatSize(bytes: number) {
-  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${bytes} B`
-}
+/** The live portal's limit. */
+const maxFileName = 250
 
 /**
  * Drop files on the box or click it to browse; each file is listed under it with a remove button.
@@ -56,6 +60,8 @@ export function AttachmentDropzone({
   maxFiles,
   maxSizeMb,
   span = 'full',
+  renamable = false,
+  nameErrors,
 }: AttachmentDropzoneProps) {
   const id = useId()
   const inputId = `${id}-input`
@@ -183,12 +189,13 @@ export function AttachmentDropzone({
           {files.map((file, index) => (
             <Box
               component="li"
-              key={`${file.name}-${index}`}
+              // By place, so a field being typed in stays the same one.
+              key={index}
               sx={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 1.5,
-                py: 0.5,
+                py: renamable ? 1.5 : 0.5,
                 pl: 1.5,
                 pr: 0.5,
                 border: 1,
@@ -198,12 +205,23 @@ export function AttachmentDropzone({
             >
               <InsertDriveFileOutlined sx={{ color: 'text.secondary' }} aria-hidden />
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="subtitle1" noWrap>
-                  {file.name}
-                </Typography>
-                <Typography variant="body2" color="textSecondary">
-                  {formatSize(file.size)}
-                </Typography>
+                {renamable ? (
+                  <FileNameField
+                    label={files.length > 1 ? `File name ${index + 1}` : 'File name'}
+                    file={file}
+                    error={nameErrors?.[index]}
+                    onChange={(name) => onChange(files.map((f, i) => (i === index ? { ...f, name } : f)))}
+                  />
+                ) : (
+                  <>
+                    <Typography variant="subtitle1" noWrap>
+                      {file.name}
+                    </Typography>
+                    <Typography variant="body2" color="textSecondary">
+                      {formatSize(file.size)}
+                    </Typography>
+                  </>
+                )}
               </Box>
               <IconButton
                 aria-label={`Remove ${file.name}`}
@@ -217,4 +235,30 @@ export function AttachmentDropzone({
       )}
     </FormControl>
   )
+}
+
+function FileNameField({ label, file, error, onChange }: FileNameFieldProps) {
+  const [name, extension] = splitFileName(file.name)
+  return (
+    <TextField
+      label={label}
+      required
+      value={name}
+      onChange={(event) => onChange(event.target.value + extension)}
+      error={error}
+      helperText={formatSize(file.size)}
+      autoComplete="off"
+      slotProps={{
+        htmlInput: { maxLength: maxFileName },
+        input: { endAdornment: <InputAdornment position="end">{extension}</InputAdornment> },
+      }}
+    />
+  )
+}
+
+interface FileNameFieldProps {
+  label: string
+  file: AttachedFile
+  error?: string
+  onChange: (name: string) => void
 }

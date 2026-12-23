@@ -10,7 +10,7 @@ export const orderWithDealer = ({ orderStatus }: Proposal) =>
   orderStatus === 'Pending Submission' || orderStatus === 'Requires Attention'
 
 export const canGeneratePlans = ({ proposal, equipment }: Pick<SavedProposal, 'proposal' | 'equipment'>) =>
-  proposal.status === 'Draft' && equipment.length > 0
+  isOpen(proposal) && equipment.length > 0
 
 export const canSubmitOrder = ({
   proposal,

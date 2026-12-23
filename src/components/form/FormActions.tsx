@@ -1,6 +1,7 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import { ActionBar } from './ActionBar'
 
 export interface FormActionsProps {
   /** The one main action, e.g. "Submit request". Submits the form unless `onPrimary` is set. */
@@ -38,19 +39,7 @@ export function FormActions({
   sticky = true,
 }: FormActionsProps) {
   return (
-    <Box
-      role="group"
-      aria-label="Form actions"
-      sx={(theme) => ({
-        position: sticky ? 'sticky' : 'static',
-        // The page's own bottom padding (AppShell) would leave a gap under the bar.
-        bottom: 'calc(-1 * var(--page-pad-bottom, 0px))',
-        zIndex: theme.zIndex.appBar,
-        bgcolor: 'background.paper',
-        borderTop: 1,
-        borderColor: 'divider',
-      })}
-    >
+    <ActionBar label="Form actions" sticky={sticky}>
       {error && (
         <Alert severity="error" sx={{ borderRadius: 0 }}>
           {error}
@@ -103,6 +92,6 @@ export function FormActions({
           </Button>
         </Box>
       </Box>
-    </Box>
+    </ActionBar>
   )
 }
