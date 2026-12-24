@@ -22,6 +22,8 @@ export interface AccountHeaderProps {
   siteNumber: string
   /** The property address, which switches sites on accounts with several. */
   picker?: ReactNode
+  /** Whether Add Proposal is here. The account's menu has it on bigger screens. */
+  addProposal?: boolean
   /** Opens one of the forms. */
   onRequest: (request: AccountRequest) => void
   onNotBuilt: (form: string) => void
@@ -38,6 +40,7 @@ export function AccountHeader({
   account,
   siteNumber,
   picker,
+  addProposal = true,
   onRequest,
   onNotBuilt,
   forOffice = false,
@@ -113,16 +116,18 @@ export function AccountHeader({
           }}
         >
           {/* A proposal is for a site, so an account without one can't have a proposal yet. */}
-          <Button
-            component={RouterLink}
-            to={newProposalPath(account.accountNumber, siteNumber)}
-            size="small"
-            variant="contained"
-            startIcon={<Add />}
-            disabled={!siteNumber}
-          >
-            Add Proposal
-          </Button>
+          {addProposal && (
+            <Button
+              component={RouterLink}
+              to={newProposalPath(account.accountNumber, siteNumber)}
+              size="small"
+              variant="contained"
+              startIcon={<Add />}
+              disabled={!siteNumber}
+            >
+              Add Proposal
+            </Button>
+          )}
           <Button
             size="small"
             variant="contained"

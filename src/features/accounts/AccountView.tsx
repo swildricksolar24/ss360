@@ -2,12 +2,13 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Snackbar from '@mui/material/Snackbar'
 import Typography from '@mui/material/Typography'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { FindUtilities } from '../../api/sites'
 import type { AccountDetail, NewDesignRequest, NewSite, NewSurveyRequest, Site } from '../../api/types'
 import { ConfirmDialog, useNotYetBuilt } from '../../components/data'
 import { visuallyHiddenSx } from '../../components/form/fieldLayout'
+import { SectionMenuContext } from '../../layout/menus'
 import { accountPath } from '../../lib/paths'
 import { layout } from '../../theme'
 import { DesignRequestDialog } from '../requests/DesignRequestDialog'
@@ -58,9 +59,9 @@ export interface AccountViewProps {
 
 /**
  * One account: who it is and what can be started from here, then one of the live portal's nine tabs.
- * <AccountMenu> in the page frame switches between them; each has its own address
+ * The account's menu in the page frame switches between them; each has its own address
  * (/accounts/:account/:tab). An account with several sites shows one at a
- * time; the property address in the top card switches between them. Files, notes, activity, contacts and referrals belong to
+ * time; the property address in the menu, or in the top card without one, switches between them. Files, notes, activity, contacts and referrals belong to
  * the whole account.
  */
 export function AccountView({
@@ -86,6 +87,7 @@ export function AccountView({
   const several = whole.sites.length > 1
   const siteAddress = sites[0]?.address.split(',')[0]
   const { show, notice } = useNotYetBuilt()
+  const menu = use(SectionMenuContext)
   const [requesting, setRequesting] = useState<AccountRequest | null>(null)
   const [adding, setAdding] = useState<AccountAddition | null>(null)
   const navigate = useNavigate()
@@ -138,7 +140,8 @@ export function AccountView({
           picker={
             sites.length > 0 && (
               <SitePicker
-                sites={whole.sites}
+                // The open menu switches sites, so here it only says which one it is.
+                sites={menu === 'open' ? sites : whole.sites}
                 picked={siteNumber}
                 onPick={(site) =>
                   // Leaving a proposal or order for another site can be undone with Back.
@@ -150,6 +153,7 @@ export function AccountView({
               />
             )
           }
+          addProposal={menu === 'none'}
           onRequest={setRequesting}
           onNotBuilt={show}
           forOffice={forOffice || forDrm}

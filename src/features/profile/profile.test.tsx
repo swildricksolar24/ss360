@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { renderRoute } from '../../test/renderRoute'
 
 const openMenu = async () => {
-  const bar = await screen.findByRole('banner')
-  await userEvent.click(within(bar).getByRole('button', { name: 'Your profile' }))
+  const nav = await screen.findByRole('navigation', { name: 'Main' })
+  await userEvent.click(within(nav).getByRole('button', { name: 'Your profile' }))
   return screen.findByRole('menu', { name: 'Your profile' })
 }
 const pick = async (name: string) => {
@@ -14,10 +14,10 @@ const pick = async (name: string) => {
 }
 
 describe('profile menu', () => {
-  it('is last in the top bar, with the same choices as the live portal', async () => {
+  it('is a card in the left menu, with the same choices as the live portal', async () => {
     renderRoute('/orders')
-    const buttons = within(await screen.findByRole('banner')).getAllByRole('button')
-    expect(buttons.at(-1)).toHaveAccessibleName('Your profile')
+    const card = await screen.findByRole('button', { name: 'Your profile' })
+    expect(card).toHaveTextContent('Dana DealerDealer')
     const menu = await openMenu()
     expect(
       within(menu)
@@ -34,7 +34,8 @@ describe('profile menu', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await userEvent.click(await screen.findByRole('link', { name: 'Orders' }))
     await openMenu()
-    expect(screen.getByText('pat@example.com')).toBeInTheDocument()
+    // On the card, which has no name to show, and in its menu.
+    expect(screen.getAllByText('pat@example.com')).toHaveLength(2)
     expect(screen.queryByText('Dana Dealer')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sign Out' }))
     expect(router.state.location.pathname).toBe('/login')
@@ -48,6 +49,15 @@ describe('profile menu', () => {
     await userEvent.click(within(notes).getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: 'Your profile' })).toHaveFocus()
+  })
+
+  it('sets how the left menu shows', async () => {
+    renderRoute('/orders')
+    await openMenu()
+    expect(screen.getByRole('menuitemradio', { name: 'Always open' })).toBeChecked()
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Icons only' }))
+    expect(await screen.findByRole('button', { name: 'Expand menu' })).toBeInTheDocument()
+    expect(localStorage.getItem('ss360-menu')).toBe('minimized')
   })
 
   it('closes with Escape and returns to the button', async () => {

@@ -11,6 +11,8 @@ async function retype(name: RegExp, text: string) {
   await userEvent.clear(field(name))
   if (text) await userEvent.type(field(name), text)
 }
+const settingsLink = (name: string) =>
+  within(screen.getByRole('navigation', { name: 'Settings' })).getByRole('link', { name })
 const saved = () => screen.findByText('Settings saved.')
 const picture = (name: string, type: string, bytes = 10) => new File([new Uint8Array(bytes)], name, { type })
 
@@ -22,13 +24,13 @@ describe('settings', () => {
     expect(await screen.findByRole('form', { name: 'Dealer Information' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/settings/dealer')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
-      'Dealer Information',
-      'System',
-      'Proposals',
-      'Roles',
-      'Users',
-    ])
+    const menu = screen.getByRole('navigation', { name: 'Settings' })
+    expect(settingsLink('Dealer Information')).toHaveAttribute('aria-current', 'page')
+    expect(
+      within(menu)
+        .getAllByRole('link')
+        .map((l) => l.getAttribute('aria-label')),
+    ).toEqual(['Dealer Information', 'System', 'Proposals', 'Roles', 'Users'])
   })
 
   it('sends an unknown tab to Dealer Information', async () => {
@@ -110,7 +112,7 @@ describe('dealer information', () => {
     await retype(/^Name in Proposal/, 'Sample Solar')
     await userEvent.click(saveButton())
     expect(await screen.findByText(/Couldn't save the settings/)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'System' }))
+    await userEvent.click(settingsLink('System'))
     const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -186,9 +188,9 @@ describe('proposal settings', () => {
     expect(await screen.findByRole('radio', { name: 'Your picture 1' })).toBeChecked()
     await userEvent.click(saveButton())
     await saved()
-    await userEvent.click(screen.getByRole('tab', { name: 'Roles' }))
+    await userEvent.click(settingsLink('Roles'))
     await screen.findByRole('table', { name: 'Roles' })
-    await userEvent.click(screen.getByRole('tab', { name: 'Proposals' }))
+    await userEvent.click(settingsLink('Proposals'))
     expect(await screen.findByRole('radio', { name: 'Template 2' })).toBeChecked()
   })
 })

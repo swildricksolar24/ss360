@@ -174,6 +174,14 @@ export const textStyle = {
   fitTable: { fontSize: 'clamp(9px, calc(0.586cqi + 4.69px), 12px)', lineHeight: 1.4 },
   /** The same tables on tablets and phones, where they scroll sideways instead. */
   fitTableNarrow: { fontSize: 12 },
+  /** Not in Round 12: the small heading over a group of menu items. */
+  menuHeading: {
+    fontSize: 11.5,
+    fontWeight: 700,
+    lineHeight: '16px',
+    letterSpacing: '0.06em',
+    textTransform: 'uppercase',
+  },
   chip: { fontSize: 12.5, fontWeight: 600, lineHeight: '20px' },
   /** Not in Round 12: the number in a notification badge. */
   badge: { fontSize: 11.5, fontWeight: 700, lineHeight: 1 },
@@ -225,8 +233,11 @@ export const layout = {
   topBarHeight: 60,
   sideNavWidth: 216,
   sideNavCollapsedWidth: 72,
-  /** Not in Round 12: an account's own menu, beside its page. */
-  accountMenuWidth: 200,
+  /** Not in Round 12: the second menu beside the page (an account's, Settings'), open and as icons. */
+  sectionMenuWidth: 224,
+  sectionMenuCollapsedWidth: 64,
+  /** Not in Round 12: the menu's search pop-up. */
+  menuSearchWidth: 340,
   /** Not in Round 12: cards that sit side by side stack when they would be narrower than this. */
   pairedCardMinWidth: 400,
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */

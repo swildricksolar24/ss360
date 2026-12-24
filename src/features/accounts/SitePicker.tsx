@@ -14,17 +14,19 @@ export interface SitePickerProps {
   onPick: (siteNumber: string) => void
   /** Marks a site with an order that was sent back. */
   needsYou?: (siteNumber: string) => boolean
+  /** In the account's menu, which is narrow. */
+  compact?: boolean
 }
 
 /** The address, then the site's number and status. */
-function SiteLine({ site, needsYou }: { site: Site; needsYou: boolean }) {
+function SiteLine({ site, needsYou, compact }: { site: Site; needsYou: boolean; compact?: boolean }) {
   return (
     <Box
       sx={{
         display: 'flex',
         // On a phone the chip goes underneath, so the address keeps the full width.
-        flexDirection: { xs: 'column', sm: 'row' },
-        alignItems: { xs: 'flex-start', sm: 'center' },
+        flexDirection: { xs: 'column', sm: compact ? 'column' : 'row' },
+        alignItems: { xs: 'flex-start', sm: compact ? 'flex-start' : 'center' },
         gap: { xs: 0.5, sm: 1.5 },
         width: '100%',
         whiteSpace: 'normal',
@@ -45,7 +47,7 @@ function SiteLine({ site, needsYou }: { site: Site; needsYou: boolean }) {
  * The property the account page is showing. A dropdown when the account has several, which switches
  * the page to another one; plain text when it has one.
  */
-export function SitePicker({ sites, picked, onPick, needsYou = () => false }: SitePickerProps) {
+export function SitePicker({ sites, picked, onPick, needsYou = () => false, compact }: SitePickerProps) {
   const shown = sites.find((s) => s.siteNumber === picked)
   if (!shown) return null
   if (sites.length === 1)
@@ -70,7 +72,7 @@ export function SitePicker({ sites, picked, onPick, needsYou = () => false }: Si
       sx={{ maxWidth: layout.sitePickerMaxWidth, '& .MuiFormHelperText-root': { color: 'warning.main' } }}
       slotProps={{
         select: {
-          renderValue: () => <SiteLine site={shown} needsYou={needsYou(picked)} />,
+          renderValue: () => <SiteLine site={shown} needsYou={needsYou(picked)} compact={compact} />,
           MenuProps: { slotProps: { paper: { sx: { maxHeight: layout.siteListMaxHeight } } } },
         },
       }}

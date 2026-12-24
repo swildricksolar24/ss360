@@ -14,8 +14,9 @@ describe('Account menu', () => {
   it('counts the site on screen, and every link keeps that site', async () => {
     renderRoute(`/accounts/${several.accountNumber}/details?site=${second.siteNumber}`)
     await screen.findByRole('heading', { level: 1, name: several.name })
+    // The first link leaves the account.
     expect(accountLink('Proposals')).toHaveAccessibleName(`Proposals (${at(second.siteNumber)})`)
-    for (const link of within(menu()!).getAllByRole('link'))
+    for (const link of within(menu()!).getAllByRole('link').slice(1))
       expect(link).toHaveAttribute('href', expect.stringMatching(new RegExp(`site=${second.siteNumber}$`)))
 
     await userEvent.click(screen.getByRole('combobox', { name: /^Property address/ }))

@@ -1,18 +1,17 @@
+import ArrowBack from '@mui/icons-material/ArrowBack'
 import HeadsetMicOutlined from '@mui/icons-material/HeadsetMicOutlined'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import Link from '@mui/material/Link'
 import Tooltip from '@mui/material/Tooltip'
+import type { ReactNode } from 'react'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import { ColorModeToggle } from '../app/ColorModeToggle'
 import { headerButtonSx } from '../app/headerButton'
 import { HelperMenu } from '../features/auth/HelperMenu'
-import { useSignedInUser } from '../features/auth/signedInUser'
 import { ChatButton } from '../features/chat/ChatButton'
-import { useChatWindow } from '../features/chat/useChatWindow'
-import { ProfileMenu } from '../features/profile/ProfileMenu'
-import { useSupport } from '../features/support/useSupport'
-import { sections, sectionsFor } from '../app/navigation'
+import { settingsTabs } from '../features/settings/settingsTabs'
+import { sections } from '../app/navigation'
 import { layout } from '../theme'
 
 /** Breadcrumb from the address: the section, then the record (e.g. an account number). */
@@ -20,7 +19,10 @@ function useCrumbs() {
   const { pathname, search } = useLocation()
   const [first, second, third, fourth, fifth] = pathname.split('/').filter(Boolean)
   // Settings opens from the profile menu, so it isn't one of the left menu's sections.
-  if (first === 'settings') return [{ label: 'Settings', to: undefined }]
+  if (first === 'settings') {
+    const tab = settingsTabs.find((t) => t.value === second)
+    return ['Settings', ...(tab ? [tab.label] : [])].map((label) => ({ label, to: undefined }))
+  }
   const section = sections.find((s) => s.path === `/${first}`)
   if (!section) return []
   if (!second) return [{ label: section.label, to: undefined }]
@@ -56,16 +58,41 @@ function useCrumbs() {
   return [list, { label: record, to: undefined }]
 }
 
-/** Round 12 top bar: breadcrumb on the left; dark-mode switch, chat, Support and the profile menu on the right. */
-export function TopBar() {
-  const crumbs = useCrumbs()
-  const user = useSignedInUser()
+export interface TopBarProps {
+  /** Phones and small tablets have no left menu, so its buttons are here. */
+  phone?: {
+    menu: ReactNode
+    chat?: { unread: number; open: boolean; onToggle: (button: HTMLElement) => void }
+    onSupport: (button: HTMLElement) => void
+    profile: ReactNode
+  }
+}
+
+/** Goes to the page before, or up a level when this is the first one. */
+function BackButton({ parent }: { parent: string }) {
   const navigate = useNavigate()
-  const chatInMenu = sectionsFor(user.role).some((s) => s.id === 'chat')
-  const { chatWindow, chatOpen, unreadCount, openChat, toggleChat } = useChatWindow()
-  const { openSupport, support } = useSupport({
-    onChat: chatInMenu ? () => void navigate('/chat') : openChat,
-  })
+  function goBack() {
+    const before = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0
+    void (before ? navigate(-1) : navigate(parent))
+  }
+  return (
+    <Tooltip title="Go back">
+      <IconButton
+        aria-label="Go back"
+        onClick={goBack}
+        // Phones have no room for it.
+        sx={{ ...headerButtonSx, display: { xs: 'none', sm: 'inline-flex' } }}
+      >
+        <ArrowBack fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  )
+}
+
+/** The top bar: back and the breadcrumb on the left; the sign-in helper and dark-mode switch on the right. */
+export function TopBar({ phone }: TopBarProps) {
+  const crumbs = useCrumbs()
+  const parent = crumbs.findLast((c) => c.to)?.to
   return (
     <Box
       component="header"
@@ -84,6 +111,8 @@ export function TopBar() {
         borderColor: 'divider',
       }}
     >
+      {phone?.menu}
+      {parent && <BackButton parent={parent} />}
       <Box
         component="nav"
         aria-label="Breadcrumb"
@@ -99,19 +128,23 @@ export function TopBar() {
           overflow: 'hidden',
         }}
       >
-        {crumbs.map((c) =>
-          c.to ? (
+        {crumbs.map((c, index) =>
+          index < crumbs.length - 1 ? (
             // Phones only have room for the current page's name.
             <Box key={c.label} component="span" sx={{ display: { xs: 'none', sm: 'contents' } }}>
-              <Link
-                component={RouterLink}
-                to={c.to}
-                color="text.secondary"
-                underline="always"
-                sx={{ fontWeight: 500 }}
-              >
-                {c.label}
-              </Link>
+              {c.to ? (
+                <Link
+                  component={RouterLink}
+                  to={c.to}
+                  color="text.secondary"
+                  underline="always"
+                  sx={{ fontWeight: 500 }}
+                >
+                  {c.label}
+                </Link>
+              ) : (
+                <span>{c.label}</span>
+              )}
               <span aria-hidden="true">/</span>
             </Box>
           ) : (
@@ -126,32 +159,28 @@ export function TopBar() {
           ),
         )}
       </Box>
-      {/* Help stays in reach on every page: the prototype's sign-in menu, then light/dark, chat, Support and the profile menu. */}
+      {/* The prototype's sign-in menu, then light/dark. Phones also have chat, Support and the profile menu here. */}
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <HelperMenu />
         <ColorModeToggle />
-        {/* The office has Chat in the left menu instead. */}
-        {!chatInMenu && <ChatButton unread={unreadCount} open={chatOpen} onClick={toggleChat} />}
-        {/* Phones only have room for it in the profile menu. */}
-        <Tooltip title="Support">
-          <IconButton
-            aria-label="Support"
-            aria-haspopup="dialog"
-            onClick={(event) => openSupport(event.currentTarget)}
-            sx={{ ...headerButtonSx, display: { xs: 'none', sm: 'inline-flex' } }}
-          >
-            <HeadsetMicOutlined />
-          </IconButton>
-        </Tooltip>
-        <ProfileMenu
-          user={user}
-          onSupport={openSupport}
-          onChat={chatInMenu ? undefined : openChat}
-          unread={chatInMenu ? 0 : unreadCount}
-        />
+        {phone?.chat && (
+          <ChatButton unread={phone.chat.unread} open={phone.chat.open} onClick={phone.chat.onToggle} />
+        )}
+        {phone && (
+          // Phones only have room for it in the profile menu.
+          <Tooltip title="Support">
+            <IconButton
+              aria-label="Support"
+              aria-haspopup="dialog"
+              onClick={(event) => phone.onSupport(event.currentTarget)}
+              sx={{ ...headerButtonSx, display: { xs: 'none', sm: 'inline-flex' } }}
+            >
+              <HeadsetMicOutlined />
+            </IconButton>
+          </Tooltip>
+        )}
+        {phone?.profile}
       </Box>
-      {support}
-      {!chatInMenu && chatWindow}
     </Box>
   )
 }

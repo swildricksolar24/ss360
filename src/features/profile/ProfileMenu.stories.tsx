@@ -5,7 +5,7 @@ import { ProfileMenu } from './ProfileMenu'
 
 const dealer = { role: 'Dealer', dealerId: 'D1001' } as const
 
-/** The signed-in person's menu, at the far right of the top bar. */
+/** The signed-in person's menu: a card in the left menu, or a picture in the top bar on phones. */
 const meta = {
   title: 'Layout/ProfileMenu',
   component: ProfileMenu,
@@ -27,5 +27,7 @@ const open: Story['play'] = async () => {
 
 export const Closed: Story = {}
 export const Open: Story = { play: open }
+/** In the left menu, where it also sets how that menu shows. */
+export const Card: Story = { args: { form: 'card' }, play: open }
 /** Someone who signed in with an email that has no name. */
 export const EmailOnly: Story = { args: { user: { ...dealer, email: 'dealer@example.com' } }, play: open }

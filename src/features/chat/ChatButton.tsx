@@ -4,6 +4,7 @@ import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import { headerButtonSx } from '../../app/headerButton'
 import { CountBadge } from '../../components/data'
+import { MenuTool } from '../../layout/MenuTool'
 import { unreadText } from './message'
 
 export interface ChatButtonProps {
@@ -37,9 +38,29 @@ export function ChatButton({ unread, open, onClick }: ChatButtonProps) {
   )
 }
 
+/** The same, among the left menu's icons. */
+export function ChatMenuButton({ unread, open, onClick }: ChatButtonProps) {
+  return (
+    <MenuTool
+      label={`Chat${unreadText(unread)}`}
+      hint="Chat"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={(event) => onClick(event.currentTarget)}
+    >
+      <ChatOutlined fontSize="small" />
+      {unread > 0 && <CornerBadge count={unread} inside />}
+    </MenuTool>
+  )
+}
+
 /** A small orange count in the corner of a button. */
-export const CornerBadge = ({ count }: { count: number }) => (
-  <Box component="span" aria-hidden sx={{ position: 'absolute', top: -4, right: -4, display: 'flex' }}>
+export const CornerBadge = ({ count, inside = false }: { count: number; inside?: boolean }) => (
+  <Box
+    component="span"
+    aria-hidden
+    sx={{ position: 'absolute', top: inside ? 4 : -4, right: inside ? 4 : -4, display: 'flex' }}
+  >
     <CountBadge count={count} warning small />
   </Box>
 )

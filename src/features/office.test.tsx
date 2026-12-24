@@ -41,18 +41,19 @@ describe('who is signed in', () => {
     asOffice()
     renderRoute('/dashboard')
     const nav = within(screen.getByRole('navigation', { name: 'Main' }))
-    expect(nav.getAllByRole('link').map((l) => l.textContent)).toEqual([
+    expect(nav.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual([
       'Dashboard',
       'Chat',
-      'Request',
-      'Orders',
       'Accounts',
       'Sites',
+      'Request',
       'Proposals',
+      'Orders',
       'Sales',
       'Reports',
       'Resources',
       'Users',
+      'Settings',
     ])
   })
 

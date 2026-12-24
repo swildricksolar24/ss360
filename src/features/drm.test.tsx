@@ -37,7 +37,7 @@ describe('what a DRM can open', () => {
     await press('Sign in')
     await screen.findByRole('button', { name: /Documents not sent/ })
     const nav = within(screen.getByRole('navigation', { name: 'Main' }))
-    expect(nav.getAllByRole('link').map((l) => l.textContent)).toEqual([
+    expect(nav.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual([
       'Dashboard',
       'Chat',
       'Accounts',

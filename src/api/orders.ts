@@ -10,8 +10,9 @@ import type {
   Processor,
 } from './types'
 
-export function useOrders() {
+export function useOrders(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['orders'],
     queryFn: () => apiGet<Order[]>('/orders'),
   })

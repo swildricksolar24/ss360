@@ -1,158 +1,167 @@
-import KeyboardDoubleArrowLeft from '@mui/icons-material/KeyboardDoubleArrowLeft'
-import KeyboardDoubleArrowRight from '@mui/icons-material/KeyboardDoubleArrowRight'
+import HeadsetMicOutlined from '@mui/icons-material/HeadsetMicOutlined'
+import SettingsOutlined from '@mui/icons-material/SettingsOutlined'
 import Box from '@mui/material/Box'
-import type { Theme } from '@mui/material/styles'
-import Tooltip from '@mui/material/Tooltip'
-import useMediaQuery from '@mui/material/useMediaQuery'
-import { Fragment, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { NavLink } from 'react-router'
-import { sectionsFor } from '../app/navigation'
 import { Logo } from '../components/Logo'
 import { useRole } from '../features/auth/signedInUser'
-import { layout, motion, size } from '../theme'
-import { navItemSx } from './navItemSx'
+import { layout, motion, shadow } from '../theme'
+import { MainSections } from './MainSections'
+import { MenuSearch } from './MenuSearch'
+import { MenuToggle } from './MenuToggle'
+import { MenuTool } from './MenuTool'
 
 export interface SideNavProps {
-  minimized: boolean
-  onToggleMinimized: () => void
-  /** The open account's own menu, when it isn't in a column of its own. */
-  underAccounts?: ReactNode
+  /** Icons only. */
+  folded: boolean
+  onToggle: () => void
+  /** While folded, the menu opens over the page when the pointer or keyboard is on it. */
+  opensOnHover?: boolean
+  /** The signed-in person, who opens their own menu. */
+  profile: (folded: boolean) => ReactNode
+  /** The chat button, for those who chat in a window. */
+  chat?: ReactNode
+  onSupport: (button: HTMLElement) => void
 }
 
+/** Passing over the menu on the way somewhere else shouldn't open it. */
+const hoverDelay = 150
+
 /**
- * Round 12 left menu: the logo at the top, then icon-and-label items. The current section is
- * tinted green. The button at the bottom minimizes it to icons; on phones and small tablets it
- * is always icons, so the button is hidden there.
+ * The left menu: search, chat and support at the top, the logo, who is signed in, then the sections in
+ * groups. Settings and the button that shrinks it to icons stay at the bottom. The current section
+ * is tinted green. Below 900px <PhoneMenu> takes its place.
  */
-export function SideNav({ minimized, onToggleMinimized, underAccounts }: SideNavProps) {
-  const sections = sectionsFor(useRole())
-  const smallScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'))
+export function SideNav({ folded, onToggle, opensOnHover = false, profile, chat, onSupport }: SideNavProps) {
+  const role = useRole()
+  const [peek, setPeek] = useState(false)
+  const timer = useRef<number>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const peeking = folded && opensOnHover && peek
+  const icons = folded && !peeking
 
-  /** A style for the open menu, and one for icons only. */
-  const byWidth = <T,>(open: T, icons: T) => ({ xs: icons, md: minimized ? icons : open })
-  /** Names the icons on hover and focus, while their labels are hidden. */
-  const tip = (label: string) => (minimized || smallScreen ? label : '')
-
-  const itemSx = {
-    ...navItemSx,
-    justifyContent: byWidth('flex-start', 'center'),
-    gap: 1.25,
-    minHeight: size.control,
-    px: 1.25,
-    fontSize: 15,
+  const hover = {
+    onMouseEnter: () => {
+      window.clearTimeout(timer.current)
+      timer.current = window.setTimeout(() => setPeek(true), hoverDelay)
+    },
+    onMouseLeave: () => {
+      window.clearTimeout(timer.current)
+      setPeek(false)
+    },
+    onFocus: (event: FocusEvent<HTMLElement>) => {
+      // Only for the keyboard: a click would move what is being clicked.
+      if (event.target.matches(':focus-visible')) setPeek(true)
+    },
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setPeek(false)
+    },
   }
-  const labelSx = { display: byWidth('inline', 'none') }
-
-  const toggleLabel = minimized ? 'Expand menu' : 'Minimize menu'
-  const ToggleIcon = minimized ? KeyboardDoubleArrowRight : KeyboardDoubleArrowLeft
+  const toolsSx = {
+    display: 'flex',
+    flexDirection: icons ? 'column' : 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+  } as const
+  const slide = {
+    transition: `width ${motion.menu}ms ease`,
+    '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+  }
 
   return (
+    // Keeps the menu's place while it lies open over the page.
     <Box
-      component="nav"
-      aria-label="Main"
       sx={{
-        width: byWidth(layout.sideNavWidth, layout.sideNavCollapsedWidth),
-        transition: `width ${motion.menu}ms ease`,
-        '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+        ...slide,
+        position: 'relative',
         flexShrink: 0,
+        width: folded ? layout.sideNavCollapsedWidth : layout.sideNavWidth,
         height: '100%',
-        overflow: 'hidden',
-        p: 1.5,
-        bgcolor: 'st.rail',
-        borderRight: 1,
-        borderColor: 'divider',
-        display: 'flex',
         displayPrint: 'none',
-        flexDirection: 'column',
       }}
     >
       <Box
+        component="nav"
+        aria-label="Main"
+        {...(opensOnHover && hover)}
         sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: byWidth('flex-start', 'center'),
-          flexShrink: 0,
-          height: 52,
-          px: byWidth(1, 0),
-        }}
-      >
-        <Box sx={{ display: byWidth('block', 'none') }}>
-          <Logo />
-        </Box>
-        <Box sx={{ display: byWidth('none', 'block') }}>
-          <Logo showName={false} />
-        </Box>
-      </Box>
-
-      {/* Only the sections scroll on a short screen. The padding leaves room for focus rings. */}
-      <Box
-        sx={{
-          flex: 1,
-          minHeight: 0,
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          // A scrollbar would push the icons off-center. They still scroll by wheel, touch and keyboard.
-          scrollbarWidth: byWidth('thin', 'none'),
-          mx: -1.5,
+          ...slide,
+          position: 'absolute',
+          insetBlock: 0,
+          left: 0,
+          width: peeking ? layout.sideNavWidth : '100%',
+          ...(peeking && { boxShadow: shadow.floating }),
+          zIndex: 'appBar',
+          overflow: 'hidden',
           px: 1.5,
-          py: 1,
+          pb: 1,
+          bgcolor: 'st.rail',
+          borderRight: 1,
+          borderColor: 'divider',
           display: 'flex',
           flexDirection: 'column',
-          gap: 0.25,
         }}
       >
-        {sections.map(({ id, label, path, icon: Icon }) => {
-          const below = id === 'accounts' ? underAccounts : undefined
-          return (
-            <Fragment key={id}>
-              <Tooltip title={tip(label)} placement="right">
-                <Box
-                  component={NavLink}
-                  to={path}
-                  aria-label={label}
-                  // With a menu below it, the tint marks the open item there instead.
-                  aria-current={below ? 'true' : 'page'}
-                  sx={
-                    below
-                      ? { ...itemSx, '&.active': { ...navItemSx['&.active'], bgcolor: 'transparent' } }
-                      : itemSx
-                  }
-                >
-                  <Icon fontSize="small" />
-                  <Box component="span" sx={labelSx}>
-                    {label}
-                  </Box>
-                </Box>
-              </Tooltip>
-              {below}
-            </Fragment>
-          )
-        })}
-      </Box>
-
-      <Box
-        sx={{
-          display: { xs: 'none', md: 'block' },
-          flexShrink: 0,
-          pt: 1,
-          borderTop: 1,
-          borderColor: 'divider',
-        }}
-      >
-        <Tooltip title={tip(toggleLabel)} placement="right">
-          <Box
-            component="button"
-            type="button"
-            aria-label={toggleLabel}
-            onClick={onToggleMinimized}
-            sx={{ ...itemSx, width: '100%', border: 0, bgcolor: 'transparent', cursor: 'pointer' }}
+        {icons && <Box sx={{ pt: 1, display: 'flex', justifyContent: 'center' }}>{profile(true)}</Box>}
+        <Box
+          role="group"
+          aria-label="Shortcuts"
+          sx={{
+            ...toolsSx,
+            ...(!icons && { height: layout.topBarHeight, boxSizing: 'border-box' }),
+            mx: -1.5,
+            px: 1.5,
+            borderBottom: 1,
+            borderColor: 'divider',
+          }}
+        >
+          <MenuSearch folded={icons} />
+          {chat}
+          <MenuTool
+            label="Support"
+            aria-haspopup="dialog"
+            onClick={(event) => onSupport(event.currentTarget)}
           >
-            <ToggleIcon fontSize="small" />
-            <Box component="span" sx={labelSx}>
-              {toggleLabel}
+            <HeadsetMicOutlined fontSize="small" />
+          </MenuTool>
+        </Box>
+        {!icons && (
+          <>
+            <Box sx={{ display: 'flex', alignItems: 'center', flexShrink: 0, height: 56, px: 0.5 }}>
+              <Logo />
             </Box>
-          </Box>
-        </Tooltip>
+            {profile(false)}
+          </>
+        )}
+
+        {/* Only the sections scroll on a short screen. The padding leaves room for focus rings. */}
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            // A scrollbar would push the icons off-center. They still scroll by wheel, touch and keyboard.
+            scrollbarWidth: icons ? 'none' : 'thin',
+            mx: -1.5,
+            px: 1.5,
+            py: 1,
+            display: 'flex',
+            flexDirection: 'column',
+          }}
+        >
+          <MainSections folded={icons} />
+        </Box>
+
+        <Box sx={{ ...toolsSx, mx: -1.5, px: 1.5, pt: 1, borderTop: 1, borderColor: 'divider' }}>
+          {/* As on live, a DRM has no Settings. */}
+          {role !== 'DRM' && (
+            <MenuTool label="Settings" component={NavLink} to="/settings">
+              <SettingsOutlined fontSize="small" />
+            </MenuTool>
+          )}
+          <MenuToggle name="menu" folded={folded} shortcut="[" onToggle={onToggle} />
+        </Box>
       </Box>
     </Box>
   )

@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { use, useEffect, useRef, type ReactNode } from 'react'
 import { PageHeader, PageTabs } from '../../components/data'
+import { SectionMenuContext } from '../../layout/menus'
 import { settingsTabs, type SettingsTab } from './settingsTabs'
 
 export interface SettingsLayoutProps {
@@ -11,9 +12,10 @@ export interface SettingsLayoutProps {
   children: ReactNode
 }
 
-/** The Settings page's title and tabs, around whichever tab is open. */
+/** The Settings page's title, around whichever tab is open. Its menu switches tabs; without one, on phones, there are tabs. */
 export function SettingsLayout({ tab, onTab, actions, children }: SettingsLayoutProps) {
   const root = useRef<HTMLDivElement>(null)
+  const menu = use(SectionMenuContext)
   // The page area keeps its scroll position between pages, so each tab starts from the top.
   useEffect(() => {
     root.current?.closest('main')?.scrollTo?.(0, 0)
@@ -24,7 +26,14 @@ export function SettingsLayout({ tab, onTab, actions, children }: SettingsLayout
         sx={{ width: '100%', maxWidth: 'lg', mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}
       >
         <PageHeader title="Settings" actions={actions} />
-        <PageTabs label="Settings" tabs={[...settingsTabs]} value={tab} onChange={onTab} />
+        {menu === 'none' && (
+          <PageTabs
+            label="Settings"
+            tabs={settingsTabs.map(({ value, label }) => ({ value, label }))}
+            value={tab}
+            onChange={onTab}
+          />
+        )}
       </Box>
       {children}
     </Box>

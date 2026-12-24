@@ -139,14 +139,23 @@ describe('Account page', () => {
     expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/details`)
     expect(screen.getByText(new RegExp(account.email))).toBeInTheDocument()
     const menu = screen.getByRole('navigation', { name: 'Account' })
-    expect(within(menu).getAllByRole('link')).toHaveLength(9)
+    // The test window is narrow, so the menu starts as icons.
+    await userEvent.click(within(menu).getByRole('button', { name: 'Expand account menu' }))
+    // Nine pages, the way back to all accounts, and Add Proposal.
+    expect(within(menu).getAllByRole('link')).toHaveLength(11)
+    expect(within(menu).getByText(account.name)).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'All Accounts' })).toHaveAttribute('href', '/accounts')
+    expect(within(menu).getByRole('link', { name: 'Add Proposal' })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/proposals\/new\?site=/),
+    )
     expect(accountLink('Details')).toHaveAttribute('aria-current', 'page')
     for (const name of ['Where it stands', 'Site address'])
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
     expect(screen.getByRole('list', { name: 'Progress' })).toBeInTheDocument()
 
     const requests = screen.getByRole('group', { name: 'Account actions' })
-    expect(within(requests).getByRole('link', { name: 'Add Proposal' })).toBeInTheDocument()
+    expect(within(requests).queryByRole('link', { name: 'Add Proposal' })).not.toBeInTheDocument()
     const studio = within(requests).getByRole('link', { name: /^Design Studio/ })
     expect(studio).toHaveAttribute('href', 'https://portal.solartopps.com/dstudio/')
     expect(studio).toHaveAttribute('target', '_blank')

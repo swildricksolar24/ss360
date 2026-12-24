@@ -169,7 +169,9 @@ describe('add user', () => {
     expect(
       await screen.findByText('Pat Sample was added, with the new role Consultant with reports.'),
     ).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Roles' }))
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Settings' })).getByRole('link', { name: 'Roles' }),
+    )
     const roles = within(await screen.findByRole('table', { name: 'Roles' }))
     expect(await roles.findByText('Consultant with reports')).toBeInTheDocument()
     expect(roles.getByText('Energy Consultant')).toBeInTheDocument()

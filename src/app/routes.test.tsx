@@ -17,8 +17,10 @@ describe('app routes', () => {
     expect(
       within(nav)
         .getAllByRole('link')
-        .map((l) => l.textContent),
-    ).toEqual(sectionsFor('Dealer').map((s) => s.label))
+        .map((l) => l.getAttribute('aria-label')),
+    ).toEqual([...sectionsFor('Dealer').map((s) => s.label), 'Settings'])
+    for (const name of ['Customers', 'Pipeline', 'Business', 'Team'])
+      expect(within(nav).getByRole('group', { name })).toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Orders' })).toHaveClass('active')
     expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument()
   })

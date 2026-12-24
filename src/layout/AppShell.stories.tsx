@@ -13,8 +13,8 @@ queryClient.setQueryData(['accounts', accountNumber], accountDetail(accountNumbe
 const accountOpen = { path: `/accounts/${accountNumber}/details` }
 
 /**
- * The signed-in frame: the left menu, the top bar and the page. An open account's own menu sits
- * beside its page from 1200px or with the left menu minimized, and under Accounts when there is less room.
+ * The signed-in frame: the left menu, the top bar and the page. An open account and Settings have a
+ * second menu, and only one of the two is open at a time. Below 900px both are behind a ☰ button.
  */
 const meta = {
   title: 'Layout/AppShell',
@@ -33,6 +33,7 @@ const meta = {
                 element: <DashboardView data={dashboard} firstName="Dana" />,
               },
               { path: 'accounts/:accountNumber/:tab', element: null },
+              { path: 'settings/:tab', element: null },
               {
                 path: 'accounts',
                 element: (
@@ -69,14 +70,16 @@ export const AccountOpen: Story = {
     ),
   ],
 }
-/** Only the left menu shrinks; the account's own menu stays as it is. */
-export const AccountOpenMinimized: Story = {
+/** The left menu opened instead: the account's menu becomes icons. */
+export const AccountOpenMainMenu: Story = {
   ...AccountOpen,
   beforeEach: () => {
-    localStorage.setItem('ss360-menu', 'minimized')
-    return () => localStorage.removeItem('ss360-menu')
+    sessionStorage.setItem('ss360-open-menu', 'main')
+    return () => sessionStorage.removeItem('ss360-open-menu')
   },
 }
+/** Settings has a second menu too. */
+export const SettingsOpen: Story = { parameters: { path: '/settings/dealer' } }
 /** After "Minimize menu": icons only, with each name on hover or focus. */
 export const MenuMinimized: Story = {
   parameters: { path: '/dashboard' },

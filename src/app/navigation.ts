@@ -47,35 +47,32 @@ export const sections: Section[] = [
   { id: 'users', label: 'Users', path: '/users', icon: GroupOutlined },
 ]
 
-/** Each role's sidebar, in the live portal's order (docs/portal-map.md → Roles). */
-const sidebars: Record<Role, SectionId[]> = {
-  Dealer: ['dashboard', 'accounts', 'sites', 'proposals', 'orders', 'sales', 'reports', 'resources', 'users'],
-  'Order Processor Admin': [
-    'dashboard',
-    'chat',
-    'requests',
-    'orders',
-    'accounts',
-    'sites',
-    'proposals',
-    'sales',
-    'reports',
-    'resources',
-    'users',
-  ],
-  DRM: [
-    'dashboard',
-    'chat',
-    'accounts',
-    'sites',
-    'proposals',
-    'orders',
-    'sales',
-    'reports',
-    'resources',
-    'users',
-  ],
+/** The left menu's groups, top to bottom. Dashboard (and the office's Chat) stand on their own. */
+const groups: { heading?: string; ids: SectionId[] }[] = [
+  { ids: ['dashboard', 'chat'] },
+  { heading: 'Customers', ids: ['accounts', 'sites'] },
+  { heading: 'Pipeline', ids: ['requests', 'proposals', 'orders'] },
+  { heading: 'Business', ids: ['sales', 'reports'] },
+  { heading: 'Team', ids: ['resources', 'users'] },
+]
+
+/** Sections a role doesn't have, as on the live portal (docs/portal-map.md → Roles). */
+const without: Record<Role, SectionId[]> = {
+  Dealer: ['chat', 'requests'],
+  'Order Processor Admin': [],
+  DRM: ['requests'],
 }
 
-export const sectionsFor = (role: Role): Section[] =>
-  sidebars[role].map((id) => sections.find((s) => s.id === id)!)
+export interface SectionGroup {
+  heading?: string
+  sections: Section[]
+}
+
+/** A role's left menu, in groups. */
+export const sectionGroupsFor = (role: Role): SectionGroup[] =>
+  groups.map(({ heading, ids }) => ({
+    heading,
+    sections: ids.filter((id) => !without[role].includes(id)).map((id) => sections.find((s) => s.id === id)!),
+  }))
+
+export const sectionsFor = (role: Role): Section[] => sectionGroupsFor(role).flatMap((g) => g.sections)
