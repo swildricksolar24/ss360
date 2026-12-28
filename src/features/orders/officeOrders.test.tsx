@@ -25,6 +25,15 @@ async function fromMenu(order: Order, item: string) {
   await userEvent.click(await screen.findByRole('button', { name: `Actions for ${order.proposalNumber}` }))
   await userEvent.click(await screen.findByRole('menuitem', { name: item }))
 }
+/** Finds each order and checks its row. */
+async function check(...picked: Order[]) {
+  for (const { proposalNumber, name } of picked) {
+    const search = await screen.findByRole('searchbox')
+    await userEvent.clear(search)
+    await userEvent.type(search, name)
+    await userEvent.click(await screen.findByRole('checkbox', { name: new RegExp(proposalNumber) }))
+  }
+}
 const footer = async () => within(await screen.findByRole('group', { name: 'Order actions' }))
 
 beforeEach(() => rememberUser('olive.porter@example.com'))
@@ -96,12 +105,7 @@ describe("the office's orders", () => {
   it('assigns several to me at once, after asking', async () => {
     const picked = withStatus('Pending Review').slice(0, 2)
     renderRoute('/orders')
-    await userEvent.type(await screen.findByRole('searchbox'), picked[0].name)
-    for (const { proposalNumber, name } of picked) {
-      await userEvent.clear(screen.getByRole('searchbox'))
-      await userEvent.type(screen.getByRole('searchbox'), name)
-      await userEvent.click(await screen.findByRole('checkbox', { name: new RegExp(proposalNumber) }))
-    }
+    await check(...picked)
     await userEvent.click(button('Actions (2)'))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Assign To' }))
     const window = within(await dialog('Assign 2 Orders'))
@@ -111,6 +115,73 @@ describe("the office's orders", () => {
     )
     expect(await screen.findByText('2 orders assigned to you.')).toBeInTheDocument()
     for (const order of picked) expect(now(order).processor).toBe('Olive Porter')
+  })
+
+  it('says to check orders before using the Actions menu', async () => {
+    renderRoute('/orders')
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions' }))
+    expect(await screen.findByText('Check one or more orders first')).toBeInTheDocument()
+    for (const name of ['Assign To', 'Cancel Order', 'Place on Hold'])
+      expect(screen.getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('holds several at once, and takes them off hold again', async () => {
+    const picked = withStatus('Under Review').slice(0, 2)
+    renderRoute('/orders')
+    await check(...picked)
+    await userEvent.click(button('Actions (2)'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Place on Hold' }))
+    const window = within(await dialog('Place 2 Orders on Hold'))
+    for (const o of picked) expect(window.getByText(new RegExp(o.proposalNumber))).toBeInTheDocument()
+    await userEvent.type(window.getByRole('textbox', { name: /^Note/ }), 'Waiting for the HOA')
+    await userEvent.click(window.getByRole('checkbox', { name: 'DRM' }))
+    await userEvent.click(window.getByRole('button', { name: 'Confirm' }))
+    expect(await screen.findByText('2 orders placed on hold.')).toBeInTheDocument()
+    for (const order of picked) {
+      expect(now(order).orderStatus).toBe('Hold')
+      expect(lastEvent(order)).toBe('Order placed on hold (DRM notified)')
+    }
+    // Their rows are no longer checked.
+    await screen.findByRole('button', { name: 'Actions' })
+
+    await check(...picked)
+    await userEvent.click(button('Actions (2)'))
+    expect(await screen.findByRole('menuitem', { name: 'Cancel Order' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Remove Hold' }))
+    await userEvent.click(
+      within(await dialog('Take 2 orders off hold?')).getByRole('button', { name: 'Remove Hold' }),
+    )
+    expect(await screen.findByText('2 orders taken off hold.')).toBeInTheDocument()
+    for (const order of picked) expect(now(order).orderStatus).toBe('Under Review')
+  })
+
+  it('cancels several at once', async () => {
+    const picked = [withStatus('Under Review')[0], withStatus('Pending Review')[0]]
+    renderRoute('/orders')
+    await check(...picked)
+    await userEvent.click(button('Actions (2)'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Cancel Order' }))
+    const window = within(await dialog('Cancel 2 Orders'))
+    await userEvent.click(window.getByRole('button', { name: 'Confirm' }))
+    expect(await screen.findByText('2 orders canceled.')).toBeInTheDocument()
+    for (const order of picked) expect(now(order).orderStatus).toBe('Canceled')
+  })
+
+  it('changes none of them when one is not allowed', async () => {
+    const [open] = withStatus('Under Review')
+    const [approved] = withStatus('Approved')
+    renderRoute('/orders')
+    await check(open, approved)
+    await userEvent.click(button('Actions (2)'))
+    expect(await screen.findByText("Approved orders can't go on hold")).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Place on Hold' })).toHaveAttribute('aria-disabled', 'true')
+    const body = { proposalNumbers: [open, approved].map((o) => o.proposalNumber), reason: '', notify: [] }
+    const sent = await fetch('/api/orders/hold', { method: 'POST', body: JSON.stringify(body) })
+    expect(sent.status).toBe(409)
+    expect(now(open).orderStatus).toBe('Under Review')
   })
 })
 
@@ -162,7 +233,7 @@ describe('an order, for the office', () => {
   })
 
   it('says so when it could not be put on hold', async () => {
-    server.use(http.post('/api/orders/:number/hold', () => new HttpResponse(null, { status: 500 })))
+    server.use(http.post('/api/orders/hold', () => new HttpResponse(null, { status: 500 })))
     const [order] = withStatus('Under Review')
     renderRoute(orderPath(order))
     await userEvent.click((await footer()).getByRole('button', { name: 'Hold' }))

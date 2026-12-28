@@ -3,7 +3,8 @@ import { decision } from './orderReview'
 
 /** What the office can do with an order, by its status. The pages and the fake API share these. */
 
-const isStopped = (status: OrderStatus) => status === 'Hold' || status === 'Canceled'
+export const isHeld = (status: OrderStatus) => status === 'Hold'
+const isStopped = (status: OrderStatus) => isHeld(status) || status === 'Canceled'
 
 /** The dealer has sent it in. */
 export const isSubmitted = (status: OrderStatus) => status !== 'Pending Submission'

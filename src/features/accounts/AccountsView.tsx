@@ -22,12 +22,27 @@ import { AccountStatusDialog } from './AccountStatusDialog'
 import { countAccounts } from './countAccounts'
 import { TransferDialog, type UserList } from './TransferDialog'
 
-/** Every column the live portal offers, in its order. The hidden ones are in Manage Columns. */
+/** Lets a long email use two lines, split after the @. */
+function twoLineEmail(email: string) {
+  const at = email.indexOf('@') + 1
+  return (
+    <>
+      {email.slice(0, at)}
+      <wbr />
+      {email.slice(at)}
+    </>
+  )
+}
+
+/**
+ * Every column the live portal offers, in its order. The hidden ones are in Manage Columns, where live
+ * also keeps Email. The widths fit beside the menu on a 1440px screen.
+ */
 const columns: Column<Account>[] = [
   {
     id: 'number',
     label: 'Account #',
-    width: 115,
+    width: 112,
     render: (a) => <TableLink to={`/accounts/${a.accountNumber}/details`}>{a.accountNumber}</TableLink>,
     sortValue: (a) => a.accountNumber,
     defaultFrozen: true,
@@ -43,16 +58,15 @@ const columns: Column<Account>[] = [
   {
     id: 'email',
     label: 'Email',
-    width: 298,
-    render: (a) => a.email,
+    width: 196,
+    render: (a) => twoLineEmail(a.email),
     sortValue: (a) => a.email,
-    defaultHidden: true,
   },
   { id: 'phone', label: 'Phone', width: 145, render: (a) => a.phone || '--' },
   {
     id: 'rep',
     label: 'Account Rep',
-    width: 120,
+    width: 118,
     render: (a) => a.accountRep,
     sortValue: (a) => a.accountRep,
   },
@@ -72,11 +86,11 @@ const columns: Column<Account>[] = [
     sortValue: (a) => a.title,
     defaultHidden: true,
   },
-  { id: 'source', label: 'Source', width: 130, render: (a) => a.source, sortValue: (a) => a.source },
+  { id: 'source', label: 'Source', width: 115, render: (a) => a.source, sortValue: (a) => a.source },
   {
     id: 'sites',
     label: 'Sites',
-    width: 80,
+    width: 70,
     render: (a) => a.siteCount,
     sortValue: (a) => a.siteCount,
     align: 'center',
@@ -126,7 +140,7 @@ const columns: Column<Account>[] = [
   {
     id: 'modified',
     label: 'Last Modified',
-    width: 136,
+    width: 132,
     render: (a) => formatDate(a.lastModified),
     sortValue: (a) => a.lastModified,
   },
@@ -148,6 +162,8 @@ const statusOptions = [
   { value: 'Active', label: 'Active' },
   { value: 'Inactive', label: 'Inactive' },
 ] as const
+/** What the list opens on, and goes back to with "Clear All", as on live. */
+const firstStatus: StatusFilter = 'Active'
 
 export interface AccountsViewProps {
   accounts: Account[]
@@ -174,7 +190,7 @@ export function AccountsView({
   onTransfer,
 }: AccountsViewProps) {
   const navigate = useNavigate()
-  const [status, setStatus] = useState<StatusFilter>('all')
+  const [status, setStatus] = useState<StatusFilter>(firstStatus)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   // The accounts are kept as they were when the window opened, so it doesn't change as it saves.
   const [asking, setAsking] = useState<{ to: AccountStatus | 'transfer'; accounts: Account[] } | null>(null)
@@ -261,8 +277,8 @@ export function AccountsView({
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         filters={<SelectFilter label="Status" value={status} options={statusOptions} onChange={setStatus} />}
-        filtersActive={status !== 'all'}
-        onClearFilters={() => setStatus('all')}
+        filtersActive={status !== firstStatus}
+        onClearFilters={() => setStatus(firstStatus)}
       />
       {asking && asking.to !== 'transfer' && (
         <AccountStatusDialog

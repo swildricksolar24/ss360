@@ -112,15 +112,15 @@ export const orderMenu = {
   }),
   cancel: (o: Order, office: OrderOffice): MenuAction => ({
     label: 'Cancel Order',
-    onSelect: () => office.cancel(o),
+    onSelect: () => office.cancel([o]),
     disabled: !canCancel(o.orderStatus),
   }),
   hold: (o: Order, office: OrderOffice): MenuAction =>
     o.orderStatus === 'Hold'
-      ? { label: 'Remove Hold', onSelect: () => office.unhold(o) }
+      ? { label: 'Remove Hold', onSelect: () => office.unhold([o]) }
       : {
           label: 'Place on Hold',
-          onSelect: () => office.hold(o),
+          onSelect: () => office.hold([o]),
           disabled: !canHold(o.orderStatus),
         },
 }

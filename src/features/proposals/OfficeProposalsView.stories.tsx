@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
+import { useState } from 'react'
 import { every } from '../../mocks/data/everyDealer'
 import { officeStub, proposalOfficeStub } from '../../test/officeStubs'
 import { withRouter } from '../../test/withRouter'
@@ -15,6 +16,25 @@ const meta = {
     ),
     office: officeStub,
     proposalOffice: proposalOfficeStub,
+    onHide: () => {},
+    selected: new Set<string>(),
+    onSelectedChange: () => {},
+  },
+  render: function Render(args) {
+    const [all, setAll] = useState(args.proposals)
+    const [selected, setSelected] = useState(args.selected)
+    return (
+      <OfficeProposalsView
+        {...args}
+        proposals={all}
+        onHide={(changed, hidden) => {
+          setAll(all.map((p) => (changed.includes(p) ? { ...p, hidden } : p)))
+          setSelected(new Set())
+        }}
+        selected={selected}
+        onSelectedChange={setSelected}
+      />
+    )
   },
   decorators: [withRouter('/proposals')],
 } satisfies Meta<typeof OfficeProposalsView>

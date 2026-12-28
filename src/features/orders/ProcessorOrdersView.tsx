@@ -1,8 +1,11 @@
 import AssignmentInd from '@mui/icons-material/AssignmentInd'
+import CancelOutlined from '@mui/icons-material/CancelOutlined'
+import PauseCircleOutlined from '@mui/icons-material/PauseCircleOutlined'
+import PlayCircleOutlined from '@mui/icons-material/PlayCircleOutlined'
 import Box from '@mui/material/Box'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import type { Order } from '../../api/types'
+import type { Order, OrderStatus } from '../../api/types'
 import {
   ActionsMenu,
   DataTable,
@@ -15,10 +18,11 @@ import {
   useSelectFilters,
   type Column,
   type DateRange,
+  type TableAction,
 } from '../../components/data'
 import { orderPath, pendingOrderPath } from '../../lib/paths'
 import type { ProposalOffice } from '../proposals/useProposalOffice'
-import { canAssign, isSubmitted } from './officeRules'
+import { canAssign, canCancel, canHold, isHeld, isSubmitted } from './officeRules'
 import { officeColumns, orderMenu, statusFilters, unassigned } from './orderColumns'
 import type { OrderOffice } from './useOrderOffice'
 
@@ -120,6 +124,48 @@ const shared = {
   rowLines: 2,
 } as const
 
+/** What the "Actions" button does with the ticked orders: the row menu's actions, for all of them at once. */
+function tickedActions(ticked: Order[], office: OrderOffice): TableAction[] {
+  const none = ticked.length === 0
+  const all = (allowed: (status: OrderStatus) => boolean) =>
+    !none && ticked.every((o) => allowed(o.orderStatus))
+  return [
+    {
+      label: 'Assign To',
+      icon: <AssignmentInd fontSize="small" />,
+      onSelect: () => office.assign(ticked),
+      disabled: !all(canAssign),
+    },
+    {
+      label: 'Cancel Order',
+      icon: <CancelOutlined fontSize="small" />,
+      onSelect: () => office.cancel(ticked),
+      disabled: !all(canCancel),
+    },
+    all(isHeld)
+      ? {
+          label: 'Remove Hold',
+          icon: <PlayCircleOutlined fontSize="small" />,
+          onSelect: () => office.unhold(ticked),
+        }
+      : {
+          label: 'Place on Hold',
+          icon: <PauseCircleOutlined fontSize="small" />,
+          onSelect: () => office.hold(ticked),
+          disabled: !all(canHold),
+        },
+  ]
+}
+
+/** Why some of those are off, if any are. */
+function tickedHint(ticked: Order[]) {
+  if (ticked.length === 0) return 'Check one or more orders first'
+  if (ticked.every((o) => isHeld(o.orderStatus))) return 'Remove the hold to assign or cancel'
+  if (ticked.some((o) => !canAssign(o.orderStatus))) return "On hold or canceled orders can't be changed"
+  if (ticked.some((o) => !canHold(o.orderStatus))) return "Approved orders can't go on hold"
+  return undefined
+}
+
 type TabProps = ProcessorOrdersViewProps
 
 function Submitted({ orders, office, selected, onSelectedChange }: TabProps) {
@@ -143,15 +189,8 @@ function Submitted({ orders, office, selected, onSelectedChange }: TabProps) {
       initialSort={{ columnId: 'submitted', direction: 'desc' }}
       selected={selected}
       onSelectedChange={onSelectedChange}
-      actions={[
-        {
-          label: 'Assign To',
-          icon: <AssignmentInd fontSize="small" />,
-          onSelect: () => office.assign(ticked),
-          // Orders on hold or canceled can't change hands.
-          disabled: ticked.length === 0 || ticked.some((o) => !canAssign(o.orderStatus)),
-        },
-      ]}
+      actions={tickedActions(ticked, office)}
+      actionsHint={tickedHint(ticked)}
       rowActions={{
         width: 56,
         render: (o) => (

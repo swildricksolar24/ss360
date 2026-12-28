@@ -25,7 +25,7 @@ export function useDealerOffice(): { office: DealerOffice; windows: ReactNode } 
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const dealer = open?.dealer
-  const deactivating = dealer?.status !== 'Inactive'
+  const deactivating = dealer?.status === 'Active'
   const close = () => setOpen(null)
 
   return {

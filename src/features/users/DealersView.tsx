@@ -1,19 +1,11 @@
 import Box from '@mui/material/Box'
-import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import type { AccountStatus, Dealer } from '../../api/types'
-import {
-  ActionsMenu,
-  DataTable,
-  PageHeader,
-  SelectFilter,
-  StatusChip,
-  TableLink,
-  type Column,
-} from '../../components/data'
+import type { Dealer } from '../../api/types'
+import { ActionsMenu, DataTable, PageHeader, StatusChip, TableLink, type Column } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { dealerPath } from '../../lib/paths'
 import type { DealerOffice } from './useDealerOffice'
+import { useUserStatusFilter } from './useUserStatusFilter'
 
 /** Whether they run the dealership. The rest of its team, on a DRM's list, has no details to open. */
 const runsIt = ({ role }: Dealer) => role === 'Dealer' || role === 'Dealer Manager'
@@ -28,21 +20,21 @@ const columns: Column<Dealer>[] = [
     sortValue: (d) => d.dealerId,
     defaultFrozen: true,
   },
-  { id: 'name', label: 'User Name', width: 112, render: (d) => d.name, sortValue: (d) => d.name },
+  { id: 'name', label: 'User Name', width: 100, render: (d) => d.name, sortValue: (d) => d.name },
   {
     id: 'company',
     label: 'Dealer Company',
-    width: 144,
+    width: 139,
     render: (d) => d.company,
     sortValue: (d) => d.company,
   },
-  { id: 'email', label: 'Email', width: 240, render: (d) => d.email },
-  { id: 'phone', label: 'Phone', width: 140, render: (d) => d.phone },
-  { id: 'role', label: 'Role', width: 94, render: (d) => d.role, sortValue: (d) => d.role },
+  { id: 'email', label: 'Email', width: 248, render: (d) => d.email },
+  { id: 'phone', label: 'Phone', width: 144, render: (d) => d.phone },
+  { id: 'role', label: 'Role', width: 108, render: (d) => d.role, sortValue: (d) => d.role },
   {
     id: 'modified',
     label: 'Modified',
-    width: 130,
+    width: 128,
     render: (d) => formatDate(d.modified),
     sortValue: (d) => d.modified,
   },
@@ -55,11 +47,6 @@ const columns: Column<Dealer>[] = [
   },
 ]
 
-const statusOptions = [
-  { value: 'Active', label: 'Active' },
-  { value: 'Inactive', label: 'Inactive' },
-] as const
-
 export interface DealersViewProps {
   dealers: Dealer[]
   office: DealerOffice
@@ -68,7 +55,7 @@ export interface DealersViewProps {
 /** The office's Users page: everyone who runs a dealership. For a DRM, their dealers and the dealers' teams. */
 export function DealersView({ dealers, office }: DealersViewProps) {
   const navigate = useNavigate()
-  const [status, setStatus] = useState<AccountStatus>('Active')
+  const byStatus = useUserStatusFilter(dealers)
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
       <PageHeader title="Users" count={dealers.length} />
@@ -76,17 +63,13 @@ export function DealersView({ dealers, office }: DealersViewProps) {
         label="Users"
         tableId="office-users"
         columns={columns}
-        rows={dealers.filter((d) => (d.status === 'Inactive') === (status === 'Inactive'))}
-        allRows={dealers}
+        {...byStatus}
         getRowId={(d) => d.id}
         rowLabel={(d) => d.name}
         searchText={(d) => `${d.dealerId} ${d.name} ${d.company} ${d.email}`}
         searchPlaceholder="Search name, company or email"
         rowLines={2}
         initialSort={{ columnId: 'number', direction: 'asc' }}
-        filters={<SelectFilter label="Status" value={status} options={statusOptions} onChange={setStatus} />}
-        filtersActive={status !== 'Active'}
-        onClearFilters={() => setStatus('Active')}
         rowActions={{
           width: 56,
           render: (d) => (
@@ -100,7 +83,7 @@ export function DealersView({ dealers, office }: DealersViewProps) {
                   disabled: !runsIt(d),
                 },
                 {
-                  label: d.status === 'Inactive' ? 'Activate' : 'Deactivate',
+                  label: d.status === 'Active' ? 'Deactivate' : 'Activate',
                   onSelect: () => office.setStatus(d),
                 },
                 {

@@ -18,6 +18,7 @@ import {
 import { proposalPath } from '../../lib/paths'
 import type { OrderOffice } from '../orders/useOrderOffice'
 import { proposalColumns } from './proposalColumns'
+import { canHide, hideActions, type ProposalListProps } from './useHideProposal'
 import type { ProposalOffice } from './useProposalOffice'
 
 /** Live's columns for the office, in its order. */
@@ -48,8 +49,7 @@ const accountOptions = [
 ] as const
 type AccountsShown = (typeof accountOptions)[number]['value']
 
-export interface OfficeProposalsViewProps {
-  proposals: Proposal[]
+export interface OfficeProposalsViewProps extends ProposalListProps {
   /** The numbers of accounts that aren't active. */
   inactiveAccounts: ReadonlySet<string>
   office: OrderOffice
@@ -64,26 +64,34 @@ export function OfficeProposalsView({
   inactiveAccounts,
   office,
   proposalOffice,
+  onHide,
+  selected,
+  onSelectedChange,
   readOnly = false,
 }: OfficeProposalsViewProps) {
   const navigate = useNavigate()
   const { show, notice } = useNotYetBuilt()
   const [accounts, setAccounts] = useState<AccountsShown>('active')
   const [range, setRange] = useState<DateRange>(emptyRange)
-  const picks = useSelectFilters(proposals, [{ label: 'Status', value: (p) => p.status }])
+  const picks = useSelectFilters(proposals, [
+    { label: 'Status', value: (p) => (p.hidden ? 'Hidden' : p.status), always: 'Hidden' },
+  ])
   const rows = picks.rows.filter(
     (p) =>
+      (!p.hidden || picks.picked('Status') === 'Hidden') &&
       inRange(p.lastModified, range) &&
       (accounts === 'all' || inactiveAccounts.has(p.accountNumber) === (accounts === 'inactive')),
   )
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <PageHeader title="Proposals" count={proposals.length} />
+      <PageHeader title="Proposals" count={proposals.filter((p) => !p.hidden).length} />
       <DataTable
         label="Proposals"
         columns={columns}
         rows={rows}
         allRows={proposals}
+        selected={selected}
+        onSelectedChange={onSelectedChange}
         tableId="office-proposals"
         getRowId={(p) => p.proposalNumber}
         searchText={(p) => `${p.proposalNumber} ${p.name} ${p.proposalName} ${p.accountRep}`}
@@ -104,6 +112,7 @@ export function OfficeProposalsView({
           setAccounts('active')
           setRange(emptyRange)
         }}
+        {...(!readOnly && hideActions({ proposals, onHide, selected, onSelectedChange }))}
         rowActions={{
           width: 56,
           render: (p) => {
@@ -135,9 +144,11 @@ export function OfficeProposalsView({
                     onSelect: () => proposalOffice.cancel(p.proposalNumber),
                     disabled: readOnly || p.status === 'Canceled' || (p.orderStatus !== null && !waiting),
                   },
-                  ...(readOnly
-                    ? [{ label: 'Hide', onSelect: () => show('Hide Proposal'), disabled: true }]
-                    : []),
+                  {
+                    label: p.hidden ? 'Show' : 'Hide',
+                    onSelect: () => onHide([p], !p.hidden),
+                    disabled: readOnly || !canHide(p),
+                  },
                   { label: 'History', onSelect: () => office.proposalHistory(p) },
                 ]}
               />

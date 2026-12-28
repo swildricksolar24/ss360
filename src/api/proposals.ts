@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCreate, apiGet } from './client'
+import { apiCreate, apiGet, apiPost } from './client'
 import type { SystemSettingsAnswer } from './settings'
 import type {
   Checklist,
@@ -17,6 +17,19 @@ export function useProposals() {
   return useQuery({
     queryKey: ['proposals'],
     queryFn: () => apiGet<Proposal[]>('/proposals'),
+  })
+}
+
+/** Hides proposals from the list, or shows them again. Finishes once the list has changed. */
+export function useSetProposalsHidden() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (change: { proposalNumbers: string[]; hidden: boolean }) =>
+      apiPost('/proposals/hidden', change),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      return queryClient.invalidateQueries({ queryKey: ['proposals'], exact: true })
+    },
   })
 }
 
@@ -76,7 +89,7 @@ export function useProposalActions(proposalNumber: string) {
       queryClient.setQueryData(savedKey(proposalNumber), saved)
       // The lists, the account and the dashboard all show parts of it.
       void queryClient.invalidateQueries({ queryKey: ['proposals'], exact: true })
-      for (const key of ['accounts', 'orders', 'dashboard', 'design-requests'])
+      for (const key of ['accounts', 'orders', 'sales', 'dashboard', 'design-requests'])
         void queryClient.invalidateQueries({ queryKey: [key] })
     },
   })

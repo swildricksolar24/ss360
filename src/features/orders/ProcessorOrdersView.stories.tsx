@@ -6,7 +6,7 @@ import { officeStub, proposalOfficeStub } from '../../test/officeStubs'
 import { withRouter } from '../../test/withRouter'
 import { ProcessorOrdersView } from './ProcessorOrdersView'
 
-/** Every dealer's orders (live: /orders). Tick several to assign them together. Sample data is made up. */
+/** Every dealer's orders (live: /orders). Tick several to assign, cancel or hold them together. Sample data is made up. */
 const meta = {
   title: 'Pages/Order Processor Admin/Orders',
   component: ProcessorOrdersView,
@@ -28,6 +28,20 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Submitted: Story = {}
+/** The "Actions" button with two orders ticked. */
+export const ActionsForSeveral: Story = {
+  args: {
+    selected: new Set(
+      every.orders
+        .filter((o) => o.orderStatus === 'Under Review')
+        .slice(0, 2)
+        .map((o) => o.proposalNumber),
+    ),
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions (2)' }))
+  },
+}
 export const PendingSubmission: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('tab', { name: /^Pending Submission/ }))

@@ -30,6 +30,7 @@ import {
   keepProposal,
   makePlans,
   newRecord,
+  setHidden,
   withContent,
   type ProposalRecord,
 } from '../data/proposalStore'
@@ -98,6 +99,23 @@ export const proposalHandlers = [
   http.get('/api/proposals/:proposalNumber', ({ params }) => {
     const record = findProposal(params.proposalNumber)
     return record ? answer(record) : new HttpResponse(null, { status: 404 })
+  }),
+  http.post('/api/proposals/hidden', async ({ request }) => {
+    if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
+    const sent = (await request.json()) as { proposalNumbers: string[]; hidden: boolean }
+    const found = sent.proposalNumbers.flatMap((number) => findProposal(number)?.proposal ?? [])
+    if (found.length < sent.proposalNumbers.length) return new HttpResponse(null, { status: 404 })
+    // All of them or none.
+    if (sent.hidden && found.some((p) => p.status === 'Accepted'))
+      return new HttpResponse(null, { status: 409 })
+    for (const { proposalNumber, accountNumber } of found) {
+      setHidden(proposalNumber, sent.hidden)
+      addActivity(
+        findAccount(accountNumber)!,
+        `Proposal ${proposalNumber} ${sent.hidden ? 'hidden' : 'shown again'}`,
+      )
+    }
+    return new HttpResponse(null, { status: 204 })
   }),
   http.post('/api/accounts/:accountNumber/sites/:siteNumber/proposals', async ({ params, request }) => {
     const site = findSite(String(params.siteNumber))

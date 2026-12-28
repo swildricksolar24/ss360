@@ -30,10 +30,16 @@ async function find(text: string) {
   await userEvent.paste(text)
 }
 
-/** Opens Accounts and checks these accounts, finding each with the search box. */
+async function showStatus(name: string) {
+  await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
+  await userEvent.click(await screen.findByRole('option', { name }))
+}
+
+/** Opens Accounts with every status and checks these accounts, finding each with the search box. */
 async function openWithChecked(...accountNumbers: string[]) {
   renderRoute('/accounts')
   await screen.findByRole('table', { name: 'Accounts' })
+  await showStatus('All')
   for (const n of accountNumbers) {
     await find(n)
     await userEvent.click(screen.getByRole('checkbox', { name: `Select ${n}` }))
@@ -100,8 +106,7 @@ describe('Activate and Deactivate', () => {
 
   it('activates an account that a filter is hiding', async () => {
     await openWithChecked(inactive[0].accountNumber)
-    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
-    await userEvent.click(screen.getByRole('option', { name: 'Active' }))
+    await showStatus('Active')
     await choose('Activate')
     const dialog = await screen.findByRole('dialog', { name: 'Activate 1 account?' })
     expect(within(dialog).getByText(inactive[0].name)).toBeInTheDocument()
@@ -180,14 +185,13 @@ describe('Download', () => {
     await choose('Download')
     expect(await screen.findByText('Accounts.csv downloaded with 2 rows')).toBeInTheDocument()
     expect(vi.mocked(downloadCsv).mock.calls[0][0]).toBe('Accounts.csv')
-    expect(lines()[0]).toBe('Account #,Name,Phone,Account Rep,Source,Sites,Last Modified,Status')
+    expect(lines()[0]).toBe('Account #,Name,Email,Phone,Account Rep,Source,Sites,Last Modified,Status')
     expect(lines()).toHaveLength(3)
   })
 
   it('saves every matching row when none are checked', async () => {
     await openWithChecked()
-    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
-    await userEvent.click(screen.getByRole('option', { name: 'Inactive' }))
+    await showStatus('Inactive')
     await choose('Download')
     await waitFor(() => expect(downloadCsv).toHaveBeenCalled())
     expect(lines()).toHaveLength(inactive.length + 1)
@@ -204,12 +208,12 @@ describe('Manage Columns', () => {
   it('shows and hides columns on Apply, remembers them, and resets', async () => {
     localStorage.setItem('ss360-columns-accounts', '[{"id":"gone","visible":true}, 7')
     await openWithChecked()
-    expect(headings()).toHaveLength(8) // damaged settings are ignored
+    expect(headings()).toHaveLength(9) // damaged settings are ignored
 
     await choose('Manage Columns')
     let panel = await screen.findByRole('dialog', { name: 'Manage Columns' })
     expect(within(panel).getAllByRole('checkbox')).toHaveLength(16)
-    await userEvent.click(within(panel).getByRole('checkbox', { name: 'Email' }))
+    await userEvent.click(within(panel).getByRole('checkbox', { name: 'Company' }))
     await userEvent.click(within(panel).getByRole('checkbox', { name: 'Phone' }))
     await userEvent.click(within(panel).getByRole('button', { name: 'Freeze Status' }))
     expect(headings()).toContain('Phone') // nothing changes yet
@@ -220,6 +224,7 @@ describe('Manage Columns', () => {
       'Status',
       'Email',
       'Account Rep',
+      'Company',
       'Source',
       'Sites',
       'Last Modified',

@@ -21,6 +21,7 @@ import type {
   UserDetail,
   UserUpdate,
 } from '../../api/types'
+import type { SiteStatusChange } from '../../api/sites'
 import type { UserStatusChange } from '../../api/users'
 import { signedInUser } from '../../features/auth/signedInUser'
 import { accountDetail, dashboardFor, resources } from '../data/dealer'
@@ -33,6 +34,7 @@ import {
   isMyDealership,
 } from '../data/dealerships'
 import { addDesignRequest, resetDesignRequests } from '../data/designRequests'
+import { deleteSite, isKept, resetDeletedSites } from '../data/deletedSites'
 import { every } from '../data/everyDealer'
 import { areaChoices, detailsFromNewSite, detailsFromSite, siteFromDetails } from '../data/projectDetails'
 import { currentOrders, currentProposals, findOrder, resetProposals } from '../data/proposalStore'
@@ -56,7 +58,6 @@ const userExtras = new Map<string, Partial<Pick<UserDetail, 'defaults' | 'deacti
 /** By site number: details from Add Site, or saved on Project Details. */
 const savedDetails = new Map<string, ProjectDetails>()
 const siteChanges = new Map<string, Partial<Site>>()
-const deletedSites = new Set<string>()
 
 /** Those the person signed in may see, as is everything else here. */
 const allAccounts = () => [...every.accounts, ...newAccounts].filter((a) => isMine(a.accountNumber))
@@ -91,14 +92,24 @@ function changeUser(id: string, change: Partial<PortalUser>) {
 }
 const allSites = () =>
   [...every.sites, ...newSites]
-    .filter((s) => isMine(s.accountNumber) && !deletedSites.has(s.siteNumber))
+    .filter((s) => isMine(s.accountNumber) && isKept(s))
     .map((s) => ({ ...s, ...siteChanges.get(s.siteNumber) }))
 const siteOfProposal = ({ proposalNumber }: { proposalNumber: string }) =>
   allSites().find((s) => proposalNumber.startsWith(s.siteNumber))
-const mine = <T extends { accountNumber: string }>(all: T[]) => all.filter((r) => isMine(r.accountNumber))
+const mine = <T extends { accountNumber: string; proposalNumber: string }>(all: T[]) =>
+  all.filter((r) => isMine(r.accountNumber) && isKept(r))
 const sitesOf = (accountNumber: string) => allSites().filter((s) => s.accountNumber === accountNumber)
 
 export const findSite = (siteNumber: string) => allSites().find((s) => s.siteNumber === siteNumber)
+/** Those sites with their accounts, or nothing if one isn't there. */
+function chosenSites(siteNumbers: string[]) {
+  const found = siteNumbers.flatMap((number) => {
+    const site = findSite(number)
+    const account = site && findAccount(site.accountNumber)
+    return account ? [{ site, account }] : []
+  })
+  return found.length === siteNumbers.length ? found : undefined
+}
 export const detailsOf = (site: Site) => savedDetails.get(site.siteNumber) ?? detailsFromSite(site)
 
 const proposalsOf = (accountNumber: string) =>
@@ -168,7 +179,7 @@ export function resetSampleChanges() {
   userExtras.clear()
   savedDetails.clear()
   siteChanges.clear()
-  deletedSites.clear()
+  resetDeletedSites()
 }
 
 /** A request about one of an account's sites. The account's activity shows it until the page reloads. */
@@ -251,7 +262,8 @@ function newDetail(accountNumber: unknown): AccountDetail | undefined {
 function makeSite(account: Account, added: NewSite): Site {
   const n = Number(account.accountNumber.slice(-3)) - 100
   const { accountNumber, name, accountRep } = account
-  const next = sitesOf(accountNumber).length + 1
+  // Counts deleted ones too, so their numbers aren't used again.
+  const next = [...every.sites, ...newSites].filter((s) => s.accountNumber === accountNumber).length + 1
   return {
     ...siteFromDetails(detailsFromNewSite(added)),
     siteNumber: `${100 + n}-${String(n).padStart(4, '0')}-${String(next).padStart(2, '0')}`,
@@ -300,7 +312,7 @@ export const dealerHandlers = [
           proposals: proposalsOf(detail.account.accountNumber),
           orders: ordersOf(detail.account.accountNumber),
           files: [...detail.files, ...more.files],
-          notes: [...detail.notes, ...more.notes],
+          notes: [...detail.notes, ...more.notes].filter(isKept),
           activity: [...detail.activity, ...more.activity],
           contacts: [...detail.contacts, ...more.contacts],
           referrals: [...detail.referrals, ...more.referrals],
@@ -362,28 +374,31 @@ export const dealerHandlers = [
     return new HttpResponse(null, { status: 204 })
   }),
   http.get('/api/sites', () => HttpResponse.json(allSites())),
-  http.post('/api/sites/:siteNumber/status', async ({ params, request }) => {
-    const site = findSite(String(params.siteNumber))
-    const account = site && findAccount(site.accountNumber)
-    if (!account) return new HttpResponse(null, { status: 404 })
-    const { status } = (await request.json()) as { status: Site['siteStatus'] }
-    siteChanges.set(site.siteNumber, {
-      ...siteChanges.get(site.siteNumber),
-      siteStatus: status,
-      lastModified: new Date().toISOString(),
-    })
-    addActivity(account, `Site ${site.siteNumber} status changed to ${status}`)
+  http.post('/api/sites/status', async ({ request }) => {
+    const { siteNumbers, status, notes } = (await request.json()) as SiteStatusChange
+    const chosen = chosenSites(siteNumbers)
+    if (!chosen) return new HttpResponse(null, { status: 404 })
+    for (const { site, account } of chosen) {
+      siteChanges.set(site.siteNumber, {
+        ...siteChanges.get(site.siteNumber),
+        siteStatus: status,
+        lastModified: new Date().toISOString(),
+      })
+      addActivity(
+        account,
+        `Site ${site.siteNumber} status changed to ${status}${notes && `. Notes: ${notes}`}`,
+      )
+    }
     return new HttpResponse(null, { status: 204 })
   }),
-  http.delete('/api/sites/:siteNumber', ({ params }) => {
-    const site = findSite(String(params.siteNumber))
-    const account = site && findAccount(site.accountNumber)
-    if (!account) return new HttpResponse(null, { status: 404 })
-    // Its proposals would have nowhere to go.
-    if (currentProposals().some((p) => p.siteNumber === site.siteNumber))
-      return new HttpResponse(null, { status: 409 })
-    deletedSites.add(site.siteNumber)
-    addActivity(account, `Site ${site.siteNumber} deleted`)
+  http.post('/api/sites/delete', async ({ request }) => {
+    const { siteNumbers } = (await request.json()) as { siteNumbers: string[] }
+    const chosen = chosenSites(siteNumbers)
+    if (!chosen) return new HttpResponse(null, { status: 404 })
+    for (const { site, account } of chosen) {
+      deleteSite(site.siteNumber)
+      addActivity(account, `Site ${site.siteNumber} deleted`)
+    }
     return new HttpResponse(null, { status: 204 })
   }),
   http.get('/api/area-choices', ({ request }) => {
@@ -396,14 +411,18 @@ export const dealerHandlers = [
   }),
   http.get('/api/sales', () =>
     HttpResponse.json({
-      summary: mine(every.commissions).map((c) => ({
-        ...c,
-        siteCompanyName: siteOfProposal(c)?.companyName ?? null,
-        submittedOn: findOrder(c.proposalNumber)?.submittedOn ?? null,
-      })),
+      summary: mine(every.commissions).map((c) => {
+        const order = findOrder(c.proposalNumber)
+        return {
+          ...c,
+          siteCompanyName: siteOfProposal(c)?.companyName ?? null,
+          submittedOn: order?.submittedOn ?? null,
+          orderStatus: order?.orderStatus ?? null,
+        }
+      }),
       entries: mine(every.entries).map((e) => ({
         ...e,
-        accountRep: every.commissions.find((c) => c.proposalNumber === e.proposalNumber)?.accountRep,
+        dealer: dealershipOf(e.accountNumber).company,
       })),
     }),
   ),

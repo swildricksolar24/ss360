@@ -1,15 +1,14 @@
 import DownloadIcon from '@mui/icons-material/FileDownloadOutlined'
 import ViewIcon from '@mui/icons-material/VisibilityOutlined'
 import Box from '@mui/material/Box'
-import IconButton from '@mui/material/IconButton'
 import Snackbar from '@mui/material/Snackbar'
-import Tooltip from '@mui/material/Tooltip'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { Resource, ResourceTab } from '../../api/types'
 import {
   DataTable,
   PageHeader,
   PageTabs,
+  RowButton,
   SelectFilter,
   TableButton,
   type Column,
@@ -49,28 +48,6 @@ const formatOptions = [
   { value: 'all', label: 'All types' },
   ...(['PDF', 'Video', 'Spreadsheet', 'Document', 'Image'] as const).map((f) => ({ value: f, label: f })),
 ] as const
-
-interface FileButtonProps {
-  /** For screen readers, e.g. "View Dealer Onboarding Guide". */
-  label: string
-  tip: string
-  disabled: boolean
-  onClick: () => void
-  children: ReactNode
-}
-
-function FileButton({ label, tip, disabled, onClick, children }: FileButtonProps) {
-  return (
-    <Tooltip title={tip} describeChild>
-      {/* A disabled button can't show a tip, so the box around it does. */}
-      <Box component="span">
-        <IconButton size="small" color="secondary" aria-label={label} disabled={disabled} onClick={onClick}>
-          {children}
-        </IconButton>
-      </Box>
-    </Tooltip>
-  )
-}
 
 /** Guides, spec sheets and release notes for dealers. */
 export function ResourcesView({ resources }: { resources: Resource[] }) {
@@ -122,22 +99,22 @@ export function ResourcesView({ resources }: { resources: Resource[] }) {
           width: 100,
           render: (r) => (
             <>
-              <FileButton
+              <RowButton
                 label={`View ${r.title}`}
                 tip={canView(r) ? 'View' : 'Download this file to open it'}
                 disabled={!canView(r)}
                 onClick={() => view(r)}
               >
                 <ViewIcon fontSize="small" />
-              </FileButton>
-              <FileButton
+              </RowButton>
+              <RowButton
                 label={`Download ${r.title}`}
                 tip={canDownload(r) ? 'Download' : "Videos can't be downloaded"}
                 disabled={!canDownload(r)}
                 onClick={() => download(r)}
               >
                 <DownloadIcon fontSize="small" />
-              </FileButton>
+              </RowButton>
             </>
           ),
         }}

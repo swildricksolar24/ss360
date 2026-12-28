@@ -6,6 +6,7 @@ import type {
   ProposalSystem,
   Site,
 } from '../../api/types'
+import { isKept } from './deletedSites'
 import { every } from './everyDealer'
 import { today } from './today'
 
@@ -153,7 +154,7 @@ let kept = sampleRequests()
 /** Puts the requests back as they were, between tests. */
 export const resetDesignRequests = () => void (kept = sampleRequests())
 
-export const designRequests = () => kept
+export const designRequests = () => kept.filter((r) => isKept(r.form))
 export const findDesignRequest = (requestNumber: unknown) =>
   kept.find((r) => r.request.requestNumber === requestNumber)
 

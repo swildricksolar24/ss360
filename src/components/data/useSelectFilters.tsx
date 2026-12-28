@@ -8,6 +8,8 @@ export interface FilterField<T> {
   value: (row: T) => string | null
   /** What to call rows without a value, e.g. "Unassigned". Left out, they can't be picked. */
   none?: string
+  /** A choice that's always there, last, even when no row has it. */
+  always?: string
 }
 
 /** A dropdown per field with "All" and every value the rows have, for a <DataTable>. */
@@ -27,7 +29,11 @@ export function useSelectFilters<T>(all: T[], fields: FilterField<T>[]) {
         key={field.label}
         label={field.label}
         value={picked ?? any}
-        options={[any, ...[...values].sort()].map((value) => ({ value, label: value }))}
+        options={[
+          any,
+          ...[...values].filter((v) => v !== field.always).sort(),
+          ...(field.always ? [field.always] : []),
+        ].map((value) => ({ value, label: value }))}
         onChange={(value) => setChosen({ ...chosen, [field.label]: value === any ? undefined : value })}
       />
     )
@@ -35,6 +41,8 @@ export function useSelectFilters<T>(all: T[], fields: FilterField<T>[]) {
   return {
     rows,
     filters,
+    /** What is picked in a dropdown, or nothing for "All". */
+    picked: (label: string) => chosen[label],
     active: Object.values(chosen).some(Boolean),
     clear: () => setChosen({}),
   }

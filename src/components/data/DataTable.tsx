@@ -86,6 +86,8 @@ export interface DataTableProps<T> {
   filtersActive?: boolean
   /** Called by "Clear All" so the page can reset its own filters. */
   onClearFilters?: () => void
+  /** "Clear All" leaves rows checked. For picking people or things over several searches. */
+  clearKeepsChecks?: boolean
   emptyText?: string
   pageSizes?: number[]
   /** Set false for short tables that never need paging; all rows show. */
@@ -104,6 +106,8 @@ export interface DataTableProps<T> {
   rowActions?: { width: number; render: (row: T) => ReactNode }
   /** What the page can do with the checked rows, listed first in the "Actions" menu. */
   actions?: TableAction[]
+  /** Says why some of those are off. Shown above them. */
+  actionsHint?: string
   /** Pass both of these when the page needs to know which rows are checked, by id. */
   selected?: ReadonlySet<string>
   onSelectedChange?: (selected: ReadonlySet<string>) => void
@@ -225,6 +229,7 @@ export function DataTable<T>({
   filters,
   filtersActive = false,
   onClearFilters,
+  clearKeepsChecks = false,
   emptyText = 'No data found',
   pageSizes = [10, 25, 50],
   paging = true,
@@ -233,6 +238,7 @@ export function DataTable<T>({
   printAllRows = false,
   rowActions,
   actions,
+  actionsHint,
   selected: givenSelected,
   onSelectedChange,
 }: DataTableProps<T>) {
@@ -271,7 +277,8 @@ export function DataTable<T>({
   const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)
   const pageRows = visible.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
-  const canClear = query !== '' || filtersActive
+  const resorted = sort?.columnId !== initialSort?.columnId || sort?.direction !== initialSort?.direction
+  const canClear = query !== '' || filtersActive || resorted
 
   function toggleSort(columnId: string) {
     setSort((s) =>
@@ -316,9 +323,12 @@ export function DataTable<T>({
   }
   const checkboxSx = frozenCount > 0 ? { ...checkboxCellSx, ...stickySx(0, false) } : checkboxCellSx
 
+  /** Back to how the table opened, as on live: search, filters, sorting and checked rows. */
   function clearAll() {
     setQuery('')
     setPage(0)
+    setSort(initialSort ?? null)
+    if (!clearKeepsChecks) setSelected(new Set())
     onClearFilters?.()
   }
 
@@ -380,6 +390,7 @@ export function DataTable<T>({
             <TableActionsMenu
               selectedCount={selected.size}
               actions={actions}
+              actionsHint={actionsHint}
               onDownload={download}
               downloadDisabled={selected.size === 0 && visible.length === 0}
               onManageColumns={() => setManagingColumns(true)}

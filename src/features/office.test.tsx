@@ -112,6 +112,22 @@ describe('Request', () => {
     expect(await screen.findByRole('link', { name: requestNumber })).toBeInTheDocument()
   })
 
+  it('shows the status of every request, on every tab', async () => {
+    renderRoute('/requests')
+    for (const [tab, statuses] of [
+      [/^New/, ['New']],
+      [/^In Progress/, ['In Progress']],
+      [/^Completed/, ['Completed', 'Canceled']],
+    ] as const) {
+      await userEvent.click(await screen.findByRole('tab', { name: tab }))
+      const table = within(screen.getByRole('table'))
+      const at = table.getByRole<HTMLTableCellElement>('columnheader', { name: 'Status' }).cellIndex
+      const rows = table.getAllByRole('row').slice(1)
+      expect(rows.length).toBeGreaterThan(0)
+      for (const row of rows) expect(statuses).toContain(row.children[at].textContent)
+    }
+  })
+
   it('cancels a request after asking', async () => {
     const { requestNumber } = waiting()
     renderRoute('/requests')
@@ -155,7 +171,7 @@ describe('the lists, for the office', () => {
     [
       '/accounts',
       'Accounts',
-      ['Account #', 'Name', 'Phone', 'Account Rep', 'Source', 'Last Modified', 'Status'],
+      ['Account #', 'Name', 'Email', 'Phone', 'Account Rep', 'Source', 'Last Modified', 'Status'],
     ],
     ['/sites', 'Sites', ['Site #', 'Name', 'Address', 'Site Status', 'Account Rep', 'Type', 'Last Modified']],
     [
@@ -185,29 +201,21 @@ describe('the lists, for the office', () => {
     expect(headers.map((h) => h.textContent).filter((t) => columns.includes(t!))).toEqual(columns)
   })
 
-  it("changes a site's status, and only deletes one without proposals", async () => {
-    const used = every.sites.find((s) => every.proposals.some((p) => p.siteNumber === s.siteNumber))!
-    const free = every.sites.find((s) => !every.proposals.some((p) => p.siteNumber === s.siteNumber))!
+  it("changes a site's status, and deletes it, from its row", async () => {
+    const [site] = every.sites
     renderRoute('/sites')
-    await search(free.siteNumber)
-    await fromMenu(free.siteNumber, 'Update Site Status')
+    await search(site.siteNumber)
+    await fromMenu(site.siteNumber, 'Update Site Status')
     const window = within(await dialog('Update Site Status'))
     await userEvent.click(window.getByRole('combobox', { name: /Site Status/ }))
     await userEvent.click(await screen.findByRole('option', { name: 'Contacted' }))
     await userEvent.click(window.getByRole('button', { name: 'Update' }))
-    expect(await screen.findByText(`Site ${free.siteNumber} is now Contacted.`)).toBeInTheDocument()
+    expect(await screen.findByText(`Site ${site.siteNumber} is now Contacted.`)).toBeInTheDocument()
 
-    await fromMenu(free.siteNumber, 'Delete')
+    await fromMenu(site.siteNumber, 'Delete')
     await userEvent.click(within(await dialog(/Delete this site/)).getByRole('button', { name: 'Delete' }))
-    expect(await screen.findByText(`Site ${free.siteNumber} deleted.`)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: free.siteNumber })).not.toBeInTheDocument()
-
-    await userEvent.clear(screen.getByRole('searchbox'))
-    await search(used.siteNumber)
-    await fromMenu(used.siteNumber, 'Delete')
-    const refused = within(await dialog(/Delete this site/))
-    await userEvent.click(refused.getByRole('button', { name: 'Delete' }))
-    expect(await refused.findByText(/One that has proposals can't be deleted/)).toBeInTheDocument()
+    expect(await screen.findByText(`Site ${site.siteNumber} deleted.`)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: site.siteNumber })).not.toBeInTheDocument()
   })
 
   it('narrows the sales report to one dealer', async () => {
@@ -270,6 +278,21 @@ describe('Users, for the office', () => {
     expect(await h1(/Rafe$/)).toBeInTheDocument()
   })
 
+  it('filters by status, and activates someone locked', async () => {
+    renderRoute('/users')
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Status' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Locked' }))
+    expect(await screen.findByText('Tess Arden')).toBeInTheDocument()
+    expect(screen.queryByText('Marlow Finch')).not.toBeInTheDocument()
+    await fromMenu('Tess Arden', 'Activate')
+    await userEvent.click(
+      within(await dialog('Activate Tess Arden?')).getByRole('button', { name: 'Activate' }),
+    )
+    await waitFor(() => expect(screen.queryByText('Tess Arden')).not.toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: 'Clear All' }))
+    expect(await screen.findByText('Tess Arden')).toBeInTheDocument()
+  })
+
   it('deactivates a dealer and sends a reset link', async () => {
     renderRoute('/users')
     await fromMenu('Ivy Calder', 'Reset Password')
@@ -318,6 +341,9 @@ describe('Chat, for the office', () => {
       await userEvent.type(search, name)
       await userEvent.click(picker.getByRole('checkbox', { name: new RegExp(name) }))
     }
+    // Clearing the search is part of picking, so it leaves the picks alone.
+    await userEvent.click(picker.getByRole('button', { name: 'Clear All' }))
+    expect(search).toHaveValue('')
     expect(picker.getByText('Contacts Selected: 3')).toBeInTheDocument()
     await userEvent.click(picker.getByRole('button', { name: 'Create Message' }))
 

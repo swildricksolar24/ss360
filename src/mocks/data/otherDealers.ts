@@ -9,6 +9,7 @@ import type {
   SalesReportRow,
   Site,
 } from '../../api/types'
+import { entriesFor } from './commissionEntries'
 import * as sample from './dealer'
 import { dealerships, firstAccount } from './dealerships'
 import { today } from './today'
@@ -72,12 +73,12 @@ export const others = {
   users: [] as PortalUser[],
 }
 
-/** People whose dealership has stopped selling. */
-const stopped: [dealershipId: string, name: string, phone: string][] = [
-  ['D1004', 'Marlow Finch', '(602) 555-0160'],
-  ['D1005', 'Tess Arden', '(602) 555-0161'],
+/** Owners who can't sign in, of dealerships that have no accounts any more. */
+const stopped: [dealershipId: string, name: string, phone: string, status: PortalUser['status']][] = [
+  ['D1004', 'Marlow Finch', '(602) 555-0160', 'Inactive'],
+  ['D1005', 'Tess Arden', '(602) 555-0161', 'Locked'],
 ]
-for (const [id, name, phone] of stopped)
+for (const [id, name, phone, status] of stopped)
   others.users.push({
     id: `${id}-U1`,
     name,
@@ -85,7 +86,7 @@ for (const [id, name, phone] of stopped)
     phone,
     role: 'Dealer',
     modified: '2026-08-14T10:20:00',
-    status: 'Inactive',
+    status,
   })
 
 const selling = dealerships.filter((dealership) => teams[dealership.id])
@@ -201,7 +202,7 @@ selling.forEach((dealership, d) => {
     const gross = Math.round(kw * 3100 + (proposal.battery ? 14_500 : 0)) || 4800
     const agreementNumber = `AG-${21_000 + n}`
     const about = { agreementNumber, proposalNumber: proposal.proposalNumber, accountNumber, name }
-    others.commissions.push({
+    const commission: Commission = {
       ...about,
       accountRep,
       netCommission: net,
@@ -209,22 +210,15 @@ selling.forEach((dealership, d) => {
       pending: net - paid,
       status: paid ? 'Partially Paid' : 'Pending',
       approvedOn: changed,
-    })
-    others.entries.push({
-      ...about,
-      id: `E${n}-1`,
-      description: 'Commission earned',
-      amount: net,
-      postedOn: changed,
-    })
-    if (paid)
-      others.entries.push({
-        ...about,
-        id: `E${n}-2`,
-        description: 'Milestone 1 paid',
-        amount: -paid,
-        postedOn: new Date(Date.parse(changed) + 15 * 86_400_000).toISOString(),
-      })
+    }
+    others.commissions.push(commission)
+    others.entries.push(
+      ...entriesFor(
+        commission,
+        n,
+        paid ? [new Date(Date.parse(changed) + 15 * 86_400_000).toISOString()] : [],
+      ),
+    )
     others.projects.push({
       proposalNumber: proposal.proposalNumber,
       accountNumber,

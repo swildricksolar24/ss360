@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box'
 import { useState } from 'react'
-import type { Commission, CommissionEntry, SalesData } from '../../api/types'
+import type { Commission, CommissionEntry, CommissionStatus, SalesData } from '../../api/types'
 import {
   DataTable,
   DateRangeFilter,
@@ -8,9 +8,11 @@ import {
   inRange,
   PageHeader,
   PageTabs,
+  SelectFilter,
   StatCard,
   StatusChip,
   TableLink,
+  useSelectFilters,
   type Column,
   type DateRange,
 } from '../../components/data'
@@ -46,6 +48,16 @@ const agreementColumns = <T extends Commission | CommissionEntry>(): Column<T>[]
   },
 ]
 
+/** In Manage Columns, as on live. */
+const orderStatusColumn: Column<Commission> = {
+  id: 'order',
+  label: 'Order Status',
+  width: 170,
+  render: (c) => (c.orderStatus ? <StatusChip label={c.orderStatus} /> : '--'),
+  sortValue: (c) => c.orderStatus ?? null,
+  defaultHidden: true,
+}
+
 const summaryColumns: Column<Commission>[] = [
   ...agreementColumns<Commission>(),
   {
@@ -58,6 +70,7 @@ const summaryColumns: Column<Commission>[] = [
   { id: 'net', label: 'Net Commission', width: 154, ...money((c) => c.netCommission) },
   { id: 'paid', label: 'Paid', width: 116, ...money((c) => c.paid) },
   { id: 'pending', label: 'Pending', width: 106, ...money((c) => c.pending) },
+  orderStatusColumn,
   {
     id: 'status',
     label: 'Commission Status',
@@ -67,29 +80,13 @@ const summaryColumns: Column<Commission>[] = [
   },
 ]
 
-// Entries columns are not on the Dealer map yet; these show one line per commission movement.
-const entryColumns: Column<CommissionEntry>[] = [
-  ...agreementColumns<CommissionEntry>(),
-  { id: 'description', label: 'Entry', width: 177, render: (e) => e.description },
-  {
-    id: 'amount',
-    label: 'Amount',
-    width: 109,
-    render: (e) => formatCurrency(e.amount),
-    sortValue: (e) => e.amount,
-    exportValue: (e) => e.amount,
-    align: 'right',
-  },
-  {
-    id: 'posted',
-    label: 'Posted On',
-    width: 129,
-    render: (e) => formatDate(e.postedOn),
-    sortValue: (e) => e.postedOn,
-  },
-]
-
 type SalesTab = 'summary' | 'entries'
+
+type StatusFilter = 'All' | CommissionStatus
+const statusOptions = (['All', 'Pending', 'Partially Paid', 'Paid'] as const).map((value) => ({
+  value,
+  label: value,
+}))
 
 const date = <T,>(id: string, label: string, value: (row: T) => string | null | undefined): Column<T> => ({
   id,
@@ -117,6 +114,7 @@ const officeSummaryColumns: Column<Commission>[] = [
   ...['net', 'paid', 'pending'].map(summaryColumn),
   date('submitted', 'Submit Date', (c) => c.submittedOn),
   date('approved', 'Approve Date', (c) => c.approvedOn),
+  orderStatusColumn,
   summaryColumn('status'),
 ]
 
@@ -124,32 +122,72 @@ const drmSummaryColumns = officeSummaryColumns.map((c) =>
   c.id === 'submitted' || c.id === 'approved' ? { ...c, defaultHidden: true } : c,
 )
 
-const [entryAgreement, entryName] = agreementColumns<CommissionEntry>()
-const officeEntryColumns: Column<CommissionEntry>[] = [
-  entryAgreement,
-  {
-    id: 'rep',
-    label: 'Account Rep',
-    width: 120,
-    render: (e) => e.accountRep ?? '--',
-    sortValue: (e) => e.accountRep ?? null,
-  },
-  { ...entryName, defaultFrozen: false },
+const paymentColumns: Column<CommissionEntry>[] = [
   {
     id: 'type',
     label: 'Payment Type',
     width: 134,
-    render: (e) => (e.amount < 0 ? 'Payment' : 'Commission'),
-    sortValue: (e) => (e.amount < 0 ? 'Payment' : 'Commission'),
+    render: (e) => e.type,
+    sortValue: (e) => e.type,
   },
-  entryColumns.find((c) => c.id === 'amount')!,
+  {
+    id: 'amount',
+    label: 'Amount',
+    width: 109,
+    render: (e) => formatCurrency(e.amount),
+    sortValue: (e) => e.amount,
+    exportValue: (e) => e.amount,
+    align: 'right',
+  },
   {
     id: 'applied',
     label: 'Applied to',
     width: 110,
-    render: (e) => /Milestone (\d)/.exec(e.description)?.[1].replace(/^/, 'M') ?? '--',
+    render: (e) => e.appliedTo,
+    sortValue: (e) => e.appliedTo,
+  },
+  {
+    id: 'method',
+    label: 'Payment Method',
+    width: 154,
+    render: (e) => e.method ?? '--',
+    sortValue: (e) => e.method,
+    defaultHidden: true,
+  },
+  {
+    id: 'category',
+    label: 'Category',
+    width: 110,
+    render: (e) => e.category,
+    sortValue: (e) => e.category,
+    defaultHidden: true,
   },
   date('posted', 'Entry Date', (e) => e.postedOn),
+  { id: 'notes', label: 'Notes', width: 200, render: (e) => e.notes || '--', defaultHidden: true },
+]
+
+const [entryAgreement, entryName] = agreementColumns<CommissionEntry>()
+const entryRep: Column<CommissionEntry> = {
+  id: 'rep',
+  label: 'Account Rep',
+  width: 120,
+  render: (e) => e.accountRep,
+  sortValue: (e) => e.accountRep,
+}
+const entryColumns = [entryAgreement, entryName, entryRep, ...paymentColumns]
+const officeEntryColumns: Column<CommissionEntry>[] = [
+  entryAgreement,
+  entryRep,
+  { ...entryName, defaultFrozen: false },
+  ...paymentColumns,
+  {
+    id: 'dealer',
+    label: 'Dealer',
+    width: 170,
+    render: (e) => e.dealer ?? '--',
+    sortValue: (e) => e.dealer ?? null,
+    defaultHidden: true,
+  },
 ]
 
 export interface SalesViewProps {
@@ -164,9 +202,19 @@ export interface SalesViewProps {
 export function SalesView({ data, forOffice = false, forDrm = false }: SalesViewProps) {
   const [tab, setTab] = useState<SalesTab>('summary')
   const [range, setRange] = useState<DateRange>(emptyRange)
-  const summary = data.summary.filter((c) => inRange(c.approvedOn, range))
-  const entries = data.entries.filter((e) => inRange(e.postedOn, range))
-  const total = (key: 'netCommission' | 'paid' | 'pending') => summary.reduce((sum, c) => sum + c[key], 0)
+  const [status, setStatus] = useState<StatusFilter>('All')
+  const orders = useSelectFilters(data.summary, [
+    { label: 'Order Status', value: (c) => c.orderStatus ?? null },
+  ])
+  const payments = useSelectFilters(data.entries, [{ label: 'Payment Type', value: (e) => e.type }])
+  const inDates = data.summary.filter((c) => inRange(c.approvedOn, range))
+  const summary = orders.rows.filter(
+    (c) => inRange(c.approvedOn, range) && (status === 'All' || c.status === status),
+  )
+  const entries = payments.rows.filter((e) => inRange(e.postedOn, range))
+  // The totals follow only the filters on screen, and Entries has no filters by status.
+  const totaled = tab === 'summary' ? summary : inDates
+  const total = (key: 'netCommission' | 'paid' | 'pending') => totaled.reduce((sum, c) => sum + c[key], 0)
   const dateFilter = <DateRangeFilter label="Date" value={range} onChange={setRange} />
   const rangeSet = range.from !== '' || range.to !== ''
 
@@ -213,9 +261,24 @@ export function SalesView({ data, forOffice = false, forDrm = false }: SalesView
           shortSearch
           rowLines={2}
           initialSort={{ columnId: 'agreement', direction: 'desc' }}
-          filters={dateFilter}
-          filtersActive={rangeSet}
-          onClearFilters={() => setRange(emptyRange)}
+          filters={
+            <>
+              <SelectFilter
+                label="Commission Status"
+                value={status}
+                options={statusOptions}
+                onChange={setStatus}
+              />
+              {orders.filters}
+              {dateFilter}
+            </>
+          }
+          filtersActive={rangeSet || status !== 'All' || orders.active}
+          onClearFilters={() => {
+            setRange(emptyRange)
+            setStatus('All')
+            orders.clear()
+          }}
         />
       ) : (
         <DataTable
@@ -232,9 +295,17 @@ export function SalesView({ data, forOffice = false, forDrm = false }: SalesView
           shortSearch
           rowLines={2}
           initialSort={{ columnId: 'posted', direction: 'desc' }}
-          filters={dateFilter}
-          filtersActive={rangeSet}
-          onClearFilters={() => setRange(emptyRange)}
+          filters={
+            <>
+              {payments.filters}
+              {dateFilter}
+            </>
+          }
+          filtersActive={rangeSet || payments.active}
+          onClearFilters={() => {
+            setRange(emptyRange)
+            payments.clear()
+          }}
         />
       )}
     </Box>
