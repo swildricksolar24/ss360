@@ -18,7 +18,7 @@ const requests: MyRequest[] = designRequests().map(({ request, form }) => {
 
 /** A dealer's own requests (live has none: the dealer only sends them). Sample data is made up. */
 const meta = {
-  title: 'Pages/Dealer/Requests',
+  title: 'Pages/Dealer/Design Requests',
   component: MyRequestsView,
   parameters: { layout: 'fullscreen' },
   args: { requests },

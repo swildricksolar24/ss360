@@ -430,13 +430,13 @@ test('a dealer can add a user with their own permissions, and edit them', async 
 
 test('a dealer can add an account and its first site', async ({ page }) => {
   await page.goto('/dashboard')
-  await page.getByRole('link', { name: 'Add Account' }).click()
-  const form = page.getByRole('form', { name: 'Add Account' })
+  await page.getByRole('button', { name: 'Add Account' }).click()
+  const form = page.getByRole('dialog', { name: 'Add Account' })
   await form.getByRole('textbox', { name: /^Legal Name/ }).fill('Pat Sample')
   await form.getByRole('textbox', { name: /^Email/ }).fill('pat.sample@example.com')
   await form.getByRole('textbox', { name: /^Phone/ }).fill('480-555-0199')
   await expect(form.getByRole('checkbox', { name: 'SMS Opt-In' })).toBeChecked()
-  await page.getByRole('button', { name: 'Next' }).click()
+  await form.getByRole('button', { name: 'Next' }).click()
 
   const site = form
   await site.getByRole('textbox', { name: /^Address/ }).fill('410 Palo Verde Ln')
@@ -446,12 +446,10 @@ test('a dealer can add an account and its first site', async ({ page }) => {
   await site.getByRole('textbox', { name: /^Zip/ }).fill('85282')
   await site.getByRole('combobox', { name: /^Rate Plan/ }).click()
   await page.getByRole('option', { name: 'Basic (sample)' }).click()
-  await page.getByRole('button', { name: 'Next' }).click()
-  await expect(form.getByRole('region', { name: 'Site' })).toContainText('410 Palo Verde Ln')
-  await page.getByRole('button', { name: 'Create Account' }).click()
+  await form.getByRole('button', { name: 'Create Account' }).click()
 
   await expect(page.getByRole('heading', { level: 1, name: 'Pat Sample' })).toBeVisible()
-  await expect(page.getByText('Pat Sample was added, with a site.')).toBeAttached()
+  await expect(page.getByText('Pat Sample was added.')).toBeAttached()
   await expect(page.getByText('pat.sample@example.com · (480) 555-0199')).toBeVisible()
   await expect(page.getByRole('region', { name: /^Site/ }).getByText('410 Palo Verde Ln')).toBeAttached()
 })

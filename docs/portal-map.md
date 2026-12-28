@@ -52,7 +52,7 @@ Every form found so far. Priority is set with the user after all roles are mappe
 
 | Form                             | Where                                                       | Roles  | Type                 | Status                                                        |
 | -------------------------------- | ----------------------------------------------------------- | ------ | -------------------- | ------------------------------------------------------------- |
-| Add New Account                  | Dashboard / Accounts → "Add Account"                        | Dealer | Page, 3 steps        | **Built**                                                     |
+| Add New Account                  | Dashboard / Accounts → "Add Account"                        | Dealer | Dialog, 2 steps      | **Built**                                                     |
 | Project Details (site / lead)    | Account → site                                              | Dealer | Page, 8 tabs         | **Built**                                                     |
 | Utility Usage (monthly detail)   | Project Details → Current Usage "Detail"                    | Dealer | Dialog, 12-row table | **Built** in Edit details, except Import, Export and template |
 | Add New Site                     | Account → "Add Site"; Add Account → "Add Site"              | Dealer | Dialog               | **Built**                                                     |

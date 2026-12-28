@@ -6,9 +6,10 @@ import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import IconButton from '@mui/material/IconButton'
 import Radio from '@mui/material/Radio'
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { PhoneType } from '../../api/types'
 import { SelectField, TextField } from '../../components/form'
+import { size } from '../../theme'
 import { phoneTypes, smsOn, type PhoneRow } from './person'
 
 export interface PhoneFieldsProps {
@@ -18,10 +19,21 @@ export interface PhoneFieldsProps {
   onChange: (phones: PhoneRow[], primary: number) => void
   /** By phone id. */
   errors?: Record<number, string>
+  /** Each phone on one line, with SMS Opt-In beside the number (Add Account). */
+  inline?: boolean
+  /** More buttons beside Add Phone, e.g. Add CC or BCC. */
+  actions?: ReactNode
 }
 
 /** One or more phone numbers, each of a different type. With several, one is marked as primary. */
-export function PhoneFields({ phones, primary, onChange, errors }: PhoneFieldsProps) {
+export function PhoneFields({
+  phones,
+  primary,
+  onChange,
+  errors,
+  inline = false,
+  actions,
+}: PhoneFieldsProps) {
   const radioName = useId()
   const several = phones.length > 1
   const unused = phoneTypes.filter((type) => phones.every((p) => p.type !== type))
@@ -42,14 +54,24 @@ export function PhoneFields({ phones, primary, onChange, errors }: PhoneFieldsPr
           key={phone.id}
           role="group"
           aria-label={several ? `Phone ${i + 1}` : 'Phone'}
-          sx={{
-            display: 'grid',
-            gap: { xs: 1, sm: 2 },
-            gridTemplateColumns: { xs: '1fr', sm: '180px minmax(0, 1fr)' },
-            alignItems: 'start',
-            // A line between phones, since each takes two rows.
-            '& + &': { borderTop: 1, borderColor: 'divider', pt: 2 },
-          }}
+          sx={
+            inline
+              ? {
+                  display: 'grid',
+                  gap: { xs: 1, sm: 2 },
+                  gridTemplateColumns: { xs: '1fr', sm: `${size.phoneTypeWidth}px minmax(0, 1fr) auto` },
+                  // The checkbox and buttons line up with the inputs, not their labels.
+                  alignItems: 'end',
+                }
+              : {
+                  display: 'grid',
+                  gap: { xs: 1, sm: 2 },
+                  gridTemplateColumns: { xs: '1fr', sm: '180px minmax(0, 1fr)' },
+                  alignItems: 'start',
+                  // A line between phones, since each takes two rows.
+                  '& + &': { borderTop: 1, borderColor: 'divider', pt: 2 },
+                }
+          }
         >
           <SelectField
             label="Phone Type"
@@ -70,11 +92,12 @@ export function PhoneFields({ phones, primary, onChange, errors }: PhoneFieldsPr
           />
           <Box
             sx={{
-              gridColumn: '1 / -1',
+              gridColumn: inline ? undefined : '1 / -1',
               display: 'flex',
-              flexWrap: 'wrap',
+              flexWrap: inline ? 'nowrap' : 'wrap',
               alignItems: 'center',
-              columnGap: { sm: 2 },
+              columnGap: { sm: inline ? 1 : 2 },
+              minHeight: inline ? size.input : undefined,
             }}
           >
             <FormControlLabel
@@ -110,30 +133,33 @@ export function PhoneFields({ phones, primary, onChange, errors }: PhoneFieldsPr
           </Box>
         </Box>
       ))}
-      {unused.length > 0 && (
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<Add />}
-          onClick={() =>
-            onChange(
-              [
-                ...phones,
-                {
-                  id: Math.max(...phones.map((p) => p.id)) + 1,
-                  type: unused[0],
-                  number: '',
-                  smsOptIn: null,
-                },
-              ],
-              primary,
-            )
-          }
-          sx={{ alignSelf: 'flex-start' }}
-        >
-          Add another phone
-        </Button>
-      )}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+        {unused.length > 0 && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<Add />}
+            onClick={() =>
+              onChange(
+                [
+                  ...phones,
+                  {
+                    id: Math.max(...phones.map((p) => p.id)) + 1,
+                    type: unused[0],
+                    number: '',
+                    smsOptIn: null,
+                  },
+                ],
+                primary,
+              )
+            }
+            sx={{ alignSelf: 'flex-start' }}
+          >
+            {inline ? 'Add Phone' : 'Add another phone'}
+          </Button>
+        )}
+        {actions}
+      </Box>
     </>
   )
 }
