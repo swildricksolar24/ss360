@@ -289,6 +289,8 @@ export interface Proposal {
   orderStatus: OrderStatus | null
   acceptedOn: string | null
   lastModified: string
+  /** Left out of the list of proposals until someone shows it again. It's still in its account. */
+  hidden?: boolean
 }
 
 export interface Order {
@@ -365,30 +367,32 @@ export interface Commission {
   siteCompanyName?: string | null
   /** When its order was submitted. */
   submittedOn?: string | null
+  orderStatus?: OrderStatus | null
 }
 
+/** Live's names. Only Due and Advance count as paid. */
+export type PaymentType = 'Due' | 'Advance' | 'Back Charge' | 'Adjustment'
+
+/** One line of accounting on a commission. */
 export interface CommissionEntry {
   id: string
   agreementNumber: string
   proposalNumber: string
   accountNumber: string
   name: string
-  description: string
+  type: PaymentType
+  /** Above zero for a back charge too. Only an adjustment can be below it. */
   amount: number
+  /** The half of the commission it belongs to. */
+  appliedTo: 'M1' | 'M2'
+  category: 'Markup' | 'COS'
+  /** Back charges go by Account or Invoice. An adjustment has none. */
+  method: 'ACH' | 'Check' | 'Account' | 'Invoice' | null
   postedOn: string
-  accountRep?: string
-}
-
-/** A payment on an order's Commission tab. M1 and M2 are the two halves a commission is paid in. */
-export interface OrderPayment {
-  id: string
-  type: 'Payment' | 'Back Charge'
-  milestone: 'M1' | 'M2'
-  amount: number
-  category: string
-  paidOn: string
-  method: string
   notes: string
+  accountRep: string
+  /** The dealership's name, for the office. */
+  dealer?: string
 }
 
 export interface OrderCommission {
@@ -402,7 +406,7 @@ export interface OrderCommission {
   net: number
   paid: number
   pending: number
-  payments: OrderPayment[]
+  payments: CommissionEntry[]
 }
 
 /** What the office has checked on an order, by the ids in features/orders/orderReview.ts. */
@@ -485,18 +489,8 @@ export interface DrmDashboard extends OfficeDashboard {
   payments: CommissionPayment[]
 }
 
-export interface CommissionPayment extends Pick<
-  CommissionEntry,
-  'id' | 'proposalNumber' | 'accountNumber' | 'agreementNumber' | 'name'
-> {
-  dealer: string
-  accountRep: string
-  type: OrderPayment['type']
-  amount: number
-  category: string
-  appliedTo: OrderPayment['milestone']
-  enteredOn: string
-}
+/** An entry on the DRM's dashboard. */
+export type CommissionPayment = CommissionEntry & { dealer: string }
 
 export interface ProposalToAccept extends Pick<
   Proposal,

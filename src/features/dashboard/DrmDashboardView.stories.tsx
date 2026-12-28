@@ -3,6 +3,7 @@ import { userEvent, within } from 'storybook/test'
 import { dealershipOf } from '../../mocks/data/dealerships'
 import { every } from '../../mocks/data/everyDealer'
 import { officeStub, proposalOfficeStub } from '../../test/officeStubs'
+import { countsAsPaid } from '../orders/countsAsPaid'
 import { withRouter } from '../../test/withRouter'
 import { DrmDashboardView } from './DrmDashboardView'
 import { RecordSearch } from './RecordSearch'
@@ -21,17 +22,11 @@ const meta = {
         .filter((p) => p.status === 'Sent' && theirs(p))
         .map((p) => ({ ...p, dealer: dealershipOf(p.accountNumber).company, planName: 'Sample plan' })),
       payments: every.entries
-        .filter((e) => e.amount < 0 && theirs(e))
+        .filter((e) => countsAsPaid(e) && theirs(e))
         .slice(0, 4)
         .map((e) => ({
           ...e,
           dealer: dealershipOf(e.accountNumber).company,
-          accountRep: 'Casey Morgan',
-          type: 'Payment',
-          amount: -e.amount,
-          category: 'Commission',
-          appliedTo: 'M1',
-          enteredOn: e.postedOn,
         })),
     },
     search: <RecordSearch />,

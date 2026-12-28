@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCreate, apiDelete, apiGet, apiPost, apiPut } from './client'
+import { apiCreate, apiGet, apiPost, apiPut } from './client'
 import type { AreaChoices, NewSite, ProjectDetails, Site, SiteStatus, Utility } from './types'
 
 export function useSites() {
@@ -9,7 +9,13 @@ export function useSites() {
   })
 }
 
-/** What the office can do from the list of sites. Each one finishes once the lists show it. */
+export interface SiteStatusChange {
+  siteNumbers: string[]
+  status: SiteStatus
+  notes: string
+}
+
+/** What can be done from the list of sites, to one or several. Each one finishes once the lists show it. */
 export function useSiteActions() {
   const queryClient = useQueryClient()
   const onSuccess = () => {
@@ -17,17 +23,17 @@ export function useSiteActions() {
     return queryClient.invalidateQueries({ queryKey: ['sites'] })
   }
   const status = useMutation({
-    mutationFn: ({ siteNumber, to }: { siteNumber: string; to: SiteStatus }) =>
-      apiPost(`/sites/${siteNumber}/status`, { status: to }),
+    mutationFn: (change: SiteStatusChange) => apiPost('/sites/status', change),
     onSuccess,
   })
   const remove = useMutation({
-    mutationFn: (siteNumber: string) => apiDelete(`/sites/${siteNumber}`),
-    onSuccess,
+    mutationFn: (siteNumbers: string[]) => apiPost('/sites/delete', { siteNumbers }),
+    // Their proposals, orders and commissions are on most pages.
+    onSuccess: () => queryClient.invalidateQueries(),
   })
   return {
-    setStatus: (siteNumber: string, to: SiteStatus) => status.mutateAsync({ siteNumber, to }),
-    /** Only for a site without proposals. */
+    setStatus: status.mutateAsync,
+    /** Deletes everything on them too: proposals, orders and commissions. */
     remove: remove.mutateAsync,
   }
 }

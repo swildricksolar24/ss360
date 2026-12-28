@@ -6,6 +6,7 @@ import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
 import ListItemIcon from '@mui/material/ListItemIcon'
 import ListItemText from '@mui/material/ListItemText'
+import ListSubheader from '@mui/material/ListSubheader'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
@@ -24,6 +25,8 @@ export interface TableActionsMenuProps {
   selectedCount: number
   /** The page's own actions, above Download and Manage Columns. */
   actions?: TableAction[]
+  /** Says why some of the page's actions are off, e.g. "Check one or more orders first". */
+  actionsHint?: string
   onDownload: () => void
   downloadDisabled?: boolean
   onManageColumns: () => void
@@ -40,6 +43,7 @@ export interface TableActionsMenuProps {
 export function TableActionsMenu({
   selectedCount,
   actions = [],
+  actionsHint,
   onDownload,
   downloadDisabled = false,
   onManageColumns,
@@ -112,7 +116,10 @@ export function TableActionsMenu({
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{
-          list: { 'aria-labelledby': `${id}-button` },
+          list: {
+            'aria-labelledby': `${id}-button`,
+            'aria-describedby': actionsHint ? `${id}-hint` : undefined,
+          },
           transition: {
             onExited: () => {
               chosen.current?.()
@@ -121,6 +128,11 @@ export function TableActionsMenu({
           },
         }}
       >
+        {actionsHint && (
+          <ListSubheader role="presentation" id={`${id}-hint`} sx={{ typography: 'body2', py: 1 }}>
+            {actionsHint}
+          </ListSubheader>
+        )}
         {actions.map(item)}
         {actions.length > 0 && <Divider />}
         {items.map(item)}

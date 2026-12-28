@@ -11,6 +11,8 @@ export interface PickFilter<T> {
   value: (row: T) => string | null
   /** What to call rows without a value, e.g. "No order". Left out, they can't be picked. */
   none?: string
+  /** A value whose rows stay out of the list until it is picked, e.g. "Hidden". Always offered, last. */
+  heldBack?: string
 }
 
 /** One choice at a time, e.g. Modified: Any time, Last 7 days... The first (or `initial`) is the default. */
@@ -53,7 +55,8 @@ function passes<T>(f: TableFilter<T>, row: T, state: FilterState) {
     return f.choices[at]?.test(row) ?? true
   }
   const picked = state.picks[f.id] ?? []
-  return picked.length === 0 || picked.includes(pickValue(f, row) ?? '')
+  const value = pickValue(f, row)
+  return picked.length === 0 ? !f.heldBack || value !== f.heldBack : picked.includes(value ?? '')
 }
 
 /** The rows every filter lets through, leaving out `skip` (to count what each of its chips would show). */

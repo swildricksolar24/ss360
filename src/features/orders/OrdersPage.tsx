@@ -38,7 +38,9 @@ const nothing: ReadonlySet<string> = new Set()
 
 function OfficeOrders() {
   const [selected, setSelected] = useState(nothing)
-  const { office, windows } = useOrderOffice(() => setSelected(nothing))
+  const { office, windows } = useOrderOffice((changed) =>
+    setSelected((ticked) => new Set([...ticked].filter((number) => !changed.includes(number)))),
+  )
   const { proposalOffice, windows: proposalWindows } = useProposalOffice()
   return (
     <>

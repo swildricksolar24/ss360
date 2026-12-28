@@ -91,7 +91,7 @@ export function CardList<T>({
           aria-label={label}
           sx={{
             display: 'grid',
-            gridTemplateColumns: `repeat(auto-fill, minmax(${layout.recordCardMinWidth}px, 1fr))`,
+            gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${layout.recordCardMinWidth}px), 1fr))`,
             gap: 1.5,
             p: 1.5,
           }}
@@ -126,7 +126,11 @@ export function CardList<T>({
                     sx={{ ml: -0.75 }}
                   />
                   <Box sx={{ flex: 1, minWidth: 0, ...textStyle.bodyStrong }}>{first?.render(row)}</Box>
-                  {rowActions?.(row)}
+                  {rowActions && (
+                    <Box className="row-actions" sx={{ flex: 'none' }}>
+                      {rowActions(row)}
+                    </Box>
+                  )}
                 </Box>
                 <Box
                   component="dl"

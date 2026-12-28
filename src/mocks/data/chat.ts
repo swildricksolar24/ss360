@@ -11,6 +11,7 @@ import { signedInUser } from '../../features/auth/signedInUser'
 import { accountPath, proposalPath } from '../../lib/paths'
 import { proposals, sites, today } from './dealer'
 import { dealershipOfUser, isMine, isMyDealership } from './dealerships'
+import { isKept } from './deletedSites'
 import { every } from './everyDealer'
 
 /**
@@ -335,20 +336,24 @@ export function chatLinksFor(search: string): ChatLinkSuggestion[] {
       })),
     ),
     ...pick(
-      every.sites.filter(ownOnly).map((s) => ({
-        group: 'Sites',
-        label: `Site #${s.siteNumber}`,
-        detail: `${s.name}, ${s.address}`,
-        to: accountPath(s.accountNumber, 'details', s.siteNumber),
-      })),
+      every.sites
+        .filter((s) => ownOnly(s) && isKept(s))
+        .map((s) => ({
+          group: 'Sites',
+          label: `Site #${s.siteNumber}`,
+          detail: `${s.name}, ${s.address}`,
+          to: accountPath(s.accountNumber, 'details', s.siteNumber),
+        })),
     ),
     ...pick(
-      every.proposals.filter(ownOnly).map((p) => ({
-        group: 'Proposals',
-        label: `Proposal #${p.proposalNumber}`,
-        detail: `${p.name}, ${p.proposalName}`,
-        to: proposalPath(p),
-      })),
+      every.proposals
+        .filter((p) => ownOnly(p) && isKept(p))
+        .map((p) => ({
+          group: 'Proposals',
+          label: `Proposal #${p.proposalNumber}`,
+          detail: `${p.name}, ${p.proposalName}`,
+          to: proposalPath(p),
+        })),
     ),
   ]
 }

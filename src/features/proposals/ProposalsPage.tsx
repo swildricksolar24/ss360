@@ -5,6 +5,7 @@ import { useRole } from '../auth/signedInUser'
 import { useOrderOffice } from '../orders/useOrderOffice'
 import { OfficeProposalsView } from './OfficeProposalsView'
 import { ProposalsView } from './ProposalsView'
+import { useHideProposal } from './useHideProposal'
 import { useProposalOffice } from './useProposalOffice'
 
 export function ProposalsPage() {
@@ -12,10 +13,14 @@ export function ProposalsPage() {
 }
 
 function DealerProposals() {
+  const { list, notice } = useHideProposal()
   return (
-    <QueryState query={useProposals()} label="proposals">
-      {(proposals) => <ProposalsView proposals={proposals} />}
-    </QueryState>
+    <>
+      <QueryState query={useProposals()} label="proposals">
+        {(proposals) => <ProposalsView proposals={proposals} {...list} />}
+      </QueryState>
+      {notice}
+    </>
   )
 }
 
@@ -23,6 +28,7 @@ function OfficeProposals() {
   const role = useRole()
   const { office, windows } = useOrderOffice()
   const { proposalOffice, windows: proposalWindows } = useProposalOffice()
+  const { list, notice } = useHideProposal()
   const accounts = useAccounts().data ?? []
   const inactive = accounts.filter((a) => a.status !== 'Active').map((a) => a.accountNumber)
   return (
@@ -35,11 +41,13 @@ function OfficeProposals() {
             office={office}
             proposalOffice={proposalOffice}
             readOnly={role === 'DRM'}
+            {...list}
           />
         )}
       </QueryState>
       {windows}
       {proposalWindows}
+      {notice}
     </>
   )
 }

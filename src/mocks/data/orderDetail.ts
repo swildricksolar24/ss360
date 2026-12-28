@@ -1,4 +1,5 @@
 import type { Order, OrderDetail, OrderEquipment } from '../../api/types'
+import { countsAsPaid } from '../../features/orders/countsAsPaid'
 import { notNeeded, orderPhases, phaseCount, type OrderProgress } from '../../features/orders/orderPhases'
 import { dealershipOf } from './dealerships'
 import { every } from './everyDealer'
@@ -138,11 +139,11 @@ export function orderDetail(order: Order, record: ProposalRecord): OrderDetail {
   const { proposalNumber, siteNumber } = order
   const commission = every.commissions.find((c) => c.proposalNumber === proposalNumber)
   const project = every.projects.find((p) => p.proposalNumber === proposalNumber)
-  const payments = every.entries.filter((e) => e.proposalNumber === proposalNumber && e.amount < 0)
+  const entries = every.entries.filter((e) => e.proposalNumber === proposalNumber)
   const progress = progressOf(
     order,
     record,
-    payments.map((p) => new Date(p.postedOn).getTime()),
+    entries.filter(countsAsPaid).map((e) => new Date(e.postedOn).getTime()),
   )
   const financeCost = project && progress.loan !== notNeeded ? Math.round(project.grossSale * 0.05) : 0
   const current = orderPhases.find((phase) => {
@@ -177,32 +178,7 @@ export function orderDetail(order: Order, record: ProposalRecord): OrderDetail {
             net: commission.netCommission,
             paid: commission.paid,
             pending: commission.pending,
-            payments: [
-              ...payments.map((p, i) => ({
-                id: p.id,
-                type: 'Payment' as const,
-                milestone: i === 0 ? ('M1' as const) : ('M2' as const),
-                amount: -p.amount,
-                category: 'Commission',
-                paidOn: p.postedOn,
-                method: 'Direct deposit',
-                notes: '',
-              })),
-              ...(project.backCharge
-                ? [
-                    {
-                      id: 'back-charge',
-                      type: 'Back Charge' as const,
-                      milestone: 'M1' as const,
-                      amount: -project.backCharge,
-                      category: 'Permit fee',
-                      paidOn: payments[0]?.postedOn ?? order.submittedOn!,
-                      method: 'Deduction',
-                      notes: 'Permit was resubmitted.',
-                    },
-                  ]
-                : []),
-            ],
+            payments: entries,
           }
         : null,
   }

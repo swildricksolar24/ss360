@@ -11,6 +11,7 @@ import { findProposal } from '../../mocks/data/proposalStore'
 import { server } from '../../mocks/node'
 import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
+import { countsAsPaid } from './countsAsPaid'
 import { milestones, orderPhases } from './orderPhases'
 
 const sample = (status: Order['orderStatus']) => orders.find((o) => o.orderStatus === status)!
@@ -266,17 +267,17 @@ describe('Sample orders', () => {
 
   it('are paid for a milestone only once everything in it has happened', () => {
     for (const { order, progress, commission } of details)
-      for (const payment of commission!.payments.filter((p) => p.type === 'Payment'))
-        for (const [fact] of milestones.find((m) => m.id === payment.milestone)!.dates) {
+      for (const payment of commission!.payments.filter(countsAsPaid))
+        for (const [fact] of milestones.find((m) => m.id === payment.appliedTo)!.dates) {
           if (progress[fact.split('.')[0]] === 'Not Needed') continue
           expect(progress[fact] !== undefined, `${order.proposalNumber} ${fact}`).toBe(true)
-          expect(progress[fact]! <= payment.paidOn, `${order.proposalNumber} ${fact}`).toBe(true)
+          expect(progress[fact]! <= payment.postedOn, `${order.proposalNumber} ${fact}`).toBe(true)
         }
   })
 
   it('have payments and a price that add up', () => {
     for (const { commission: c } of details) {
-      const paid = c!.payments.filter((p) => p.type === 'Payment').reduce((sum, p) => sum + p.amount, 0)
+      const paid = c!.payments.filter(countsAsPaid).reduce((sum, p) => sum + p.amount, 0)
       expect(paid).toBe(c!.paid)
       expect(c!.systemCost + c!.markup + c!.cos + c!.financeCost - c!.discount).toBe(c!.salesPrice)
     }

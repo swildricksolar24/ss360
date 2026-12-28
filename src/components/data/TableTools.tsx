@@ -300,8 +300,9 @@ export function FilterTool<T>({ label, filters, rows, state, onChange, compact }
                     : []),
                 ]
               : [...new Set([...rows.map((r) => pickValue(f, r)), ...(state.picks[f.id] ?? [])])]
-                  .filter((v): v is string => v !== null)
+                  .filter((v): v is string => v !== null && v !== f.heldBack)
                   .sort()
+                  .concat(f.heldBack ?? [])
                   .map((value) => {
                     const picked = state.picks[f.id] ?? []
                     const on = picked.includes(value)

@@ -14,6 +14,7 @@ import {
 import { formatDollars } from '../lib/format'
 import { server } from '../mocks/node'
 import { accountLink } from '../test/accountMenu'
+import { pickFilter } from '../test/pickFilter'
 import { renderRoute } from '../test/renderRoute'
 
 /** Rows in a table, not counting the header row. */
@@ -67,12 +68,16 @@ describe('Dealer dashboard', () => {
 })
 
 describe('Accounts', () => {
-  it('lists accounts under the heading, searches, and opens one', async () => {
+  it('lists active accounts under the heading, searches, and opens one', async () => {
     const { router } = renderRoute('/accounts')
     expect(await screen.findByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument()
     // No total by the heading, and no breadcrumb over it.
     expect(screen.queryByText(/ total$/)).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument()
+    const active = accounts.filter((a) => a.status === 'Active').length
+    expect(active).toBeLessThan(accounts.length)
+    expect(screen.getByText(`Showing 1 to 10 of ${active} entries`)).toBeInTheDocument()
+    await pickFilter('All')
     expect(screen.getByText(`Showing 1 to 10 of ${accounts.length} entries`)).toBeInTheDocument()
 
     const target = accounts[3]
@@ -88,6 +93,7 @@ describe('Accounts', () => {
   it('sorts by status, both ways', async () => {
     renderRoute('/accounts')
     const table = await screen.findByRole('table', { name: 'Accounts' })
+    await pickFilter('All')
     const first = () => bodyRows(table)[0]
     const status = within(table).getByRole('button', { name: 'Status' })
 
@@ -146,6 +152,7 @@ describe('Table checkboxes', () => {
     renderRoute('/accounts')
     const table = await screen.findByRole('table', { name: 'Accounts' })
     const all = within(table).getByRole('checkbox', { name: 'Select all accounts' })
+    await pickFilter('All')
     await userEvent.click(all)
     expect(screen.getByText(`${accounts.length} selected`)).toBeInTheDocument()
     await userEvent.click(within(table).getAllByRole('checkbox', { name: /^Select (?!all)/ })[0])
@@ -204,7 +211,8 @@ describe('Table checkboxes', () => {
     expect(localStorage.getItem('ss360-view-accounts')).toBe('cards')
     // A card checks like a row, and a click anywhere else on it opens the account.
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all accounts' }))
-    expect(screen.getByText(`${accounts.length} selected`)).toBeInTheDocument()
+    const active = accounts.filter((a) => a.status === 'Active').length
+    expect(screen.getByText(`${active} selected`)).toBeInTheDocument()
     const link = within(cards[0]).getAllByRole('link')[0]
     await userEvent.click(within(cards[0]).getByText('Phone'))
     expect(router.state.location.pathname).toBe(link.getAttribute('href'))
@@ -452,6 +460,51 @@ describe('Orders', () => {
   })
 })
 
+describe('Clear All', () => {
+  it('goes back to how the list opened: search, status, sorting and checks', async () => {
+    renderRoute('/users')
+    const table = await screen.findByRole('table', { name: 'Users' })
+    const rows = () => bodyRows(table).map((r) => r.textContent)
+    const clear = () => screen.queryByRole('button', { name: 'Clear All' })
+    const opened = rows()
+    await userEvent.click(within(table).getAllByRole('checkbox')[0])
+    await userEvent.click(within(table).getByRole('button', { name: 'Name' }))
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Inactive' }))
+    await userEvent.type(screen.getByRole('searchbox'), 'zzz')
+    expect(screen.getByText('No data found')).toBeInTheDocument()
+    await userEvent.click(clear()!)
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveTextContent('Active')
+    expect(rows()).toEqual(opened)
+    expect(within(table).queryByRole('checkbox', { checked: true })).not.toBeInTheDocument()
+    expect(clear()).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['/orders', 'Account Rep'],
+    ['/sales', 'Account Rep'],
+    ['/resources', 'Title'],
+    ['/users', 'Role'],
+  ])('undoes sorting and unchecks rows on %s', async (path, column) => {
+    renderRoute(path)
+    const table = await screen.findByRole('table')
+    const rows = () => bodyRows(table).map((r) => r.textContent)
+    const clear = () => screen.queryByRole('button', { name: 'Clear All' })
+    const opened = rows()
+    expect(clear()).not.toBeInTheDocument()
+
+    await userEvent.click(within(table).getAllByRole('checkbox')[0])
+    expect(clear()).not.toBeInTheDocument()
+    await userEvent.click(within(table).getByRole('button', { name: column }))
+    expect(rows()).not.toEqual(opened)
+    await userEvent.click(clear()!)
+    expect(rows()).toEqual(opened)
+    expect(within(table).queryByRole('checkbox', { checked: true })).not.toBeInTheDocument()
+    expect(clear()).not.toBeInTheDocument()
+  })
+})
+
 describe('Tables laid out like Accounts', () => {
   const headings = () => screen.getAllByRole('columnheader').map((h) => h.textContent)
 
@@ -459,7 +512,17 @@ describe('Tables laid out like Accounts', () => {
     ['/sites', ['Site #', 'Name', 'Address', 'Account Rep', 'Type', 'Last Modified', 'Site Lead Status']],
     [
       '/proposals',
-      ['Proposal #', 'Name', 'Proposal Name', 'Account Rep', 'Order Status', 'Last Modified', 'Status'],
+      // "Actions" is the Hide button's column, named for screen readers only.
+      [
+        'Proposal #',
+        'Name',
+        'Proposal Name',
+        'Account Rep',
+        'Order Status',
+        'Last Modified',
+        'Status',
+        'Actions',
+      ],
     ],
     [
       '/orders',
@@ -487,7 +550,10 @@ describe('Tables laid out like Accounts', () => {
   it('opens the Sales entries newest first, whatever the summary is sorted by', async () => {
     renderRoute('/sales')
     await userEvent.click(await screen.findByRole('tab', { name: /^Entries/ }))
-    expect(screen.getByRole('columnheader', { name: 'Posted On' })).toHaveAttribute('aria-sort', 'descending')
+    expect(screen.getByRole('columnheader', { name: 'Entry Date' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    )
     expect(screen.getByRole('columnheader', { name: 'Agreement #' })).not.toHaveAttribute('aria-sort')
   })
 
@@ -501,15 +567,27 @@ describe('Tables laid out like Accounts', () => {
 })
 
 describe('Users', () => {
-  it('shows active users until "Inactive" is picked', async () => {
+  it('shows active users until another status is picked', async () => {
     renderRoute('/users')
     const table = await screen.findByRole('table', { name: 'Users' })
     expect(bodyRows(table)).toHaveLength(users.filter((u) => u.status === 'Active').length)
     await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
-    await userEvent.click(screen.getByRole('option', { name: 'Inactive' }))
-    expect(bodyRows(screen.getByRole('table', { name: 'Users' }))).toHaveLength(
-      users.filter((u) => u.status === 'Inactive').length,
-    )
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'All',
+      'Active',
+      'Inactive',
+      'Locked',
+    ])
+    await userEvent.keyboard('{Escape}')
+    for (const status of ['Inactive', 'Locked', 'All']) {
+      await userEvent.click(await screen.findByRole('combobox', { name: 'Status' }))
+      await userEvent.click(await screen.findByRole('option', { name: status }))
+      const shown = users.filter((u) => status === 'All' || u.status === status)
+      expect(shown.length).toBeGreaterThan(0)
+      expect(bodyRows(await screen.findByRole('table', { name: 'Users' }))).toHaveLength(
+        Math.min(shown.length, 10),
+      )
+    }
   })
 })
 

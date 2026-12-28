@@ -26,6 +26,7 @@ import type {
   SiteStatus,
 } from '../../api/types'
 import { reviewStatuses } from '../../features/orders/orderReview'
+import { entriesFor } from './commissionEntries'
 import { dealershipOf } from './dealerships'
 import { isFinanced, sampleWork, type OrderWork } from './orderWork'
 import { today } from './today'
@@ -634,44 +635,20 @@ const commissions: Commission[] = orders
     }
   })
 
-const commissionEntries: CommissionEntry[] = commissions.flatMap((c, i) => {
-  const entries: CommissionEntry[] = [
-    {
-      id: `E${i}-1`,
-      agreementNumber: c.agreementNumber,
-      proposalNumber: c.proposalNumber,
-      accountNumber: c.accountNumber,
-      name: c.name,
-      description: 'Commission earned',
-      amount: c.netCommission,
-      postedOn: c.approvedOn,
-    },
-  ]
-  if (c.paid > 0) {
-    // Half is paid once the order is verified (M1), and the rest once it is installed (M2).
-    const start = new Date(c.approvedOn).getTime()
-    const full = c.paid === c.netCommission
-    const last = pastAccounts.has(c.accountNumber)
-      ? Math.min(start + (full ? 75 : 21) * 86_400_000, today.getTime() - 86_400_000)
-      : new Date(daysAgo(between(1, 10))).getTime()
-    const pay = (id: string, description: string, time: number) =>
-      entries.push({
-        id: `E${i}-${id}`,
-        agreementNumber: c.agreementNumber,
-        proposalNumber: c.proposalNumber,
-        accountNumber: c.accountNumber,
-        name: c.name,
-        description,
-        amount: -c.netCommission / 2,
-        postedOn: new Date(time).toISOString(),
-      })
-    pay('2', 'Milestone 1 paid', full ? start + (last - start) * 0.3 : last)
-    if (full) pay('3', 'Milestone 2 paid', last)
-  }
-  return entries
+/**
+ * When each commission's halves were paid: the first once the order is verified (M1), and the second
+ * once it is installed (M2). Drawn before the report's numbers, so those stay as they were.
+ */
+const paidOn: string[][] = commissions.map((c) => {
+  if (c.paid === 0) return []
+  const start = new Date(c.approvedOn).getTime()
+  const full = c.paid === c.netCommission
+  const last = pastAccounts.has(c.accountNumber)
+    ? Math.min(start + (full ? 75 : 21) * 86_400_000, today.getTime() - 86_400_000)
+    : new Date(daysAgo(between(1, 10))).getTime()
+  const times = full ? [start + (last - start) * 0.3, last] : [last]
+  return times.map((time) => new Date(time).toISOString())
 })
-
-export const sales: SalesData = { summary: commissions, entries: commissionEntries }
 
 export const dashboardFor = (earned: Commission[], all: Proposal[]): DashboardData => ({
   commissionsLast30Days: earned
@@ -724,6 +701,12 @@ const reportProjects: SalesReportRow[] = orders
     }
   })
 
+const commissionEntries: CommissionEntry[] = commissions.flatMap((c, i) =>
+  entriesFor(c, i, paidOn[i], reportProjects.find((p) => p.proposalNumber === c.proposalNumber)!.backCharge),
+)
+
+export const sales: SalesData = { summary: commissions, entries: commissionEntries }
+
 export const salesReport: SalesReport = { projects: reportProjects, bonusTiers }
 
 export const resources: Resource[] = [
@@ -749,15 +732,16 @@ export const users: PortalUser[] = [
   ['Dana Dealer', 'Dealer'],
   ['Sam Whitaker', 'Dealer Manager'],
   ...reps.map((r) => [r, 'Energy Consultant']),
-  ['Lee Fontaine', 'Energy Consultant'],
-].map(([name, role], i) => ({
+  ['Lee Fontaine', 'Energy Consultant', 'Inactive'],
+  ['Alex Wexford', 'Energy Consultant', 'Locked'],
+].map(([name, role, status = 'Active'], i) => ({
   id: `U${i + 1}`,
   name,
   email: emailFor(name),
   phone: phone(),
   role: role as PortalUser['role'],
   modified: daysAgo(between(2, 200)),
-  status: name === 'Lee Fontaine' ? 'Inactive' : 'Active',
+  status: status as PortalUser['status'],
 }))
 
 const noteTexts = [
