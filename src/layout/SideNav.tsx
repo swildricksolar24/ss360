@@ -125,7 +125,8 @@ export function SideNav({ underAccounts }: SideNavProps) {
     px: icons ? 0 : 1.25,
     fontSize: 15,
   }
-  const labelSx = icons ? hiddenSx : { flex: 1, minWidth: 0 }
+  // Folded, the label goes: the link's aria-label already names it.
+  const labelSx = icons ? { display: 'none' } : { flex: 1, minWidth: 0 }
 
   const countId = useId()
   const count = (id: string, c: MenuCount | undefined) =>
