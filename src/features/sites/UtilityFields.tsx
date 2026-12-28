@@ -10,16 +10,24 @@ export interface UtilityFieldsProps {
   onUtility: (name: string) => void
   onRatePlan: (name: string) => void
   ratePlanError?: string
+  /** Neither is required (Add Account, where only the address is). */
+  optional?: boolean
 }
 
 /** Utility and rate plan, for a <FieldGrid>. */
-export function UtilityFields({ choice, onUtility, onRatePlan, ratePlanError }: UtilityFieldsProps) {
+export function UtilityFields({
+  choice,
+  onUtility,
+  onRatePlan,
+  ratePlanError,
+  optional = false,
+}: UtilityFieldsProps) {
   const { utilities, utility, ratePlan, hint, error } = choice
   return (
     <>
       <SelectField
         label="Utility"
-        required
+        required={!optional}
         options={toOptions(utilities.map((u) => u.name))}
         value={utility?.name ?? ''}
         onChange={onUtility}
@@ -29,7 +37,7 @@ export function UtilityFields({ choice, onUtility, onRatePlan, ratePlanError }: 
       />
       <SelectField
         label="Rate Plan"
-        required
+        required={!optional}
         options={toOptions(utility?.ratePlans ?? [])}
         value={ratePlan}
         onChange={onRatePlan}

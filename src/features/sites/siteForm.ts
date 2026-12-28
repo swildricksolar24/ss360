@@ -27,7 +27,12 @@ type Field = keyof SiteValues
 export type SiteErrors = Partial<Record<Field, string>>
 
 /** Problems to fix before sending. A missing utility is explained by its own field at all times. */
-function check(v: SiteValues, { utility, ratePlan }: UtilityChoice, usage: string): SiteErrors {
+function check(
+  v: SiteValues,
+  { utility, ratePlan }: UtilityChoice,
+  usage: string,
+  addressOnly: boolean,
+): SiteErrors {
   const errors: SiteErrors = {}
   const need = (field: 'companyName' | 'address' | 'city', message: string) => {
     if (!v[field].trim()) errors[field] = message
@@ -37,17 +42,18 @@ function check(v: SiteValues, { utility, ratePlan }: UtilityChoice, usage: strin
   need('city', 'Enter the city')
   if (!v.state) errors.state = 'Pick a state'
   if (!/^\d{5}$/.test(v.zip)) errors.zip = 'Enter a 5-digit ZIP code'
-  if (utility && !ratePlan) errors.ratePlan = 'Pick a rate plan'
+  // Add Account needs only the address; a utility picked by hand there still needs its rate plan.
+  if (utility && !ratePlan && (!addressOnly || v.utility !== '')) errors.ratePlan = 'Pick a rate plan'
   if (Number.isNaN(parseNumber(v.energyBill))) errors.energyBill = 'Enter an amount, like 185'
   if (Number.isNaN(parseNumber(usage))) errors.usageKwh = 'Enter a number, like 1200'
   return errors
 }
 
 /**
- * The answers of the Add Site questions, on the Add New Site window and the Add Account page. The
- * utilities on offer depend on the address.
+ * The answers of the Add Site questions, on the Add New Site window and in Add Account. The utilities
+ * on offer depend on the address. `addressOnly`: only the address is required (Add Account).
  */
-export function useSiteForm(findUtilities: FindUtilities) {
+export function useSiteForm(findUtilities: FindUtilities, { addressOnly = false } = {}) {
   const [values, setValues] = useState(emptySite)
   const [errors, setErrors] = useState<SiteErrors>({})
   const choice = useUtilityChoice(findUtilities, values, values)
@@ -60,10 +66,10 @@ export function useSiteForm(findUtilities: FindUtilities) {
 
   /** Marks what to fix. Answers whether the site can be sent. */
   function validate() {
-    const found = check(values, choice, usage)
+    const found = check(values, choice, usage, addressOnly)
     choice.retry()
     setErrors(found)
-    return Object.keys(found).length === 0 && choice.utility !== undefined
+    return Object.keys(found).length === 0 && (addressOnly || choice.utility !== undefined)
   }
 
   /** The answers as they are sent. Call after `validate`. */
@@ -78,7 +84,8 @@ export function useSiteForm(findUtilities: FindUtilities) {
       state: values.state,
       zip: values.zip,
       county: values.county.trim(),
-      utility: choice.utility?.name ?? '',
+      // Without a rate plan the utility is only a guess from the address, so it isn't kept.
+      utility: choice.ratePlan ? (choice.utility?.name ?? '') : '',
       ratePlan: choice.ratePlan,
       usagePeriod: values.usagePeriod,
       energyBill: parseNumber(values.energyBill),

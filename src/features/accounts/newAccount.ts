@@ -1,4 +1,4 @@
-import type { Account, AccountSource, BestTime, ContactMethod, NewAccount } from '../../api/types'
+import type { Account, AccountSource, NewAccount } from '../../api/types'
 import { emptyPerson, personErrors, personFromForm } from './person'
 
 export const sources: readonly AccountSource[] = [
@@ -21,8 +21,6 @@ export const emptyAccount = {
   role: 'Homeowner' as NewAccount['role'],
   /** Prototype only. Empty: the person adding the account. */
   accountRep: '',
-  preferredContact: '' as ContactMethod | '',
-  bestTime: '' as BestTime | '',
   /** Kept as the account's first note. */
   notes: '',
 }
@@ -39,8 +37,6 @@ export function accountFromForm(v: AccountForm): NewAccount {
     referredBy: v.source === 'Referral' ? v.referredBy.trim() || null : null,
     role: v.role,
     accountRep: v.accountRep || null,
-    preferredContact: v.preferredContact || null,
-    bestTime: v.bestTime || null,
   }
 }
 

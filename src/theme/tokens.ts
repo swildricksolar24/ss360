@@ -204,6 +204,12 @@ export const shadow = {
 /** Control sizes from Round 12: 44px touch targets, 48px inputs. */
 export const size = {
   control: 44,
+  /** Not in Round 12: the phone type beside each number in Add Account. */
+  phoneTypeWidth: 180,
+  /** Not in Round 12: how wide a form window's step line grows, so its steps stay close together. */
+  formStepsWidth: 320,
+  /** Not in Round 12: the map preview under the property address in Add Account. */
+  mapPreviewHeight: 168,
   controlSmall: 38,
   input: 48,
   /** Not in Round 12: list table rows, with room for one to three lines of text. */

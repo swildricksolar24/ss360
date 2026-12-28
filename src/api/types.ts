@@ -119,13 +119,7 @@ export interface NewAccount extends NewPerson {
    * adding it.
    */
   accountRep?: string | null
-  /** Prototype only: how and when the customer likes to be reached. */
-  preferredContact?: ContactMethod | null
-  bestTime?: BestTime | null
 }
-
-export type ContactMethod = 'Call' | 'Text' | 'Email'
-export type BestTime = 'Morning' | 'Afternoon' | 'Evening'
 
 export interface NewContact extends NewPerson {
   role: 'Homeowner' | 'Agent' | null

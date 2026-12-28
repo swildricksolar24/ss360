@@ -64,13 +64,13 @@ const filterGroups: TableFilter<MyRequest>[] = [
  */
 export function MyRequestsView({ requests }: { requests: MyRequest[] }) {
   return (
-    <ListPage title="Requests">
+    <ListPage title="Design Requests">
       <DataTable
         tools="above"
         fillHeight
         filterGroups={filterGroups}
         rowOpensLink
-        label="Requests"
+        label="Design Requests"
         columns={columns}
         rows={requests}
         tableId="my-requests"

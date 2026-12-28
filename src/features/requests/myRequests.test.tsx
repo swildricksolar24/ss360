@@ -9,11 +9,11 @@ const bodyRows = (table: HTMLElement) => within(table).getAllByRole('row').slice
 describe("a dealer's Requests", () => {
   it('sits under Proposals in the menu and lists every request, newest first', async () => {
     renderRoute('/requests')
-    const table = await screen.findByRole('table', { name: 'Requests' })
-    expect(screen.getByRole('heading', { level: 1, name: 'Requests' })).toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Design Requests' })
+    expect(screen.getByRole('heading', { level: 1, name: 'Design Requests' })).toBeInTheDocument()
     const menu = within(screen.getByRole('navigation', { name: 'Main' }))
     const links = menu.getAllByRole('link').map((l) => l.getAttribute('aria-label') ?? l.textContent)
-    expect(links.indexOf('Requests')).toBe(links.indexOf('Proposals') + 1)
+    expect(links.indexOf('Design Requests')).toBe(links.indexOf('Proposals') + 1)
     const headers = within(table)
       .getAllByRole('columnheader')
       .map((h) => h.textContent)
@@ -27,9 +27,9 @@ describe("a dealer's Requests", () => {
 
   it('narrows the list by status from Filter', async () => {
     renderRoute('/requests')
-    const table = await screen.findByRole('table', { name: 'Requests' })
+    const table = await screen.findByRole('table', { name: 'Design Requests' })
     await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    const box = await screen.findByRole('dialog', { name: 'Filter requests' })
+    const box = await screen.findByRole('dialog', { name: 'Filter design requests' })
     await userEvent.click(within(box).getByRole('button', { name: /^Completed/ }))
     await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: 'Filter, 1 in use' })).toBeInTheDocument()
@@ -38,7 +38,7 @@ describe("a dealer's Requests", () => {
 
   it('opens a request in a panel from the side, with a way to its site', async () => {
     const { router } = renderRoute('/requests')
-    const table = await screen.findByRole('table', { name: 'Requests' })
+    const table = await screen.findByRole('table', { name: 'Design Requests' })
     const [first] = bodyRows(table)
     const number = within(first).getAllByRole('link')[0].textContent!
     await userEvent.click(within(first).getAllByRole('cell')[3])

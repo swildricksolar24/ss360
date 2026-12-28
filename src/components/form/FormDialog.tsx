@@ -6,6 +6,9 @@ import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import IconButton from '@mui/material/IconButton'
+import Step from '@mui/material/Step'
+import StepButton from '@mui/material/StepButton'
+import Stepper from '@mui/material/Stepper'
 import type { Theme } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
@@ -37,6 +40,11 @@ export interface FormDialogProps {
   failedMessage?: string
   /** Tabs under the title, for a form in parts. The window then keeps one height. */
   tabs?: { items: PageTab<string>[]; value: string; onChange: (value: string) => void }
+  /**
+   * Numbered steps under the title, for a form in a few short parts. Steps up to `reached` can be
+   * picked; each one starts from the top.
+   */
+  steps?: { labels: readonly string[]; active: number; reached: number; onPick: (step: number) => void }
   /** 'sm' for a form of only a few fields. */
   size?: 'sm' | 'md'
   /** Things to do with the record besides saving the form, beside the title. */
@@ -61,6 +69,7 @@ export function FormDialog({
   state = 'ready',
   failedMessage = "Couldn't send the request. Check your connection and try again.",
   tabs,
+  steps,
   size = 'md',
   requiredNote = true,
   actions,
@@ -75,7 +84,7 @@ export function FormDialog({
   // Each tab starts from the top.
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0
-  }, [tabs?.value])
+  }, [tabs?.value, steps?.active])
 
   function tryClose() {
     if (busy) return
@@ -149,6 +158,37 @@ export function FormDialog({
               <CloseIcon />
             </IconButton>
           </Box>
+          {steps && (
+            <Box
+              sx={{
+                bgcolor: 'background.paper',
+                px: { xs: 2, sm: 3 },
+                pb: 1.5,
+                borderBottom: 1,
+                borderColor: 'divider',
+              }}
+            >
+              <Stepper
+                nonLinear
+                activeStep={steps.active}
+                aria-label={`${title} steps`}
+                sx={{ maxWidth: sizes.formStepsWidth, mx: 'auto', '& .MuiStepConnector-root': { mx: 1 } }}
+              >
+                {steps.labels.map((label, i) => (
+                  <Step key={label} completed={i < steps.reached && i !== steps.active}>
+                    <StepButton
+                      onClick={() => steps.onPick(i)}
+                      disabled={i > steps.reached || busy}
+                      // Without it, the step's number runs into its name ("2Property").
+                      aria-label={label}
+                    >
+                      {label}
+                    </StepButton>
+                  </Step>
+                ))}
+              </Stepper>
+            </Box>
+          )}
           {tabs && (
             <Box sx={{ bgcolor: 'background.paper', px: { xs: 0, sm: 1 } }}>
               <PageTabs label={title} tabs={tabs.items} value={tabs.value} onChange={tabs.onChange} />

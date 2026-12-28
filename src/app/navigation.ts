@@ -81,7 +81,7 @@ const menus: Record<Role, RoleMenu> = {
       tools,
       team,
     ],
-    labels: { requests: 'Requests' },
+    labels: { requests: 'Design Requests' },
   },
   'Order Processor Admin': {
     top: ['dashboard', 'chat'],

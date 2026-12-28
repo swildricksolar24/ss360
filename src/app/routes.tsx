@@ -4,7 +4,6 @@ import { PlaceholderPage } from '../components/PlaceholderPage'
 import { AccountPage } from '../features/accounts/AccountPage'
 import { EditDetailsRedirect } from '../features/accounts/EditDetailsRedirect'
 import { AccountsPage } from '../features/accounts/AccountsPage'
-import { NewAccountPage } from '../features/accounts/NewAccountPage'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
@@ -65,14 +64,6 @@ export const routes: RouteObject[] = [
             path: s.path.slice(1),
             element: <SectionPage section={s.id}>{pages[s.id]}</SectionPage>,
           })),
-          {
-            path: 'accounts/new',
-            element: (
-              <SectionPage section="accounts">
-                <NewAccountPage />
-              </SectionPage>
-            ),
-          },
           { path: 'accounts/:accountNumber/:tab?', element: <AccountPage /> },
           { path: 'accounts/:accountNumber/details/edit', element: <EditDetailsRedirect /> },
           { path: 'accounts/:accountNumber/proposals/new', element: <NewProposalPage /> },

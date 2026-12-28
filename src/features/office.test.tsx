@@ -80,7 +80,7 @@ describe('who is signed in', () => {
 
   it("gives the dealer their own Requests, not the office's", async () => {
     renderRoute('/requests')
-    expect(await screen.findByRole('table', { name: 'Requests' })).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Design Requests' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'In Progress' })).not.toBeInTheDocument()
   })
 

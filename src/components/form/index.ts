@@ -20,6 +20,7 @@ export { RadioCards, type RadioCardOption, type RadioCardsProps } from './RadioC
 export { RequiredNote } from './RequiredNote'
 export { SelectField, type SelectFieldProps, type SelectOption } from './SelectField'
 export { SearchSelectField, type SearchSelectFieldProps } from './SearchSelectField'
+export { SegmentedField, type SegmentedFieldProps } from './SegmentedField'
 export { TextField, type TextFieldProps } from './TextField'
 export { useUnsavedChanges, type UnsavedChangesOptions } from './useUnsavedChanges'
 export { UnsavedChangesDialog, type UnsavedChangesDialogProps } from './UnsavedChangesDialog'
