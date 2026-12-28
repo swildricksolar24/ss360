@@ -22,6 +22,7 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { downloadCsv, toCsv, type CsvValue } from '../../lib/csv'
+import { downloadExcel, type ExcelFormat } from '../../lib/excel'
 import { motion, size, textStyle } from '../../theme'
 import { visuallyHiddenSx } from '../form/fieldLayout'
 import { ManageColumnsPanel } from './ManageColumnsPanel'
@@ -47,6 +48,8 @@ export interface Column<T> {
   wrapLabel?: boolean
   /** The column's value in a downloaded file. Defaults to the text shown in the cell. */
   exportValue?: (row: T) => CsvValue
+  /** The column's number or ISO date in an Excel file, and how it reads there. Defaults to the downloaded value. */
+  excel?: { value: (row: T) => number | string | null; format: ExcelFormat }
   /** Shown in a "Total" row under the table, from every row that matches the search and filters. */
   total?: (rows: T[]) => ReactNode
   /** Hidden until it's turned on in Manage Columns. */
@@ -124,6 +127,8 @@ export interface DataTableProps<T> {
    * the browser under this name, so keep it the same between releases.
    */
   tableId?: string
+  /** Adds "Export To Excel" to the "Actions" menu. The file's name, without ".xlsx". */
+  excelName?: string
   /** Prints every row that matches the search, not just the page on screen. For reports. */
   printAllRows?: boolean
   /**
@@ -270,6 +275,7 @@ export function DataTable<T>({
   paging = true,
   allRows = rows,
   tableId,
+  excelName,
   printAllRows = false,
   rowActions,
   actions,
@@ -401,11 +407,14 @@ export function DataTable<T>({
   }
 
   /** The checked rows, or every row that matches the search and filters when none are checked. */
-  function download() {
-    downloadRows(selected.size > 0 ? sorted(allRows.filter((r) => selected.has(getRowId(r)))) : visible)
-  }
+  const rowsToSave = () =>
+    selected.size > 0 ? sorted(allRows.filter((r) => selected.has(getRowId(r)))) : visible
 
-  function downloadRows(chosen: T[]) {
+  const savedNotice = (fileName: string, count: number) =>
+    setDownloaded(`${fileName} downloaded with ${count} ${count === 1 ? 'row' : 'rows'}`)
+
+  function download() {
+    const chosen = rowsToSave()
     const fileName = `${label}.csv`
     downloadCsv(
       fileName,
@@ -414,10 +423,36 @@ export function DataTable<T>({
         chosen.map((r) => visibleColumns.map((c) => fileValue(c, r))),
       ),
     )
-    setDownloaded(`${fileName} downloaded with ${chosen.length} ${chosen.length === 1 ? 'row' : 'rows'}`)
+    savedNotice(fileName, chosen.length)
   }
 
   const hasTotals = visibleColumns.some((c) => c.total)
+
+  /** The same rows and columns as Download, with the table's Total row, as an Excel file. */
+  async function exportExcel() {
+    const chosen = rowsToSave()
+    const fileName = `${excelName}.xlsx`
+    const value = (c: Column<T>, r: T) => (c.excel ? c.excel.value(r) : fileValue(c, r))
+    try {
+      await downloadExcel(fileName, {
+        columns: visibleColumns.map((c) => ({ label: c.label, align: c.align, format: c.excel?.format })),
+        rows: chosen.map((r) => visibleColumns.map((c) => value(c, r))),
+        total: hasTotals
+          ? visibleColumns.map((c, i) =>
+              c.total && c.excel
+                ? chosen.reduce((sum, r) => sum + Number(c.excel!.value(r) ?? 0), 0)
+                : i === 0
+                  ? 'Total'
+                  : null,
+            )
+          : undefined,
+      })
+      savedNotice(fileName, chosen.length)
+    } catch {
+      setDownloaded("The Excel file couldn't be made. Please try again.")
+    }
+  }
+
   /** Extra styles for a cell in one of the frozen columns, which always come first. */
   function frozenSx(index: number) {
     // Without fixed widths, only the first column's place is known.
@@ -529,6 +564,7 @@ export function DataTable<T>({
           actionsHint={actionsHint}
           onDownload={download}
           downloadDisabled={selected.size === 0 && visible.length === 0}
+          onExportExcel={excelName ? () => void exportExcel() : undefined}
           onManageColumns={() => setManagingColumns(true)}
         />
       )}
@@ -619,6 +655,7 @@ export function DataTable<T>({
               actionsHint={actionsHint}
               onDownload={download}
               downloadDisabled={selected.size === 0 && visible.length === 0}
+              onExportExcel={excelName ? () => void exportExcel() : undefined}
               onManageColumns={() => setManagingColumns(true)}
             />
           )}

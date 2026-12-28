@@ -1,12 +1,16 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { downloadExcel } from '../lib/excel'
 import { accountPath, orderPath, proposalPath } from '../lib/paths'
 import { dealershipOf, dealershipOfUser } from '../mocks/data/dealerships'
 import { every } from '../mocks/data/everyDealer'
 import { documentsSent } from './orders/orderColumns'
 import { renderRoute } from '../test/renderRoute'
 import { rememberUser, signedInUser } from './auth/signedInUser'
+
+// jsdom can't download files, so the tests read what would have been saved.
+vi.mock('../lib/excel', () => ({ downloadExcel: vi.fn(() => Promise.resolve()) }))
 
 const h1 = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
 const table = (name: string) => screen.findByRole('table', { name })
@@ -227,6 +231,38 @@ describe("the DRM's other pages", () => {
     renderRoute('/reports')
     expect(await headers('Sales report details')).toHaveLength(14)
     expect(screen.getByRole('combobox', { name: /Dealer/ })).toBeInTheDocument()
+  })
+
+  it('exports the sales report to Excel, by month and by year', async () => {
+    vi.mocked(downloadExcel).mockClear()
+    const projects = every.projects.filter((p) => isTheirs(p.accountNumber))
+    const inYear = projects.filter((p) => p.approvedOn.startsWith('2026'))
+    const inMonth = inYear.filter((p) => p.approvedOn.startsWith('2026-12'))
+    const exportIt = async () => {
+      await press('Actions')
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Export To Excel' }))
+    }
+    renderRoute('/reports')
+    await table('Sales report details')
+    await exportIt()
+    expect(
+      await screen.findByText(/^Sales report December 2026\.xlsx downloaded with \d+ rows?$/),
+    ).toBeVisible()
+    const [name, month] = vi.mocked(downloadExcel).mock.calls[0]
+    expect(name).toBe('Sales report December 2026.xlsx')
+    expect(month.columns).toHaveLength(14)
+    expect(month.rows).toHaveLength(inMonth.length)
+    const paid = month.columns.findIndex((c) => c.label === 'Paid')
+    expect(month.total?.[0]).toBe('Total')
+    expect(month.total?.[paid]).toBeCloseTo(inMonth.reduce((sum, p) => sum + p.paid, 0))
+
+    await press('Annually')
+    await table('Report summary')
+    await exportIt()
+    await waitFor(() => expect(downloadExcel).toHaveBeenCalledTimes(2))
+    const [yearName, year] = vi.mocked(downloadExcel).mock.calls[1]
+    expect(yearName).toBe('Sales report 2026.xlsx')
+    expect(year.rows).toHaveLength(new Set(inYear.map((p) => p.approvedOn.slice(0, 7))).size)
   })
 
   it("can't add a site or a referral", async () => {

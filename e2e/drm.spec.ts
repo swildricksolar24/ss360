@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 
 async function signInAsDrm(page: Page) {
@@ -28,6 +29,22 @@ test('every section of the DRM opens', async ({ page }) => {
     const heading = label === 'Installer Chat' ? 'Chat' : label
     await expect(page.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible()
   }
+})
+
+test('the DRM exports the sales report to Excel', async ({ page }) => {
+  await signInAsDrm(page)
+  await page.getByRole('link', { name: 'Reports', exact: true }).click()
+  await page.getByRole('button', { name: 'Actions', exact: true }).click()
+  const download = page.waitForEvent('download')
+  await page.getByRole('menuitem', { name: 'Export To Excel' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Sales report December 2026.xlsx')
+  // An Excel file is a zip, which starts with "PK".
+  expect(
+    readFileSync(await file.path())
+      .subarray(0, 2)
+      .toString(),
+  ).toBe('PK')
 })
 
 test('the DRM searches for a customer, and follows an order that needs attention', async ({ page }) => {
