@@ -130,15 +130,15 @@ export function OfficeOrderView({
         backTo="/orders"
         backLabel="Go to Orders"
       >
-        <Button variant="outlined" disabled={!canCancel(orderStatus)} onClick={() => office.cancel(order)}>
+        <Button variant="outlined" disabled={!canCancel(orderStatus)} onClick={() => office.cancel([order])}>
           Cancel
         </Button>
         {held ? (
-          <Button variant="outlined" onClick={() => office.unhold(order)}>
+          <Button variant="outlined" onClick={() => office.unhold([order])}>
             Unhold
           </Button>
         ) : (
-          <Button variant="outlined" disabled={!canHold(orderStatus)} onClick={() => office.hold(order)}>
+          <Button variant="outlined" disabled={!canHold(orderStatus)} onClick={() => office.hold([order])}>
             Hold
           </Button>
         )}

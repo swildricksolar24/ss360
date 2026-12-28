@@ -66,19 +66,19 @@ export function useOfficeActions() {
   const { mutateAsync } = useMutation({
     mutationFn: ({ path, body }: { path: string; body: unknown }) => apiPost(`/orders/${path}`, body),
     onSuccess: () => {
-      for (const key of ['proposals', 'accounts', 'dashboard'])
+      for (const key of ['proposals', 'accounts', 'sales', 'dashboard'])
         void queryClient.invalidateQueries({ queryKey: [key] })
       return queryClient.invalidateQueries({ queryKey: ['orders'] })
     },
   })
-  const act = (path: string, body: unknown = {}) => mutateAsync({ path, body })
+  const act = (path: string, body: unknown) => mutateAsync({ path, body })
   return {
     /** To one of the processors, or without an id to whoever is signed in. */
     assign: (proposalNumbers: string[], processorId?: string) =>
       act('assign', { proposalNumbers, processorId }),
-    cancel: (proposalNumber: string, stop: NewOrderStop) => act(`${proposalNumber}/cancel`, stop),
-    hold: (proposalNumber: string, stop: NewOrderStop) => act(`${proposalNumber}/hold`, stop),
-    unhold: (proposalNumber: string) => act(`${proposalNumber}/unhold`),
+    cancel: (proposalNumbers: string[], stop: NewOrderStop) => act('cancel', { proposalNumbers, ...stop }),
+    hold: (proposalNumbers: string[], stop: NewOrderStop) => act('hold', { proposalNumbers, ...stop }),
+    unhold: (proposalNumbers: string[]) => act('unhold', { proposalNumbers }),
     saveReview: (proposalNumber: string, review: OrderReview) => act(`${proposalNumber}/checklist`, review),
   }
 }

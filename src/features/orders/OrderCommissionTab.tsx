@@ -1,15 +1,16 @@
 import Box from '@mui/material/Box'
 import Card from '@mui/material/Card'
 import Typography from '@mui/material/Typography'
-import type { OrderDetail, OrderPayment } from '../../api/types'
+import type { CommissionEntry, OrderDetail } from '../../api/types'
 import { PlainTable, StatCard } from '../../components/data'
 import { formatCurrency, formatDate } from '../../lib/format'
 import { AccountSection } from '../accounts/AccountSection'
+import { countsAsPaid } from './countsAsPaid'
 import { FactGrid } from './FactGrid'
 import { milestones, notNeeded } from './orderPhases'
 
-const total = (payments: OrderPayment[], type: OrderPayment['type']) =>
-  payments.filter((p) => p.type === type).reduce((sum, p) => sum + p.amount, 0)
+const total = (entries: CommissionEntry[]) => entries.reduce((sum, e) => sum + e.amount, 0)
+const isBackCharge = (entry: CommissionEntry) => entry.type === 'Back Charge'
 
 /** What the order earns, what each half waits on, and what has been paid. */
 export function OrderCommissionTab({ detail: { commission, progress } }: { detail: OrderDetail }) {
@@ -54,12 +55,12 @@ export function OrderCommissionTab({ detail: { commission, progress } }: { detai
         }}
       >
         {milestones.map(({ id, dates }) => {
-          const own = payments.filter((p) => p.milestone === id)
+          const own = payments.filter((p) => p.appliedTo === id)
           return (
             <AccountSection
               key={id}
               title={`Milestone ${id.slice(1)} (${id})`}
-              aside={`Paid ${formatCurrency(total(own, 'Payment'))} · Back charged ${formatCurrency(-total(own, 'Back Charge') || 0)}`}
+              aside={`Paid ${formatCurrency(total(own.filter(countsAsPaid)))} · Back charged ${formatCurrency(total(own.filter(isBackCharge)))}`}
             >
               <FactGrid
                 label={`Milestone ${id.slice(1)} dates`}
@@ -85,10 +86,10 @@ export function OrderCommissionTab({ detail: { commission, progress } }: { detai
           columns={[
             { label: 'Payment Type', render: (p) => p.type },
             { label: 'Amount', align: 'right', render: (p) => formatCurrency(p.amount) },
-            { label: 'Applied to', render: (p) => p.milestone },
+            { label: 'Applied to', render: (p) => p.appliedTo },
             { label: 'Category', render: (p) => p.category },
-            { label: 'Date', noWrap: true, render: (p) => formatDate(p.paidOn) },
-            { label: 'Payment method', render: (p) => p.method },
+            { label: 'Date', noWrap: true, render: (p) => formatDate(p.postedOn) },
+            { label: 'Payment method', render: (p) => p.method ?? '--' },
             { label: 'Notes', render: (p) => p.notes || '--' },
           ]}
         />

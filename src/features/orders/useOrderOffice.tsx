@@ -11,75 +11,74 @@ import { StopOrderDialog } from './StopOrderDialog'
 /** Opens the office's windows for an order. */
 export interface OrderOffice {
   assign: (orders: Order[]) => void
-  cancel: (order: Order) => void
-  hold: (order: Order) => void
-  unhold: (order: Order) => void
+  cancel: (orders: Order[]) => void
+  hold: (orders: Order[]) => void
+  unhold: (orders: Order[]) => void
   proposalHistory: (record: HistoryOf) => void
 }
 
 type Open =
-  | { what: 'assign'; orders: Order[] }
-  | { what: 'cancel' | 'hold' | 'unhold'; order: Order }
+  | { what: 'assign' | 'unhold'; orders: Order[] }
+  | { what: 'cancel' | 'hold'; orders: Order[] }
   | { what: 'history'; record: HistoryOf }
 
 /**
  * What the office does with orders, from any page that lists or shows them. Render `windows` on the page.
- * `onAssigned` runs after assigning, e.g. to untick the rows.
+ * `onChanged` runs with the orders that were changed, e.g. to untick their rows.
  */
-export function useOrderOffice(onAssigned?: () => void): { office: OrderOffice; windows: ReactNode } {
+export function useOrderOffice(onChanged?: (proposalNumbers: string[]) => void): {
+  office: OrderOffice
+  windows: ReactNode
+} {
   const [open, setOpen] = useState<Open | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const actions = useOfficeActions()
   const processors = useProcessors(open?.what === 'assign')
   const close = () => setOpen(null)
-  const finish = async (action: Promise<unknown>, message: string) => {
+  const orders = open && 'orders' in open ? open.orders : []
+  const numbers = orders.map((o) => o.proposalNumber)
+  const many = orders.length > 1
+  /** "Order canceled." or "3 orders canceled." */
+  const finish = async (action: Promise<unknown>, what: string) => {
     await action
-    setDone(message)
+    setDone(`${many ? `${orders.length} orders` : 'Order'} ${what}.`)
+    onChanged?.(numbers)
   }
 
   const windows = (
     <>
       {open?.what === 'assign' && (
         <AssignOrder
-          orders={open.orders}
+          orders={orders}
           processors={processors}
-          onAssign={async (processor) => {
-            const count = open.orders.length
-            await finish(
-              actions.assign(
-                open.orders.map((o) => o.proposalNumber),
-                processor?.id,
-              ),
-              `${count > 1 ? `${count} orders` : 'Order'} assigned to ${processor?.name ?? 'you'}.`,
-            )
-            onAssigned?.()
-          }}
+          onAssign={(processor) =>
+            finish(actions.assign(numbers, processor?.id), `assigned to ${processor?.name ?? 'you'}`)
+          }
           onClose={close}
         />
       )}
       {(open?.what === 'cancel' || open?.what === 'hold') && (
         <StopOrderDialog
           kind={open.what}
-          order={open.order}
+          orders={orders}
           onConfirm={(stop) =>
-            finish(
-              actions[open.what](open.order.proposalNumber, stop),
-              open.what === 'cancel' ? 'Order canceled.' : 'Order placed on hold.',
-            )
+            finish(actions[open.what](numbers, stop), open.what === 'cancel' ? 'canceled' : 'placed on hold')
           }
           onClose={close}
         />
       )}
       {open?.what === 'unhold' && (
         <ConfirmDialog
-          title="Take this order off hold?"
+          title={many ? `Take ${orders.length} orders off hold?` : 'Take this order off hold?'}
           confirmLabel="Remove Hold"
-          failedMessage="Couldn't take the order off hold. Check your connection and try again."
-          onConfirm={() => finish(actions.unhold(open.order.proposalNumber), 'Order taken off hold.')}
+          failedMessage={`Couldn't take the order${many ? 's' : ''} off hold. Check your connection and try again.`}
+          onConfirm={() => finish(actions.unhold(numbers), 'taken off hold')}
           onClose={close}
         >
           <Typography>
-            Order {open.order.proposalNumber} goes back to where it was, and can be changed again.
+            {many
+              ? `Orders ${numbers.join(', ')} go back to where they were, and can be changed again.`
+              : `Order ${numbers[0]} goes back to where it was, and can be changed again.`}
           </Typography>
         </ConfirmDialog>
       )}
@@ -99,9 +98,9 @@ export function useOrderOffice(onAssigned?: () => void): { office: OrderOffice; 
     windows,
     office: {
       assign: (orders) => setOpen({ what: 'assign', orders }),
-      cancel: (order) => setOpen({ what: 'cancel', order }),
-      hold: (order) => setOpen({ what: 'hold', order }),
-      unhold: (order) => setOpen({ what: 'unhold', order }),
+      cancel: (orders) => setOpen({ what: 'cancel', orders }),
+      hold: (orders) => setOpen({ what: 'hold', orders }),
+      unhold: (orders) => setOpen({ what: 'unhold', orders }),
       proposalHistory: (record) => setOpen({ what: 'history', record }),
     },
   }

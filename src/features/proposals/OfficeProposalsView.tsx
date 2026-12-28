@@ -11,6 +11,7 @@ import {
 import { proposalPath } from '../../lib/paths'
 import type { OrderOffice } from '../orders/useOrderOffice'
 import { proposalColumns, proposalFilters } from './proposalColumns'
+import { canHide, hideActions, type ProposalListProps } from './useHideProposal'
 import type { ProposalOffice } from './useProposalOffice'
 
 /** Live's columns for the office, in its order. */
@@ -34,8 +35,7 @@ const columns: Column<Proposal>[] = (
   defaultFrozen: id === 'number',
 }))
 
-export interface OfficeProposalsViewProps {
-  proposals: Proposal[]
+export interface OfficeProposalsViewProps extends ProposalListProps {
   /** The numbers of accounts that aren't active. */
   inactiveAccounts: ReadonlySet<string>
   office: OrderOffice
@@ -50,6 +50,9 @@ export function OfficeProposalsView({
   inactiveAccounts,
   office,
   proposalOffice,
+  onHide,
+  selected,
+  onSelectedChange,
   readOnly = false,
 }: OfficeProposalsViewProps) {
   const navigate = useNavigate()
@@ -79,11 +82,14 @@ export function OfficeProposalsView({
         label="Proposals"
         columns={columns}
         rows={proposals}
+        selected={selected}
+        onSelectedChange={onSelectedChange}
         tableId="office-proposals"
         getRowId={(p) => p.proposalNumber}
         searchText={(p) => `${p.proposalNumber} ${p.name} ${p.proposalName} ${p.accountRep}`}
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
+        {...(!readOnly && hideActions({ proposals, onHide, selected, onSelectedChange }))}
         rowActions={{
           width: 56,
           render: (p) => {
@@ -115,9 +121,11 @@ export function OfficeProposalsView({
                     onSelect: () => proposalOffice.cancel(p.proposalNumber),
                     disabled: readOnly || p.status === 'Canceled' || (p.orderStatus !== null && !waiting),
                   },
-                  ...(readOnly
-                    ? [{ label: 'Hide', onSelect: () => show('Hide Proposal'), disabled: true }]
-                    : []),
+                  {
+                    label: p.hidden ? 'Show' : 'Hide',
+                    onSelect: () => onHide([p], !p.hidden),
+                    disabled: readOnly || !canHide(p),
+                  },
                   { label: 'History', onSelect: () => office.proposalHistory(p) },
                 ]}
               />

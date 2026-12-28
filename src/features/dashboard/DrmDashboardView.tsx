@@ -170,8 +170,8 @@ const paymentColumns: Column<CommissionPayment>[] = [
     id: 'entered',
     label: 'Entry Date',
     width: 124,
-    render: (p) => formatDate(p.enteredOn),
-    sortValue: (p) => p.enteredOn,
+    render: (p) => formatDate(p.postedOn),
+    sortValue: (p) => p.postedOn,
   },
 ]
 

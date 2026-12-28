@@ -17,7 +17,7 @@ const column = {
   number: {
     id: 'number',
     label: 'Request Number',
-    width: 170,
+    width: 165,
     render: (r) => <TableLink to={requestPath(r.requestNumber)}>{r.requestNumber}</TableLink>,
     sortValue: (r) => r.requestNumber,
     defaultFrozen: true,
@@ -32,7 +32,7 @@ const column = {
   proposal: {
     id: 'proposal',
     label: 'Proposal Number',
-    width: 165,
+    width: 155,
     render: (r) => r.proposalNumber ?? '--',
     sortValue: (r) => r.proposalNumber,
   },
@@ -46,35 +46,35 @@ const column = {
   rep: {
     id: 'rep',
     label: 'Account Rep',
-    width: 140,
+    width: 135,
     render: (r) => r.accountRep,
     sortValue: (r) => r.accountRep,
   },
   started: {
     id: 'started',
     label: 'Started On',
-    width: 190,
+    width: 165,
     render: (r) => (r.startedOn ? formatDateTime(r.startedOn) : '--'),
     sortValue: (r) => r.startedOn,
   },
   completed: {
     id: 'completed',
     label: 'Completed On',
-    width: 190,
+    width: 165,
     render: (r) => (r.completedOn ? formatDateTime(r.completedOn) : '--'),
     sortValue: (r) => r.completedOn,
   },
   designer: {
     id: 'designer',
     label: 'Designer',
-    width: 140,
+    width: 135,
     render: (r) => r.designer ?? 'Unassigned',
     sortValue: (r) => r.designer,
   },
   status: {
     id: 'status',
     label: 'Status',
-    width: 120,
+    width: 125,
     render: (r) => <StatusChip label={r.status} />,
     sortValue: (r) => r.status,
   },
@@ -82,20 +82,28 @@ const column = {
 
 const { number, type, proposal, requested, rep, started, completed, designer, status } = column
 
-/** Live's tabs, each with its own columns. The last tab says which of the two a request was. */
+/** For the tabs with two dates: their times go on a second line, so Status fits beside the row menu. */
+const requestedNarrow = { ...requested, width: 165 }
+
+/** Live's tabs, each with its own columns. Status closes every one; live only has it on the last tab. */
 const tabs = [
-  { value: 'new', label: 'New', statuses: ['New'], columns: [number, type, proposal, requested, rep] },
+  {
+    value: 'new',
+    label: 'New',
+    statuses: ['New'],
+    columns: [number, type, proposal, requested, rep, status],
+  },
   {
     value: 'progress',
     label: 'In Progress',
     statuses: ['In Progress'],
-    columns: [number, proposal, requested, rep, started, designer],
+    columns: [number, proposal, requestedNarrow, rep, started, designer, status],
   },
   {
     value: 'done',
     label: 'Completed / Canceled',
     statuses: ['Completed', 'Canceled'],
-    columns: [number, proposal, requested, rep, completed, designer, status],
+    columns: [number, proposal, requestedNarrow, rep, completed, designer, status],
   },
 ] as const satisfies {
   value: string

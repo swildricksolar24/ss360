@@ -113,6 +113,8 @@ export interface DataTableProps<T> {
   filtersActive?: boolean
   /** Called by "Clear All" so the page can reset its own filters. */
   onClearFilters?: () => void
+  /** "Clear All" leaves rows checked. For picking people or things over several searches. */
+  clearKeepsChecks?: boolean
   emptyText?: string
   pageSizes?: number[]
   /** Set false for short tables that never need paging; all rows show. */
@@ -131,6 +133,8 @@ export interface DataTableProps<T> {
   rowActions?: { width: number; render: (row: T) => ReactNode }
   /** What the page can do with the checked rows, listed first in the "Actions" menu. */
   actions?: TableAction[]
+  /** Says why some of those are off. Shown with them. */
+  actionsHint?: string
   /** Pass both of these when the page needs to know which rows are checked, by id. */
   selected?: ReadonlySet<string>
   onSelectedChange?: (selected: ReadonlySet<string>) => void
@@ -260,6 +264,7 @@ export function DataTable<T>({
   filters,
   filtersActive = false,
   onClearFilters,
+  clearKeepsChecks = false,
   emptyText = 'No data found',
   pageSizes = [10, 25, 50],
   paging = true,
@@ -268,6 +273,7 @@ export function DataTable<T>({
   printAllRows = false,
   rowActions,
   actions,
+  actionsHint,
   selected: givenSelected,
   onSelectedChange,
 }: DataTableProps<T>) {
@@ -349,7 +355,8 @@ export function DataTable<T>({
   const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)
   const pageRows = visible.slice(currentPage * pageSize, (currentPage + 1) * pageSize)
-  const canClear = query !== '' || filtersActive
+  const resorted = sort?.columnId !== initialSort?.columnId || sort?.direction !== initialSort?.direction
+  const canClear = query !== '' || filtersActive || resorted
 
   function toggleSort(columnId: string) {
     setSort((s) =>
@@ -384,7 +391,10 @@ export function DataTable<T>({
     const target = event.target as HTMLElement
     // A row's menus open in a layer of their own, but their clicks still bubble here through React.
     if (!event.currentTarget.contains(target)) return
-    if (target.closest('a, button, input, label, [role="button"], .MuiTableCell-paddingCheckbox')) return
+    if (
+      target.closest('a, button, input, label, [role="button"], .MuiTableCell-paddingCheckbox, .row-actions')
+    )
+      return
     // Selecting text to copy it isn't a click to open.
     if (window.getSelection()?.toString()) return
     event.currentTarget.querySelector<HTMLAnchorElement>('a[href]')?.click()
@@ -424,9 +434,12 @@ export function DataTable<T>({
   const pinnedHeadSx = (frozen: boolean) =>
     fillHeight ? { top: 0, zIndex: frozen ? 3 : 2, bgcolor: 'background.paper' } : {}
 
+  /** Back to how the table opened, as on live: search, filters, sorting and checked rows. */
   function clearAll() {
     setQuery('')
     setPage(0)
+    setSort(initialSort ?? null)
+    if (!clearKeepsChecks) setSelected(new Set())
     onClearFilters?.()
   }
 
@@ -513,6 +526,7 @@ export function DataTable<T>({
           selectedCount={0}
           // The same actions as the bar over checked rows, so they are found here too.
           actions={actions}
+          actionsHint={actionsHint}
           onDownload={download}
           downloadDisabled={selected.size === 0 && visible.length === 0}
           onManageColumns={() => setManagingColumns(true)}
@@ -559,6 +573,11 @@ export function DataTable<T>({
           Download
         </Button>
       )}
+      {actionsHint && (
+        <Typography variant="body2" color="textSecondary">
+          {actionsHint}
+        </Typography>
+      )}
       <Button size="small" color="info" onClick={() => setSelected(new Set())} sx={{ ml: 'auto' }}>
         Clear selection
       </Button>
@@ -597,6 +616,7 @@ export function DataTable<T>({
             <TableActionsMenu
               selectedCount={selected.size}
               actions={actions}
+              actionsHint={actionsHint}
               onDownload={download}
               downloadDisabled={selected.size === 0 && visible.length === 0}
               onManageColumns={() => setManagingColumns(true)}
@@ -789,6 +809,7 @@ export function DataTable<T>({
                     ))}
                     {rowActions && (
                       <TableCell
+                        className="row-actions"
                         align="right"
                         sx={{ whiteSpace: 'nowrap', displayPrint: 'none', ...(!fit && rowActionsSx) }}
                       >

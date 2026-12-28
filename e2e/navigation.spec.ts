@@ -155,6 +155,10 @@ test('checked accounts can be deactivated, activated, transferred and downloaded
   // What can be done to checked rows is in the bar over them.
   const act = (name: string) => page.getByRole('button', { name, exact: true }).click()
 
+  // The list opens on active accounts.
+  await page.getByRole('button', { name: 'Filter' }).click()
+  await page.getByRole('button', { name: /^All \d+$/ }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
   await search.fill('Avery Ashford')
   await row.getByRole('checkbox').check()
   await search.fill('Blake Bramble')
@@ -210,7 +214,7 @@ test('columns can be hidden and dragged, and stay that way', async ({ page }) =>
   await page.mouse.up()
   await page.getByRole('button', { name: 'Apply' }).click()
 
-  const expected = ['Account #', 'Name', 'Account Rep', 'Status', 'Source', 'Sites', 'Last Modified']
+  const expected = ['Account #', 'Name', 'Email', 'Account Rep', 'Status', 'Source', 'Sites', 'Last Modified']
   await expect(headings).toHaveText(expected)
   await page.reload()
   await expect(headings).toHaveText(expected)

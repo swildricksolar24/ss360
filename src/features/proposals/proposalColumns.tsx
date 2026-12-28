@@ -8,7 +8,7 @@ export const proposalColumns: Column<Proposal>[] = [
   {
     id: 'number',
     label: 'Proposal #',
-    width: 160,
+    width: 155,
     render: (p) => <TableLink to={proposalPath(p)}>{p.proposalNumber}</TableLink>,
     sortValue: (p) => p.proposalNumber,
     defaultFrozen: true,
@@ -16,16 +16,16 @@ export const proposalColumns: Column<Proposal>[] = [
   {
     id: 'name',
     label: 'Name',
-    width: 130,
+    width: 122,
     render: (p) => p.name,
     sortValue: (p) => p.name,
     defaultFrozen: true,
   },
-  { id: 'proposalName', label: 'Proposal Name', width: 122, render: (p) => p.proposalName },
+  { id: 'proposalName', label: 'Proposal Name', width: 94, wrapLabel: true, render: (p) => p.proposalName },
   {
     id: 'rep',
     label: 'Account Rep',
-    width: 120,
+    width: 105,
     render: (p) => p.accountRep,
     sortValue: (p) => p.accountRep,
   },
@@ -64,21 +64,21 @@ export const proposalColumns: Column<Proposal>[] = [
   {
     id: 'order',
     label: 'Order Status',
-    width: 170,
+    width: 168,
     render: (p) => (p.orderStatus ? <StatusChip label={p.orderStatus} /> : '--'),
     sortValue: (p) => p.orderStatus,
   },
   {
     id: 'modified',
     label: 'Last Modified',
-    width: 136,
+    width: 134,
     render: (p) => formatDate(p.lastModified),
     sortValue: (p) => p.lastModified,
   },
   {
     id: 'status',
     label: 'Status',
-    width: 104,
+    width: 105,
     render: (p) => <StatusChip label={p.status} />,
     sortValue: (p) => p.status,
   },
@@ -86,7 +86,12 @@ export const proposalColumns: Column<Proposal>[] = [
 
 /** The Filter box's groups over a list of proposals, as in House Cue. */
 export const proposalFilters: TableFilter<Proposal>[] = [
-  { id: 'status', label: 'Status', value: (p) => p.status },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (p) => (p.hidden ? 'Hidden' : p.status),
+    heldBack: 'Hidden',
+  },
   { id: 'order', label: 'Order Status', value: (p) => p.orderStatus, none: 'No order' },
   { id: 'rep', label: 'Account Rep', value: (p) => p.accountRep },
   {

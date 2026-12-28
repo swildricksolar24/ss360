@@ -19,6 +19,7 @@ import {
 import { checklistGroups } from '../../features/proposals/checklistQuestions'
 import { arrayTotals, proposalTotals } from '../../features/proposals/proposalTotals'
 import { makeOrder, officeColumns } from './dealer'
+import { isKept } from './deletedSites'
 import { isMine } from './dealerships'
 import { every } from './everyDealer'
 import { resetWork, workOf } from './orderWork'
@@ -31,7 +32,13 @@ export type ProposalRecord = Omit<SavedProposal, 'signers'>
 /** Proposals added or changed since the page loaded, by number. The sample data itself is never edited. */
 const records = new Map<string, ProposalRecord>()
 
+/** The numbers of those hidden from the list. */
+const hiddenOnes = new Set<string>()
+export const setHidden = (proposalNumber: string, hidden: boolean) =>
+  void (hidden ? hiddenOnes.add(proposalNumber) : hiddenOnes.delete(proposalNumber))
+
 export function resetProposals() {
+  hiddenOnes.clear()
   records.clear()
   resetWork()
 }
@@ -43,7 +50,9 @@ export const currentProposals = (): Proposal[] =>
     ...[...records.values()]
       .map((r) => r.proposal)
       .filter((r) => !every.proposals.some((p) => p.proposalNumber === r.proposalNumber)),
-  ].filter((p) => isMine(p.accountNumber))
+  ]
+    .filter((p) => isMine(p.accountNumber) && isKept(p))
+    .map((p) => (hiddenOnes.has(p.proposalNumber) ? { ...p, hidden: true } : p))
 
 /** An order starts when its proposal is accepted. */
 export const currentOrders = (): Order[] =>
@@ -67,7 +76,7 @@ export function recordOf(proposalNumber: unknown): ProposalRecord | undefined {
 
 export function findProposal(proposalNumber: unknown): ProposalRecord | undefined {
   const found = recordOf(proposalNumber)
-  return found && isMine(found.proposal.accountNumber) ? found : undefined
+  return found && isMine(found.proposal.accountNumber) && isKept(found.proposal) ? found : undefined
 }
 
 export function keepProposal(record: ProposalRecord) {

@@ -273,7 +273,7 @@ describe('edit user', () => {
     expect(await screen.findByText(`${consultant.name} was activated.`)).toBeInTheDocument()
   })
 
-  it('locks someone, who then stays in the list and can only be unlocked', async () => {
+  it('locks someone, who then moves to "Locked" and can only be unlocked', async () => {
     renderRoute('/users')
     const form = await openUser(consultant.name)
     await form.act('Lock')
@@ -288,6 +288,9 @@ describe('edit user', () => {
     await userEvent.keyboard('{Escape}')
     await userEvent.click(form.getByRole('button', { name: 'Close' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(list().queryByRole('row', { name: new RegExp(consultant.name) })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Locked' }))
     expect(list().getByRole('row', { name: new RegExp(consultant.name) })).toHaveTextContent('Locked')
   })
 

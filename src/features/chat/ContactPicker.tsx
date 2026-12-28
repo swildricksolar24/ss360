@@ -66,6 +66,7 @@ export function ContactPicker({ people, picked, onPick, onClose }: ContactPicker
           filters={picks.filters}
           filtersActive={picks.active}
           onClearFilters={picks.clear}
+          clearKeepsChecks
           selected={ticked}
           onSelectedChange={setTicked}
           emptyText="No contacts match."

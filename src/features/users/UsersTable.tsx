@@ -1,15 +1,8 @@
-import { useState } from 'react'
-import type { AccountStatus, PortalUser } from '../../api/types'
-import {
-  DataTable,
-  SelectFilter,
-  StatusChip,
-  TableButton,
-  TableLink,
-  type Column,
-} from '../../components/data'
+import type { PortalUser } from '../../api/types'
+import { DataTable, StatusChip, TableButton, TableLink, type Column } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { useSignedInUser } from '../auth/signedInUser'
+import { useUserStatusFilter } from './useUserStatusFilter'
 
 /**
  * Laid out like Accounts, with the name first. As on live, it opens the user, and nobody can edit
@@ -48,27 +41,21 @@ const columnsFor = (ownEmail: string, onEdit: (id: string) => void): Column<Port
   },
 ]
 
-const statusOptions = [
-  { value: 'Active', label: 'Active' },
-  { value: 'Inactive', label: 'Inactive' },
-] as const
-
 export interface UsersTableProps {
   users: PortalUser[]
   /** Opens a user, by id. */
   onEdit: (id: string) => void
 }
 
-/** The dealer's team, on Users and on Settings → Users. Shows active users unless "Inactive" is picked, like the live portal. Someone locked is still active. */
+/** The dealer's team, on Users and on Settings → Users. Shows active users until another status is picked, like the live portal. */
 export function UsersTable({ users, onEdit }: UsersTableProps) {
-  const [status, setStatus] = useState<AccountStatus>('Active')
+  const byStatus = useUserStatusFilter(users)
   const { email } = useSignedInUser()
   return (
     <DataTable
       label="Users"
       columns={columnsFor(email, onEdit)}
-      rows={users.filter((u) => (u.status === 'Inactive') === (status === 'Inactive'))}
-      allRows={users}
+      {...byStatus}
       tableId="users"
       getRowId={(u) => u.id}
       rowLabel={(u) => u.name}
@@ -76,9 +63,6 @@ export function UsersTable({ users, onEdit }: UsersTableProps) {
       shortSearch
       rowLines={2}
       initialSort={{ columnId: 'name', direction: 'asc' }}
-      filters={<SelectFilter label="Status" value={status} options={statusOptions} onChange={setStatus} />}
-      filtersActive={status !== 'Active'}
-      onClearFilters={() => setStatus('Active')}
     />
   )
 }

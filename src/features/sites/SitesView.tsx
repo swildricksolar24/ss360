@@ -1,3 +1,5 @@
+import DeleteIcon from '@mui/icons-material/DeleteOutlined'
+import FlagOutlined from '@mui/icons-material/FlagOutlined'
 import { useNavigate } from 'react-router'
 import type { Site } from '../../api/types'
 import {
@@ -12,6 +14,7 @@ import {
 } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { accountPath } from '../../lib/paths'
+import type { SiteEditor } from './useSiteEditor'
 
 /** The street on one line, then the city, state and ZIP. */
 function Address({ value }: { value: string }) {
@@ -44,7 +47,7 @@ const columns: Column<Site>[] = [
   {
     id: 'name',
     label: 'Name',
-    width: 126,
+    width: 118,
     render: (s) => s.name,
     sortValue: (s) => s.name,
     defaultFrozen: true,
@@ -52,18 +55,18 @@ const columns: Column<Site>[] = [
   {
     id: 'address',
     label: 'Address',
-    width: 205,
+    width: 201,
     exportValue: (s) => s.address,
     render: (s) => <Address value={s.address} />,
   },
   {
     id: 'rep',
     label: 'Account Rep',
-    width: 112,
+    width: 106,
     render: (s) => s.accountRep,
     sortValue: (s) => s.accountRep,
   },
-  { id: 'type', label: 'Type', width: 115, render: (s) => s.type, sortValue: (s) => s.type },
+  { id: 'type', label: 'Type', width: 107, render: (s) => s.type, sortValue: (s) => s.type },
   {
     id: 'modified',
     label: 'Last Modified',
@@ -74,7 +77,7 @@ const columns: Column<Site>[] = [
   {
     id: 'status',
     label: 'Site Lead Status',
-    width: 130,
+    width: 140,
     render: (s) => <StatusChip label={s.siteStatus} />,
     sortValue: (s) => s.siteStatus,
   },
@@ -100,13 +103,18 @@ const officeColumns: Column<Site>[] = (
 
 export interface SitesViewProps {
   sites: Site[]
-  /** What the office can do from the list. Without it there is no row menu. */
-  office?: { updateStatus: (site: Site) => void; remove: (site: Site) => void }
+  editor: SiteEditor
+  /** Live's columns for the office, and a menu on each row. */
+  forOffice?: boolean
+  /** The ticked sites, by number. */
+  selected: ReadonlySet<string>
+  onSelectedChange: (selected: ReadonlySet<string>) => void
 }
 
 /** Every install site, across all accounts. */
-export function SitesView({ sites, office }: SitesViewProps) {
+export function SitesView({ sites, editor, forOffice = false, selected, onSelectedChange }: SitesViewProps) {
   const navigate = useNavigate()
+  const ticked = sites.filter((s) => selected.has(s.siteNumber))
   return (
     <ListPage title="Sites">
       <DataTable
@@ -116,28 +124,47 @@ export function SitesView({ sites, office }: SitesViewProps) {
         rowOpensLink
         selectAll
         label="Sites"
-        columns={office ? officeColumns : columns}
+        columns={forOffice ? officeColumns : columns}
+        selected={selected}
+        onSelectedChange={onSelectedChange}
+        actions={[
+          {
+            label: 'Update Site Status',
+            icon: <FlagOutlined fontSize="small" />,
+            onSelect: () => editor.updateStatus(ticked),
+            disabled: ticked.length === 0,
+          },
+          {
+            label: 'Delete',
+            icon: <DeleteIcon fontSize="small" />,
+            onSelect: () => editor.remove(ticked),
+            disabled: ticked.length === 0,
+          },
+        ]}
+        actionsHint={ticked.length === 0 ? 'Check one or more sites first' : undefined}
         rowActions={
-          office && {
-            width: 56,
-            render: (s) => (
-              <ActionsMenu
-                dots
-                label={`Actions for ${s.siteNumber}`}
-                actions={[
-                  {
-                    label: 'View',
-                    onSelect: () => void navigate(accountPath(s.accountNumber, 'details', s.siteNumber)),
-                  },
-                  { label: 'Update Site Status', onSelect: () => office.updateStatus(s) },
-                  { label: 'Delete', onSelect: () => office.remove(s) },
-                ]}
-              />
-            ),
-          }
+          forOffice
+            ? {
+                width: 56,
+                render: (s) => (
+                  <ActionsMenu
+                    dots
+                    label={`Actions for ${s.siteNumber}`}
+                    actions={[
+                      {
+                        label: 'View',
+                        onSelect: () => void navigate(accountPath(s.accountNumber, 'details', s.siteNumber)),
+                      },
+                      { label: 'Update Site Status', onSelect: () => editor.updateStatus([s]) },
+                      { label: 'Delete', onSelect: () => editor.remove([s]) },
+                    ]}
+                  />
+                ),
+              }
+            : undefined
         }
         rows={sites}
-        tableId={office ? 'office-sites' : 'sites'}
+        tableId={forOffice ? 'office-sites' : 'sites'}
         getRowId={(s) => s.siteNumber}
         searchText={(s) => `${s.siteNumber} ${s.name} ${s.address} ${s.accountRep}`}
         rowLines={2}

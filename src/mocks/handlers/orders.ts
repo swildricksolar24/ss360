@@ -9,16 +9,18 @@ import type {
 } from '../../api/types'
 import { processesOrders } from '../../features/auth/sampleAccounts'
 import { signedInUser } from '../../features/auth/signedInUser'
+import { countsAsPaid } from '../../features/orders/countsAsPaid'
 import {
   canAssign,
   canCancel,
   canHold,
   canReview,
-  isSubmitted,
+  isHeld,
   statusAfter,
 } from '../../features/orders/officeRules'
 import { missingNotes, openFollowUps } from '../../features/orders/orderReview'
 import { dealershipOf, isMine } from '../data/dealerships'
+import { isKept } from '../data/deletedSites'
 import { isFinanced, keepWork, workOf, type OrderWork } from '../data/orderWork'
 import { every } from '../data/everyDealer'
 import { processors } from '../data/processors'
@@ -54,20 +56,19 @@ function keep(order: Order, { work, status, activity }: Change) {
   )
 }
 
-/** One thing the office does with an order. Answers 409 when its status doesn't allow it. */
+/** One thing the office does with one or several orders. All or none: 409 when a status doesn't allow it. */
 const action = <T>(
   path: string,
   allowed: (status: Order['orderStatus']) => boolean,
-  change: (order: Order, work: OrderWork, sent: T) => Change | undefined,
+  change: (order: Order, work: OrderWork, sent: T) => Change,
 ) =>
-  http.post(`/api/orders/:proposalNumber/${path}`, async ({ params, request }) => {
+  http.post(`/api/orders/${path}`, async ({ request }) => {
     if (!forOffice()) return answer(403)
-    const order = findOrder(params.proposalNumber)
-    if (!order) return answer(404)
-    if (!allowed(order.orderStatus)) return answer(409)
-    const changed = change(order, workOf(order), (await request.json()) as T)
-    if (!changed) return answer(409)
-    keep(order, changed)
+    const sent = (await request.json()) as T & { proposalNumbers: string[] }
+    const orders = sent.proposalNumbers.map(findOrder)
+    if (orders.some((o) => !o)) return answer(404)
+    if (orders.some((o) => !allowed(o!.orderStatus))) return answer(409)
+    for (const order of orders as Order[]) keep(order, change(order, workOf(order), sent))
     return answer(204)
   })
 
@@ -101,23 +102,15 @@ const recentPayments = (): CommissionPayment[] =>
   every.entries
     .filter(
       (e) =>
-        e.amount < 0 &&
+        countsAsPaid(e) &&
         isMine(e.accountNumber) &&
+        isKept(e) &&
         today.getTime() - new Date(e.postedOn).getTime() <= 15 * 86_400_000,
     )
-    .map(({ id, proposalNumber, accountNumber, agreementNumber, name, amount, description, postedOn }) => ({
-      id,
-      proposalNumber,
-      accountNumber,
-      agreementNumber,
-      name,
-      dealer: dealershipOf(accountNumber).company,
-      accountRep: findAccount(accountNumber)?.accountRep ?? '',
-      type: 'Payment',
-      amount: -amount,
-      category: 'Commission',
-      appliedTo: description.includes('2') ? 'M2' : 'M1',
-      enteredOn: postedOn,
+    .map((e) => ({
+      ...e,
+      dealer: dealershipOf(e.accountNumber).company,
+      accountRep: findAccount(e.accountNumber)?.accountRep ?? '',
     }))
 
 /** The office's side of an order (see useOfficeActions). Changes last until the page reloads. */
@@ -171,27 +164,25 @@ export const orderHandlers = [
     status: 'Hold',
     activity: `Order placed on hold${told(sent)}`,
   })),
-  action(
-    'unhold',
-    (status) => status === 'Hold',
-    (_, { before }) => ({
-      work: { stop: null, before: undefined },
-      status: before ?? 'Under Review',
-      activity: 'Order taken off hold',
-    }),
-  ),
-  action<OrderReview>(
-    'checklist',
-    (s) => isSubmitted(s) && canReview(s),
-    (order, { assignments }, review) => {
-      const financed = isFinanced(order)
-      if (missingNotes(review, financed).length || openFollowUps(review, financed).length) return undefined
-      const status = statusAfter(order.orderStatus, review, assignments.length > 0)
-      return {
-        work: { review },
-        status,
-        activity: (status !== order.orderStatus && statusEvents[status]) || 'Processing checklist saved',
-      }
-    },
-  ),
+  action('unhold', isHeld, (_, { before }) => ({
+    work: { stop: null, before: undefined },
+    status: before ?? 'Under Review',
+    activity: 'Order taken off hold',
+  })),
+  http.post('/api/orders/:proposalNumber/checklist', async ({ params, request }) => {
+    if (!forOffice()) return answer(403)
+    const order = findOrder(params.proposalNumber)
+    if (!order) return answer(404)
+    if (!canReview(order.orderStatus)) return answer(409)
+    const review = (await request.json()) as OrderReview
+    const financed = isFinanced(order)
+    if (missingNotes(review, financed).length || openFollowUps(review, financed).length) return answer(409)
+    const status = statusAfter(order.orderStatus, review, workOf(order).assignments.length > 0)
+    keep(order, {
+      work: { review },
+      status,
+      activity: (status !== order.orderStatus && statusEvents[status]) || 'Processing checklist saved',
+    })
+    return answer(204)
+  }),
 ]
