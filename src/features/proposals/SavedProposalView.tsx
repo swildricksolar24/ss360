@@ -1,7 +1,9 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import Snackbar from '@mui/material/Snackbar'
+import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
 import { useId, useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router'
@@ -32,6 +34,8 @@ import type { ProposalSetup } from './proposalFigures'
 import { ProposalNoteDialog } from './ProposalNoteDialog'
 import { ProposalOverview } from './ProposalOverview'
 import { ProposalPartDialog, type EditPart } from './ProposalPartDialog'
+import { ProposalWorkspace, type WorkspaceTab } from './ProposalWorkspace'
+import { useNewLayout } from './useNewLayout'
 import {
   canGeneratePlans,
   canSubmitOrder,
@@ -111,6 +115,10 @@ export function SavedProposalView({
   const navigate = useNavigate()
   const { show, notice } = useNotYetBuilt()
   const [hideCosts, setHideCosts] = useState(false)
+  const [newLayout, setNewLayout] = useNewLayout()
+  // The order page and the office's read-only view keep the classic layout.
+  const workspace = newLayout && !asOrder && !readOnly
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(accepted ? 'order' : 'proposal')
   // Hidden to start with, in case the customer is looking on.
   const [commissionShown, setCommissionShown] = useState(false)
 
@@ -198,6 +206,12 @@ export function SavedProposalView({
       <Button
         variant={step.tone === 'need' ? 'contained' : 'outlined'}
         onClick={() => {
+          if (workspace) {
+            // The section is on another tab: open it, then move to the section once it's drawn.
+            setWorkspaceTab(action === 'plans' ? 'plans' : 'order')
+            setTimeout(() => document.getElementById(id)?.focus({ preventScroll: true }))
+            return
+          }
           const section = document.getElementById(id)
           section?.scrollIntoView?.({ block: 'start' })
           section?.focus({ preventScroll: true })
@@ -260,6 +274,187 @@ export function SavedProposalView({
     </Box>
   )
 
+  const noPlans = (
+    <FormSection title="Plans">
+      <Typography color="textSecondary">
+        No plans yet. {canGeneratePlans(saved) ? 'Generate them' : 'Add equipment, then generate them'} to
+        compare the ways to pay.
+      </Typography>
+      <Button
+        variant="outlined"
+        disabled={!canGeneratePlans(saved)}
+        loading={generating}
+        onClick={() => void generate()}
+        sx={{ alignSelf: 'flex-start' }}
+      >
+        Generate Plans
+      </Button>
+    </FormSection>
+  )
+  const orderBlock = (
+    <>
+      <Box
+        sx={{
+          display: 'grid',
+          alignItems: 'start',
+          gap: { xs: 2, lg: 3 },
+          gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
+        }}
+      >
+        {!asOrder && plansSection}
+        <Box id="proposal-documents" {...place}>
+          <Box sx={{ display: 'grid', gap: { xs: 2, lg: 3 } }}>
+            <FormSection title="Documents and order">
+              <RowList label="Documents and order">
+                {documents.map((document) => {
+                  const status = proposal[document]
+                  return (
+                    <ListRow
+                      key={document}
+                      title={documentNames[document]}
+                      detail={`${status === 'Not Sent' ? 'Goes' : 'Went'} to ${saved.signers[document]}`}
+                      end={
+                        <>
+                          <StatusChip
+                            label={status === 'Sent' ? 'Out for Signature' : status}
+                            tone={status === 'Sent' ? 'info' : undefined}
+                          />
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            aria-label={`Preview ${documentNames[document]}`}
+                            onClick={() => show(`Preview ${documentNames[document]}`)}
+                          >
+                            Preview
+                          </Button>
+                          {!readOnly && status !== 'Signed' && (
+                            <Button
+                              size="small"
+                              variant={status === 'Not Sent' ? 'contained' : 'outlined'}
+                              aria-label={`${status === 'Sent' ? 'Send again' : 'Send'}: ${documentNames[document]}`}
+                              onClick={() => setAsking({ what: 'document', document })}
+                            >
+                              {status === 'Sent' ? 'Send again' : 'Send'}
+                            </Button>
+                          )}
+                        </>
+                      }
+                    />
+                  )
+                })}
+                <ListRow
+                  title="Order Checklist"
+                  end={
+                    isComplete(checklist.answers, plans[0]) ? (
+                      <StatusChip label="Complete" />
+                    ) : (
+                      <StatusChip label="Not Complete" tone="warning" />
+                    )
+                  }
+                />
+                <ListRow
+                  title="Order Submission"
+                  detail={
+                    saved.submittedOn
+                      ? `Submitted ${formatDate(saved.submittedOn)}`
+                      : ready
+                        ? undefined
+                        : 'Finish and save the order checklist first'
+                  }
+                  end={
+                    <>
+                      {withDealer ? (
+                        <StatusChip
+                          label={
+                            proposal.orderStatus === 'Attention Required'
+                              ? 'Attention Required'
+                              : ready
+                                ? 'Ready'
+                                : 'Not Ready'
+                          }
+                          tone={
+                            proposal.orderStatus === 'Attention Required'
+                              ? undefined
+                              : ready
+                                ? 'success'
+                                : 'neutral'
+                          }
+                        />
+                      ) : (
+                        <StatusChip label={proposal.orderStatus ?? '--'} />
+                      )}
+                      {!readOnly && saved.submittedOn && (
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          component={RouterLink}
+                          to={orderPath(proposal)}
+                        >
+                          View Order
+                        </Button>
+                      )}
+                    </>
+                  }
+                />
+              </RowList>
+              {withDealer && (
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                  {!asOrder && (
+                    <Button variant="outlined" onClick={() => setAsking({ what: 'cancel' })}>
+                      Cancel Proposal
+                    </Button>
+                  )}
+                  <Button variant="contained" disabled={!ready} onClick={() => setAsking({ what: 'submit' })}>
+                    Submit Order
+                  </Button>
+                </Box>
+              )}
+            </FormSection>
+            <FormSection title="Order Documents">
+              <RowList label="Order Documents">
+                {saved.files.map((f, i) => (
+                  <ListRow
+                    key={`${f.name}-${i}`}
+                    dense
+                    title={f.name}
+                    detail={`Added ${formatDate(f.addedOn)}`}
+                  />
+                ))}
+                <ListRow
+                  dense
+                  detail={saved.files.length ? 'Add more files.' : 'No documents yet.'}
+                  end={
+                    <Button size="small" variant="outlined" onClick={() => setAsking({ what: 'upload' })}>
+                      Upload Documents
+                    </Button>
+                  }
+                />
+              </RowList>
+            </FormSection>
+          </Box>
+        </Box>
+      </Box>
+      <Box id="proposal-checklist" {...place}>
+        <OrderChecklist
+          plan={plans[0]}
+          saved={checklist}
+          locked={!withDealer}
+          id={checklistId}
+          onState={setChecklistState}
+          onSave={async (answers) => {
+            try {
+              await finish(actions.saveChecklist(answers), 'Checklist saved.')
+            } catch (error) {
+              // Also said here, as the checklist can be out of sight.
+              setDone("Couldn't save the checklist. Check your connection and try again.")
+              throw error
+            }
+          }}
+        />
+      </Box>
+    </>
+  )
+
   return (
     <Box
       sx={{
@@ -280,6 +475,12 @@ export function SavedProposalView({
             detail={`Proposal ${number} · ${proposal.type}`}
             actions={
               <>
+                {!readOnly && (
+                  <FormControlLabel
+                    control={<Switch checked={newLayout} onChange={(_, on) => setNewLayout(on)} />}
+                    label="New layout"
+                  />
+                )}
                 <Button variant="outlined" onClick={() => setHideCosts(!hideCosts)}>
                   {hideCosts ? 'Show costs' : 'Hide costs'}
                 </Button>
@@ -318,7 +519,25 @@ export function SavedProposalView({
         </Card>
       )}
 
-      {!asOrder && (
+      {workspace && (
+        <ProposalWorkspace
+          tab={workspaceTab}
+          onTab={setWorkspaceTab}
+          saved={saved}
+          site={site}
+          hideCosts={hideCosts}
+          onHideCosts={setHideCosts}
+          commissionShown={commissionShown}
+          onShowCommission={setCommissionShown}
+          editing={editing}
+          plans={plansSection || (proposal.status === 'Draft' && noPlans)}
+          order={accepted ? orderBlock : undefined}
+          onDownloadDesign={() => show('Download Design')}
+          onDesignRequest={open && openRequest && !office ? () => openRequest('design') : undefined}
+        />
+      )}
+
+      {!asOrder && !workspace && (
         <Box
           sx={{
             display: 'grid',
@@ -346,192 +565,10 @@ export function SavedProposalView({
         </Box>
       )}
 
-      {!accepted && plansSection}
-      {proposal.status === 'Draft' && (
-        <FormSection title="Plans">
-          <Typography color="textSecondary">
-            No plans yet. {canGeneratePlans(saved) ? 'Generate them' : 'Add equipment, then generate them'} to
-            compare the ways to pay.
-          </Typography>
-          <Button
-            variant="outlined"
-            disabled={!canGeneratePlans(saved)}
-            loading={generating}
-            onClick={() => void generate()}
-            sx={{ alignSelf: 'flex-start' }}
-          >
-            Generate Plans
-          </Button>
-        </FormSection>
-      )}
+      {!workspace && !accepted && plansSection}
+      {!workspace && proposal.status === 'Draft' && noPlans}
 
-      {accepted && (
-        <>
-          <Box
-            sx={{
-              display: 'grid',
-              alignItems: 'start',
-              gap: { xs: 2, lg: 3 },
-              gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
-            }}
-          >
-            {!asOrder && plansSection}
-            <Box id="proposal-documents" {...place}>
-              <Box sx={{ display: 'grid', gap: { xs: 2, lg: 3 } }}>
-                <FormSection title="Documents and order">
-                  <RowList label="Documents and order">
-                    {documents.map((document) => {
-                      const status = proposal[document]
-                      return (
-                        <ListRow
-                          key={document}
-                          title={documentNames[document]}
-                          detail={`${status === 'Not Sent' ? 'Goes' : 'Went'} to ${saved.signers[document]}`}
-                          end={
-                            <>
-                              <StatusChip
-                                label={status === 'Sent' ? 'Out for Signature' : status}
-                                tone={status === 'Sent' ? 'info' : undefined}
-                              />
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                aria-label={`Preview ${documentNames[document]}`}
-                                onClick={() => show(`Preview ${documentNames[document]}`)}
-                              >
-                                Preview
-                              </Button>
-                              {!readOnly && status !== 'Signed' && (
-                                <Button
-                                  size="small"
-                                  variant={status === 'Not Sent' ? 'contained' : 'outlined'}
-                                  aria-label={`${status === 'Sent' ? 'Send again' : 'Send'}: ${documentNames[document]}`}
-                                  onClick={() => setAsking({ what: 'document', document })}
-                                >
-                                  {status === 'Sent' ? 'Send again' : 'Send'}
-                                </Button>
-                              )}
-                            </>
-                          }
-                        />
-                      )
-                    })}
-                    <ListRow
-                      title="Order Checklist"
-                      end={
-                        isComplete(checklist.answers, plans[0]) ? (
-                          <StatusChip label="Complete" />
-                        ) : (
-                          <StatusChip label="Not Complete" tone="warning" />
-                        )
-                      }
-                    />
-                    <ListRow
-                      title="Order Submission"
-                      detail={
-                        saved.submittedOn
-                          ? `Submitted ${formatDate(saved.submittedOn)}`
-                          : ready
-                            ? undefined
-                            : 'Finish and save the order checklist first'
-                      }
-                      end={
-                        <>
-                          {withDealer ? (
-                            <StatusChip
-                              label={
-                                proposal.orderStatus === 'Attention Required'
-                                  ? 'Attention Required'
-                                  : ready
-                                    ? 'Ready'
-                                    : 'Not Ready'
-                              }
-                              tone={
-                                proposal.orderStatus === 'Attention Required'
-                                  ? undefined
-                                  : ready
-                                    ? 'success'
-                                    : 'neutral'
-                              }
-                            />
-                          ) : (
-                            <StatusChip label={proposal.orderStatus ?? '--'} />
-                          )}
-                          {!readOnly && saved.submittedOn && (
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              component={RouterLink}
-                              to={orderPath(proposal)}
-                            >
-                              View Order
-                            </Button>
-                          )}
-                        </>
-                      }
-                    />
-                  </RowList>
-                  {withDealer && (
-                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                      {!asOrder && (
-                        <Button variant="outlined" onClick={() => setAsking({ what: 'cancel' })}>
-                          Cancel Proposal
-                        </Button>
-                      )}
-                      <Button
-                        variant="contained"
-                        disabled={!ready}
-                        onClick={() => setAsking({ what: 'submit' })}
-                      >
-                        Submit Order
-                      </Button>
-                    </Box>
-                  )}
-                </FormSection>
-                <FormSection title="Order Documents">
-                  <RowList label="Order Documents">
-                    {saved.files.map((f, i) => (
-                      <ListRow
-                        key={`${f.name}-${i}`}
-                        dense
-                        title={f.name}
-                        detail={`Added ${formatDate(f.addedOn)}`}
-                      />
-                    ))}
-                    <ListRow
-                      dense
-                      detail={saved.files.length ? 'Add more files.' : 'No documents yet.'}
-                      end={
-                        <Button size="small" variant="outlined" onClick={() => setAsking({ what: 'upload' })}>
-                          Upload Documents
-                        </Button>
-                      }
-                    />
-                  </RowList>
-                </FormSection>
-              </Box>
-            </Box>
-          </Box>
-          <Box id="proposal-checklist" {...place}>
-            <OrderChecklist
-              plan={plans[0]}
-              saved={checklist}
-              locked={!withDealer}
-              id={checklistId}
-              onState={setChecklistState}
-              onSave={async (answers) => {
-                try {
-                  await finish(actions.saveChecklist(answers), 'Checklist saved.')
-                } catch (error) {
-                  // Also said here, as the checklist can be out of sight.
-                  setDone("Couldn't save the checklist. Check your connection and try again.")
-                  throw error
-                }
-              }}
-            />
-          </Box>
-        </>
-      )}
+      {accepted && !workspace && orderBlock}
 
       {!readOnly && (
         <RecordFooter

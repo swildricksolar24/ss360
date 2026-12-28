@@ -7,13 +7,19 @@ import { radius, size } from '../../theme'
  * Where the property will show on a map. The prototype has no map service, so it is a blank map with a
  * pin and the address; the real portal would draw the map here.
  */
-export function MapPreview({ address }: { address: string }) {
+export function MapPreview({
+  address,
+  height = size.mapPreviewHeight,
+}: {
+  address: string
+  height?: number
+}) {
   return (
     <Box
       role="img"
       aria-label={address ? `Map preview: ${address}` : 'Map preview, waiting for the address'}
       sx={(theme) => ({
-        height: size.mapPreviewHeight,
+        height,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',

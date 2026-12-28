@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { NewProposal, Order, Proposal, SavedProposal } from '../../api/types'
 import { proposals, users } from '../../mocks/data/dealer'
 import { proposalCatalog as catalog } from '../../mocks/data/proposalCatalog'
@@ -550,5 +550,75 @@ describe('The rules', () => {
     }
     expect(proposalStep(draft).action).toBe('generate')
     expect(proposalStep({ ...draft, equipment: [] }).action).toBe('edit')
+  })
+})
+
+describe('The new layout', () => {
+  afterEach(() => localStorage.clear())
+  const region = (name: string) => screen.getByRole('region', { name })
+  async function openNew(p: Proposal) {
+    const view = await open(p)
+    await userEvent.click(screen.getByRole('switch', { name: 'New layout' }))
+    return view
+  }
+
+  it('puts the map and a tile for each part beside the system and its cost', async () => {
+    await openNew(created)
+    expect(screen.getByRole('tab', { name: 'Proposal' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.queryByRole('region', { name: 'Account Info' })).not.toBeInTheDocument()
+    const tiles = within(screen.getByRole('list', { name: 'Proposal parts' }))
+    expect(tiles.getAllByRole('listitem').map((t) => t.firstChild?.firstChild?.textContent)).toEqual([
+      'System',
+      'Battery',
+      'Adders',
+      'Main Service',
+      'Warranties',
+      'Allowances',
+      'Down Payment + Rebates',
+      'Proposal Information',
+    ])
+    expect(region('System summary')).toHaveTextContent('Annual Usage')
+    expect(region('Cost')).toHaveTextContent('System PPW')
+    expect(screen.getByRole('img', { name: /^Map preview: / })).toBeInTheDocument()
+  })
+
+  it("opens a part's window from its tile", async () => {
+    await openNew(created)
+    await userEvent.click(screen.getByRole('button', { name: /^(Edit|Add) Battery$/ }))
+    expect(await screen.findByRole('dialog', { name: 'Battery' })).toBeInTheDocument()
+  })
+
+  it('keeps commission hidden until asked, and hides every cost on Hide Cost', async () => {
+    await openNew(created)
+    expect(region('Cost')).toHaveTextContent('COS per watt••••')
+    await userEvent.click(button('Show commission'))
+    expect(region('Cost')).not.toHaveTextContent('••••')
+    await userEvent.click(card('Cost').getByRole('button', { name: 'Hide Cost' }))
+    expect(card('Cost').getAllByText('Hidden').length).toBeGreaterThan(0)
+  })
+
+  it('has the plans on their own tab, and See the plans goes there', async () => {
+    await openNew(created)
+    expect(screen.queryByRole('region', { name: 'Plans' })).not.toBeInTheDocument()
+    await userEvent.click(step().getByRole('button', { name: 'See the plans' }))
+    expect(screen.getByRole('tab', { name: /^Plans/ })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByRole('region', { name: 'Plans' })).toBeInTheDocument()
+  })
+
+  it('opens an accepted proposal on its Order tab', async () => {
+    await openNew(accepted)
+    expect(screen.getByRole('tab', { name: 'Order' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('region', { name: 'Documents and order' })).toBeInTheDocument()
+  })
+
+  it('stays on for the next proposal, and Classic is one click away', async () => {
+    const { unmount } = await openNew(created)
+    unmount()
+    await open(canceled)
+    const toggle = screen.getByRole('switch', { name: 'New layout' })
+    expect(toggle).toBeChecked()
+    expect(screen.queryByRole('button', { name: /^(Edit|Add) Battery$/ })).not.toBeInTheDocument()
+    await userEvent.click(toggle)
+    expect(screen.getByRole('region', { name: 'Account Info' })).toBeInTheDocument()
   })
 })

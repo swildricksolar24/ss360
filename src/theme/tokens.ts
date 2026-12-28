@@ -208,6 +208,8 @@ export const size = {
   phoneTypeWidth: 180,
   /** Not in Round 12: how wide a form window's step line grows, so its steps stay close together. */
   formStepsWidth: 320,
+  /** Not in Round 12: the map on the proposal workspace layout (Figma "Creating Proposal - 2.0"). */
+  proposalMapHeight: 260,
   /** Not in Round 12: the map preview under the property address in Add Account. */
   mapPreviewHeight: 168,
   controlSmall: 38,
@@ -256,6 +258,10 @@ export const layout = {
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */
   proposalTwoColumns: 560,
   proposalThreeColumns: 840,
+  /** Not in Round 12: from this width the proposal workspace puts its summary beside the map and parts. */
+  proposalWorkspaceColumns: 820,
+  /** Not in Round 12: the narrowest a part tile gets on the proposal workspace, so two fit beside the map. */
+  proposalTileMinWidth: 200,
   /** From this window width the plans fit side by side. Below it each is a card. */
   planColumns: 1000,
   /** Not in Round 12: a phase on an order's page. Four fit side by side on a wide screen. */
