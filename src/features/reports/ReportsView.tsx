@@ -292,7 +292,6 @@ export function ReportsView({
           searchText={(r) =>
             `${r.proposalNumber} ${r.name} ${r.address} ${r.siteCompanyName ?? ''} ${r.energyConsultant} ${r.planType}`
           }
-          searchPlaceholder="Search project, company, consultant or plan"
           rowLines={3}
           fit
           printAllRows

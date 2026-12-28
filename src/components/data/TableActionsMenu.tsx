@@ -1,5 +1,6 @@
 import DownloadIcon from '@mui/icons-material/FileDownloadOutlined'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
 import ViewColumnIcon from '@mui/icons-material/ViewColumnOutlined'
 import Button from '@mui/material/Button'
 import Divider from '@mui/material/Divider'
@@ -8,7 +9,8 @@ import ListItemText from '@mui/material/ListItemText'
 import ListSubheader from '@mui/material/ListSubheader'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { ToolButton } from './TableTools'
 
 /** Something that can be done to the checked rows, e.g. "Deactivate". */
 export interface TableAction {
@@ -28,6 +30,12 @@ export interface TableActionsMenuProps {
   onDownload: () => void
   downloadDisabled?: boolean
   onManageColumns: () => void
+  /** The Download item's words, e.g. "Download all" when checked rows have their own Download. */
+  downloadLabel?: string
+  /** Never turns green or counts, and is only as wide as its words: for the tools over a table. */
+  plain?: boolean
+  /** Just an icon, for a tablet or phone. */
+  compact?: boolean
 }
 
 /**
@@ -41,6 +49,9 @@ export function TableActionsMenu({
   onDownload,
   downloadDisabled = false,
   onManageColumns,
+  downloadLabel = 'Download',
+  plain = false,
+  compact = false,
 }: TableActionsMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const chosen = useRef<(() => void) | null>(null)
@@ -55,7 +66,7 @@ export function TableActionsMenu({
 
   const items: TableAction[] = [
     {
-      label: 'Download',
+      label: downloadLabel,
       icon: <DownloadIcon fontSize="small" />,
       onSelect: onDownload,
       disabled: downloadDisabled,
@@ -69,20 +80,37 @@ export function TableActionsMenu({
     </MenuItem>
   )
 
+  const menuButton = {
+    id: `${id}-button`,
+    'aria-haspopup': 'menu' as const,
+    'aria-expanded': anchor !== null,
+    'aria-controls': anchor ? `${id}-menu` : undefined,
+    onClick: (e: MouseEvent<HTMLElement>) => setAnchor(e.currentTarget),
+  }
+
   return (
     <>
-      <Button
-        id={`${id}-button`}
-        variant={selectedCount > 0 ? 'contained' : 'outlined'}
-        endIcon={<KeyboardArrowDownIcon />}
-        aria-haspopup="menu"
-        aria-expanded={anchor !== null}
-        aria-controls={anchor ? `${id}-menu` : undefined}
-        onClick={(e) => setAnchor(e.currentTarget)}
-        sx={{ width: 140, ml: 'auto', displayPrint: 'none' }}
-      >
-        {selectedCount > 0 ? `Actions (${selectedCount})` : 'Actions'}
-      </Button>
+      {plain ? (
+        <ToolButton
+          label="Actions"
+          icon={<MoreHorizIcon fontSize="small" />}
+          compact={compact}
+          {...menuButton}
+        />
+      ) : (
+        <Button
+          id={`${id}-button`}
+          variant={selectedCount > 0 ? 'contained' : 'outlined'}
+          endIcon={<KeyboardArrowDownIcon />}
+          aria-haspopup="menu"
+          aria-expanded={anchor !== null}
+          aria-controls={anchor ? `${id}-menu` : undefined}
+          onClick={(e) => setAnchor(e.currentTarget)}
+          sx={{ width: 140, ml: 'auto', displayPrint: 'none' }}
+        >
+          {selectedCount > 0 ? `Actions (${selectedCount})` : 'Actions'}
+        </Button>
+      )}
       <Menu
         id={`${id}-menu`}
         anchorEl={anchor}

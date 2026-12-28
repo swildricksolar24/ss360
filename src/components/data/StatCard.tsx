@@ -8,6 +8,8 @@ export interface StatCardProps {
   selected?: boolean
   /** "warning" when the number is work waiting on the dealer: orange number and top edge. */
   tone?: 'default' | 'warning'
+  /** A line under the number about what is in it, e.g. "Oldest accepted Nov 26, 2026" (from House Cue). */
+  note?: string
   /** Makes the card a toggle button that filters what's below it. */
   onClick?: () => void
 }
@@ -16,7 +18,7 @@ export interface StatCardProps {
  * Round 12 count card: the label above a big Montserrat number. A card with work waiting gets an
  * orange number and top edge; zero reads muted. The selected card gets a green ring.
  */
-export function StatCard({ value, label, selected = false, tone = 'default', onClick }: StatCardProps) {
+export function StatCard({ value, label, note, selected = false, tone = 'default', onClick }: StatCardProps) {
   const warning = tone === 'warning'
   const empty = value === 0 || value === '0' || value === '$0.00'
   return (
@@ -62,6 +64,11 @@ export function StatCard({ value, label, selected = false, tone = 'default', onC
       >
         {value}
       </Typography>
+      {note && (
+        <Typography component="span" sx={{ ...textStyle.tiny, color: 'text.secondary' }}>
+          {note}
+        </Typography>
+      )}
     </ButtonBase>
   )
 }

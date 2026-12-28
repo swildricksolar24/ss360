@@ -84,7 +84,7 @@ test('the left menu minimizes to icons and stays that way', async ({ page }) => 
   await page.goto('/dashboard')
   const menu = page.getByRole('navigation', { name: 'Main' })
   const width = () => menu.evaluate((el) => el.getBoundingClientRect().width)
-  await expect.poll(width).toBe(216)
+  await expect.poll(width).toBe(240)
   await menu.getByRole('button', { name: 'Minimize menu' }).click()
   await expect.poll(width).toBe(72)
   await expect(menu.getByText('Accounts', { exact: true })).toBeHidden()
@@ -94,7 +94,7 @@ test('the left menu minimizes to icons and stays that way', async ({ page }) => 
   await page.reload()
   await expect.poll(width).toBe(72)
   await menu.getByRole('button', { name: 'Expand menu' }).click()
-  await expect.poll(width).toBe(216)
+  await expect.poll(width).toBe(240)
   await expect(menu.getByText('Accounts', { exact: true })).toBeVisible()
 })
 
@@ -117,7 +117,8 @@ test('the prototype helper sits beside the light/dark button and fills in the lo
   await expect(
     page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Dana$/ }),
   ).toBeVisible()
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Sign in as' })).toBeVisible()
+  // Signed in, the profile menu lists the same profiles.
+  await expect(page.getByRole('button', { name: 'Your profile' })).toContainText('Dana Dealer')
 })
 
 test('opens an account from the list and moves around with its own menu', async ({ page }) => {
@@ -151,14 +152,13 @@ test('checked accounts can be deactivated, activated, transferred and downloaded
   const table = page.getByRole('table', { name: 'Accounts' })
   const search = page.getByRole('searchbox', { name: 'Search accounts' })
   const row = table.getByRole('row').nth(1)
-  const act = async (name: string) => {
-    await page.getByRole('button', { name: /^Actions/ }).click()
-    await page.getByRole('menuitem', { name, exact: true }).click()
-  }
+  // What can be done to checked rows is in the bar over them.
+  const act = (name: string) => page.getByRole('button', { name, exact: true }).click()
 
   // The list opens on active accounts.
-  await page.getByRole('combobox', { name: 'Status' }).click()
-  await page.getByRole('option', { name: 'All' }).click()
+  await page.getByRole('button', { name: 'Filter' }).click()
+  await page.getByRole('button', { name: /^All \d+$/ }).click()
+  await page.getByRole('button', { name: 'Done' }).click()
   await search.fill('Avery Ashford')
   await row.getByRole('checkbox').check()
   await search.fill('Blake Bramble')
@@ -241,28 +241,29 @@ test('an account with several sites switches between them and remembers the site
   await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
 })
 
-test('an account has its own menu, beside the page or in the left menu', async ({ page }) => {
+test('an account has its own menu beside the main one, and the two take turns', async ({ page }) => {
   await page.goto('/accounts/C1000130/details')
   const main = page.getByRole('navigation', { name: 'Main' })
   const menu = page.getByRole('navigation', { name: 'Account' })
   const inMain = main.getByRole('navigation', { name: 'Account' })
+  const width = (nav: typeof menu) => () => nav.evaluate((el) => el.getBoundingClientRect().width)
+  // The account's menu is open, 8px from the main one, which is folded.
   await expect(menu.getByRole('link', { name: 'Orders (1), needs changes' })).toBeVisible()
   await expect(inMain).toHaveCount(0)
+  await expect.poll(width(menu)).toBe(200)
+  await expect.poll(width(main)).toBe(72)
+  const gap = (await menu.boundingBox())!.x - ((await main.boundingBox())!.x + 72)
+  expect(gap).toBe(8)
 
-  // Smaller laptops: names under Accounts.
-  await page.setViewportSize({ width: 1024, height: 768 })
-  await expect(inMain.getByText('Activity Log')).toBeVisible()
-
-  // Minimizing the left menu makes room for the column there, and leaves it alone on wide screens.
-  await main.getByRole('button', { name: 'Minimize menu' }).click()
-  await expect(inMain).toHaveCount(0)
-  await expect(menu.getByText('Activity Log')).toBeVisible()
-  await page.setViewportSize({ width: 1280, height: 720 })
-  const box = () => menu.evaluate((el) => el.getBoundingClientRect().width)
-  await expect.poll(box).toBe(200)
+  // Opening the main one folds the account's to its icons; ] opens it again.
   await main.getByRole('button', { name: 'Expand menu' }).click()
-  await expect.poll(box).toBe(200)
-  await expect(inMain).toHaveCount(0)
+  await expect.poll(width(main)).toBe(240)
+  await expect.poll(width(menu)).toBe(72)
+  await expect(menu.getByText('Activity Log', { exact: true })).toBeHidden()
+  await page.locator('main').click({ position: { x: 4, y: 4 } })
+  await page.keyboard.press(']')
+  await expect.poll(width(menu)).toBe(200)
+  await expect.poll(width(main)).toBe(72)
 
   // Small tablets: icons under Accounts, named on focus.
   await page.setViewportSize({ width: 768, height: 900 })
@@ -362,11 +363,13 @@ test('the monthly usage table scrolls sideways on a phone', async ({ page }) => 
   await expect(table.getByRole('rowheader', { name: 'January' })).toBeInViewport()
 })
 
-test('the profile menu sits at the far right, shows who is signed in, and signs out', async ({ page }) => {
+test('the profile card sits under the logo, shows who is signed in, and signs out', async ({ page }) => {
   await page.goto('/orders')
-  const profile = page.getByRole('banner').getByRole('button', { name: 'Your profile' })
-  const toggle = page.getByRole('button', { name: /^Switch to (dark|light) mode$/ })
-  expect((await profile.boundingBox())!.x).toBeGreaterThan((await toggle.boundingBox())!.x)
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  const profile = menu.getByRole('button', { name: 'Your profile' })
+  const logo = menu.getByRole('img', { name: 'Solar Suite 360' })
+  expect((await profile.boundingBox())!.y).toBeGreaterThan((await logo.boundingBox())!.y)
+  await expect(profile).toContainText('Dana Dealer')
   await profile.click()
   await expect(page.getByText('dana.dealer@example.com')).toBeVisible()
   await page.getByRole('menuitem', { name: 'Software Update' }).click()
@@ -379,7 +382,7 @@ test('the profile menu sits at the far right, shows who is signed in, and signs 
 
 test('a dealer can change their settings', async ({ page }) => {
   await page.goto('/orders')
-  const profile = page.getByRole('banner').getByRole('button', { name: 'Your profile' })
+  const profile = page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Your profile' })
   await profile.click()
   await page.getByRole('menuitem', { name: 'Settings' }).click()
   await expect(page).toHaveURL(/\/settings\/dealer$/)
@@ -393,8 +396,7 @@ test('a dealer can change their settings', async ({ page }) => {
   await page.getByRole('radio', { name: 'Template 2' }).check()
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByText('Settings saved.')).toBeVisible()
-  await profile.click()
-  await expect(page.getByText('Robin Sample')).toBeVisible()
+  await expect(profile).toContainText('Robin Sample')
 })
 
 test('a dealer can add a user with their own permissions, and edit them', async ({ page }) => {
@@ -495,11 +497,10 @@ test('a proposal opens inside its account, with Proposals selected', async ({ pa
   await expect(page.getByRole('heading', { level: 1, name: 'Proposals' })).toBeVisible()
 })
 
-test('the next step jumps to the plans, below the top bar', async ({ page }) => {
+test('the next step jumps to the plans', async ({ page }) => {
   await page.goto('/accounts/C1000106/proposals/106-0006-01-01')
   await page.getByRole('button', { name: 'See the plans' }).click()
-  await expect(page.getByRole('heading', { level: 2, name: 'Plans' })).toBeInViewport()
-  await expect(page.getByRole('button', { name: 'Sign in as' })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('heading', { level: 2, name: 'Plans' })).toBeInViewport({ ratio: 1 })
 })
 
 test('an order still to submit opens inside its account, with Orders selected', async ({ page }) => {
@@ -600,7 +601,7 @@ test('a submitted order opens to its progress and commission, also on a phone', 
 test('a dealer can report an issue with a screenshot, and get to Support on a phone', async ({ page }) => {
   await page.goto('/orders')
   await expect(page.getByRole('table')).toBeVisible()
-  await page.getByRole('banner').getByRole('button', { name: 'Support' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Support' }).click()
   await page.getByRole('button', { name: /^Report an Issue/ }).click()
   const form = page.getByRole('dialog', { name: 'Report an Issue' })
   await form.getByLabel(/^Issue/).fill('The totals look wrong')
@@ -616,19 +617,18 @@ test('a dealer can report an issue with a screenshot, and get to Support on a ph
   await expect(page.getByText('Your report was sent. Thank you.')).toBeVisible()
 
   await page.setViewportSize({ width: 375, height: 812 })
-  await expect(page.getByRole('banner').getByRole('button', { name: 'Support' })).toBeHidden()
-  await page.getByRole('button', { name: 'Your profile' }).click()
-  await page.getByRole('menuitem', { name: 'Support' }).click()
+  // The left menu is icons on a phone, with Support still at the bottom.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Support' }).click()
   await expect(page.getByRole('dialog', { name: 'Support' })).toBeInViewport()
 })
 
 test('a dealer chats with the team while using the portal, also on a phone', async ({ page }) => {
   await page.goto('/orders')
-  const header = page.getByRole('banner')
-  await header.getByRole('button', { name: 'Chat, 2 unread messages' }).click()
+  const menu = page.getByRole('navigation', { name: 'Main' })
+  await menu.getByRole('button', { name: 'Installer Chat, 2 unread messages' }).click()
   const chat = page.getByRole('dialog', { name: 'Chat' })
   await expect(chat.getByText('Last read')).toBeInViewport()
-  await expect(header.getByRole('button', { name: 'Chat', exact: true })).toBeVisible()
+  await expect(menu.getByRole('button', { name: 'Installer Chat', exact: true })).toBeVisible()
 
   // Smaller, then moved by its handle, but never off the screen.
   const tall = (await chat.boundingBox())!
@@ -642,7 +642,7 @@ test('a dealer chats with the team while using the portal, also on a phone', asy
   const moved = (await chat.boundingBox())!
   expect(moved.height).toBeLessThan(tall.height)
   expect(moved.x).toBeLessThan(tall.x - 150)
-  expect(moved.y).toBeGreaterThanOrEqual((await header.boundingBox())!.height - 6)
+  expect(moved.y).toBeGreaterThanOrEqual(0)
 
   const message = chat.getByRole('textbox', { name: 'Message' })
   await message.fill('Is #104')
@@ -662,9 +662,9 @@ test('a dealer chats with the team while using the portal, also on a phone', asy
   await expect(chat).toBeVisible()
   await chat.getByRole('button', { name: 'Close' }).click()
 
+  // On a phone the left menu is icons, with Chat still at the top.
   await page.setViewportSize({ width: 375, height: 812 })
-  await page.getByRole('button', { name: 'Your profile' }).click()
-  await page.getByRole('menuitem', { name: 'Chat' }).click()
+  await menu.getByRole('button', { name: 'Installer Chat', exact: true }).click()
   await expect(chat.getByRole('log')).toBeVisible()
   expect(await chat.boundingBox()).toEqual({ x: 0, y: 0, width: 375, height: 812 })
 })

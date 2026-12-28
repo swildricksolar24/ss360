@@ -41,3 +41,10 @@ export function CountBadge({ count, warning = false, small = false }: CountBadge
     </Box>
   )
 }
+
+/** A small orange count in the corner of an icon button, e.g. the left menu's Chat. */
+export const CornerBadge = ({ count }: { count: number }) => (
+  <Box component="span" aria-hidden sx={{ position: 'absolute', top: -4, right: -4, display: 'flex' }}>
+    <CountBadge count={count} warning small />
+  </Box>
+)

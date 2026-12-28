@@ -27,18 +27,18 @@ async function open(...ticked: Site[]) {
     await userEvent.click(await screen.findByRole('checkbox', { name: `Select ${siteNumber}` }))
   }
 }
-async function choose(item: string) {
-  await userEvent.click(screen.getByRole('button', { name: /^Actions/ }))
-  await userEvent.click(await screen.findByRole('menuitem', { name: item }))
-}
+/** From the bar over the ticked rows. */
+const choose = (action: string) => userEvent.click(screen.getByRole('button', { name: action }))
+const barGone = () => waitFor(() => expect(screen.queryByText(/ selected$/)).not.toBeInTheDocument())
 
 describe("the Sites list's actions", () => {
-  it('are off until a site is ticked', async () => {
+  it('show once a site is ticked', async () => {
     await open()
-    await userEvent.click(screen.getByRole('button', { name: 'Actions' }))
-    expect(await screen.findByText('Check one or more sites first')).toBeInTheDocument()
     for (const name of ['Update Site Status', 'Delete'])
-      expect(screen.getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true')
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('checkbox', { name: /^Select (?!all)/ })[0])
+    for (const name of ['Update Site Status', 'Delete'])
+      expect(screen.getByRole('button', { name })).toBeEnabled()
   })
 
   it("update several sites' status, with notes", async () => {
@@ -65,7 +65,7 @@ describe("the Sites list's actions", () => {
       `Site ${one.siteNumber} status changed to Lost. Notes: Moved away`,
     )
     // The ticks are gone, so the next action doesn't change them again.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions' })).toBeInTheDocument())
+    await barGone()
   })
 
   it('delete the ticked sites with everything on them, on every page', async () => {
@@ -85,7 +85,7 @@ describe("the Sites list's actions", () => {
     ).toBeInTheDocument()
     await userEvent.click(window.getByRole('button', { name: 'Delete' }))
     expect(await screen.findByText('2 sites deleted.')).toBeInTheDocument()
-    expect(await screen.findByRole('button', { name: 'Actions' })).toBeInTheDocument()
+    await barGone()
 
     expect(await listed()).toHaveLength(sites.length - 2)
     const [{ proposalNumber }] = gone

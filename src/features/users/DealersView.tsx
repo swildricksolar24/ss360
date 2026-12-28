@@ -15,7 +15,7 @@ const columns: Column<Dealer>[] = [
   {
     id: 'number',
     label: 'Dealer ID',
-    width: 92,
+    width: 86,
     render: (d) => (runsIt(d) ? <TableLink to={dealerPath(d.id)}>{d.dealerId}</TableLink> : d.dealerId),
     sortValue: (d) => d.dealerId,
     defaultFrozen: true,
@@ -67,11 +67,10 @@ export function DealersView({ dealers, office }: DealersViewProps) {
         getRowId={(d) => d.id}
         rowLabel={(d) => d.name}
         searchText={(d) => `${d.dealerId} ${d.name} ${d.company} ${d.email}`}
-        searchPlaceholder="Search name, company or email"
         rowLines={2}
         initialSort={{ columnId: 'number', direction: 'asc' }}
         rowActions={{
-          width: 56,
+          width: 46,
           render: (d) => (
             <ActionsMenu
               dots

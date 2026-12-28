@@ -88,7 +88,6 @@ export function ResourcesView({ resources }: { resources: Resource[] }) {
         getRowId={(r) => r.id}
         rowLabel={(r) => r.title}
         searchText={(r) => r.title}
-        searchPlaceholder="Search titles"
         shortSearch
         rowLines={2}
         initialSort={{ columnId: 'uploaded', direction: 'desc' }}

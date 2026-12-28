@@ -112,7 +112,7 @@ export function OrderDashboardView({ data, office, proposalOffice }: OrderDashbo
         <TextField
           size="small"
           type="search"
-          placeholder="Search name, rep, dealer or #"
+          placeholder="Search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           sx={{ maxWidth: layout.dashboardSearchMaxWidth }}

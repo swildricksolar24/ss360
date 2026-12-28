@@ -115,7 +115,7 @@ export function ChatPanel({
           <TextField
             size="small"
             type="search"
-            placeholder="Search chat"
+            placeholder="Search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             onKeyDown={(event) => {

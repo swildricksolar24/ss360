@@ -99,7 +99,7 @@ export function TransferDialog({ accounts, users, onConfirm, onClose }: Transfer
             <MuiTextField
               size="small"
               type="search"
-              placeholder="Search name or role"
+              placeholder="Search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               slotProps={{

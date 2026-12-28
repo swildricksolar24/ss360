@@ -5,6 +5,8 @@ import { accounts } from '../../mocks/data/dealer'
 import { formatDate } from '../../lib/format'
 import { DataTable, type Column } from './DataTable'
 import { SelectFilter } from './Filters'
+import { ListPage } from './ListPage'
+import { dateChoices, type TableFilter } from './tableFilters'
 import { StatusChip } from './StatusChip'
 
 const columns: Column<Account>[] = [
@@ -27,8 +29,35 @@ const columns: Column<Account>[] = [
   { id: 'status', label: 'Status', width: 87, render: (a) => <StatusChip label={a.status} /> },
 ]
 
-function Demo({ rows, tableId }: { rows: Account[]; tableId?: string }) {
+const filterGroups: TableFilter<Account>[] = [
+  { id: 'status', label: 'Status', value: (a) => a.status },
+  { id: 'rep', label: 'Account Rep', value: (a) => a.accountRep },
+  { id: 'modified', label: 'Last Modified', choices: dateChoices((a) => a.lastModified) },
+]
+
+function Demo({ rows, tableId, above }: { rows: Account[]; tableId?: string; above?: boolean }) {
   const [status, setStatus] = useState<'all' | 'Active' | 'Inactive'>('all')
+  if (above) {
+    return (
+      <ListPage title="Accounts">
+        <DataTable
+          tools="above"
+          fillHeight
+          rowOpensLink
+          selectAll
+          filterGroups={filterGroups}
+          label="Accounts"
+          tableId={tableId}
+          columns={columns}
+          rows={rows}
+          getRowId={(a) => a.accountNumber}
+          searchText={(a) => a.name}
+          initialSort={{ columnId: 'modified', direction: 'desc' }}
+          actions={[]}
+        />
+      </ListPage>
+    )
+  }
   return (
     <DataTable
       label="Accounts"
@@ -38,7 +67,6 @@ function Demo({ rows, tableId }: { rows: Account[]; tableId?: string }) {
       rows={rows.filter((a) => status === 'all' || a.status === status)}
       getRowId={(a) => a.accountNumber}
       searchText={(a) => a.name}
-      searchPlaceholder="Search name"
       filters={
         <SelectFilter
           label="Status"
@@ -73,6 +101,20 @@ type Story = StoryObj<typeof meta>
 export const Default: Story = {}
 export const Empty: Story = { args: { rows: [] } }
 export const WithActions: Story = { args: { tableId: 'story' } }
+/**
+ * As on Accounts, Sites and Proposals: search, Filter, Sort and Actions on one line over the table,
+ * the heading and column headings staying put while the rows scroll.
+ */
+export const ToolsAbove: Story = {
+  args: { tableId: 'story-above', above: true },
+  decorators: [
+    (Story) => (
+      <div style={{ height: 640, display: 'flex', flexDirection: 'column' }}>
+        <Story />
+      </div>
+    ),
+  ],
+}
 /** In a narrow space the frozen columns stay put while the rest scroll under them. */
 export const FrozenColumns: Story = {
   args: { tableId: 'story-frozen' },

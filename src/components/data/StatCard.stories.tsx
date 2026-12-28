@@ -17,3 +17,9 @@ type Story = StoryObj<typeof meta>
 export const Filter: Story = {}
 export const Selected: Story = { args: { selected: true } }
 export const Figure: Story = { args: { value: '$12,400.00', label: 'Sales commissions', onClick: undefined } }
+/** With a line under the number about what is in it. */
+export const WithNote: Story = {
+  args: { tone: 'warning', note: 'Oldest accepted Nov 26, 2026' },
+}
+/** Nothing in it. */
+export const Empty: Story = { args: { value: 0, note: 'Nothing waiting' } }

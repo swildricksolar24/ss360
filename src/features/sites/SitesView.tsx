@@ -1,17 +1,16 @@
 import DeleteIcon from '@mui/icons-material/DeleteOutlined'
 import FlagOutlined from '@mui/icons-material/FlagOutlined'
-import Box from '@mui/material/Box'
-import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import type { Site, SiteType } from '../../api/types'
+import type { Site } from '../../api/types'
 import {
   ActionsMenu,
   DataTable,
-  PageHeader,
-  SelectFilter,
+  ListPage,
+  dateChoices,
   StatusChip,
   TableLink,
   type Column,
+  type TableFilter,
 } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { accountPath } from '../../lib/paths'
@@ -48,7 +47,7 @@ const columns: Column<Site>[] = [
   {
     id: 'name',
     label: 'Name',
-    width: 126,
+    width: 118,
     render: (s) => s.name,
     sortValue: (s) => s.name,
     defaultFrozen: true,
@@ -67,7 +66,7 @@ const columns: Column<Site>[] = [
     render: (s) => s.accountRep,
     sortValue: (s) => s.accountRep,
   },
-  { id: 'type', label: 'Type', width: 115, render: (s) => s.type, sortValue: (s) => s.type },
+  { id: 'type', label: 'Type', width: 107, render: (s) => s.type, sortValue: (s) => s.type },
   {
     id: 'modified',
     label: 'Last Modified',
@@ -84,12 +83,13 @@ const columns: Column<Site>[] = [
   },
 ]
 
-type TypeFilter = 'all' | SiteType
-const typeOptions = [
-  { value: 'all', label: 'All' },
-  { value: 'Residential', label: 'Residential' },
-  { value: 'Commercial', label: 'Commercial' },
-] as const
+/** The Filter box's groups, as in House Cue. */
+const filterGroups: TableFilter<Site>[] = [
+  { id: 'status', label: 'Site Status', value: (s) => s.siteStatus },
+  { id: 'type', label: 'Type', value: (s) => s.type },
+  { id: 'rep', label: 'Account Rep', value: (s) => s.accountRep },
+  { id: 'modified', label: 'Last Modified', choices: dateChoices((s) => s.lastModified) },
+]
 
 /** Live's order for the office, with its short words for the type. */
 const officeColumns: Column<Site>[] = (
@@ -114,13 +114,15 @@ export interface SitesViewProps {
 /** Every install site, across all accounts. */
 export function SitesView({ sites, editor, forOffice = false, selected, onSelectedChange }: SitesViewProps) {
   const navigate = useNavigate()
-  const [type, setType] = useState<TypeFilter>('all')
-  const rows = sites.filter((s) => type === 'all' || s.type === type)
   const ticked = sites.filter((s) => selected.has(s.siteNumber))
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <PageHeader title="Sites" count={sites.length} />
+    <ListPage title="Sites">
       <DataTable
+        tools="above"
+        fillHeight
+        filterGroups={filterGroups}
+        rowOpensLink
+        selectAll
         label="Sites"
         columns={forOffice ? officeColumns : columns}
         selected={selected}
@@ -139,7 +141,6 @@ export function SitesView({ sites, editor, forOffice = false, selected, onSelect
             disabled: ticked.length === 0,
           },
         ]}
-        actionsHint={ticked.length === 0 ? 'Check one or more sites first' : undefined}
         rowActions={
           forOffice
             ? {
@@ -161,18 +162,13 @@ export function SitesView({ sites, editor, forOffice = false, selected, onSelect
               }
             : undefined
         }
-        rows={rows}
-        allRows={sites}
+        rows={sites}
         tableId={forOffice ? 'office-sites' : 'sites'}
         getRowId={(s) => s.siteNumber}
         searchText={(s) => `${s.siteNumber} ${s.name} ${s.address} ${s.accountRep}`}
-        searchPlaceholder="Search name, address or #"
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
-        filters={<SelectFilter label="Type" value={type} options={typeOptions} onChange={setType} />}
-        filtersActive={type !== 'all'}
-        onClearFilters={() => setType('all')}
       />
-    </Box>
+    </ListPage>
   )
 }

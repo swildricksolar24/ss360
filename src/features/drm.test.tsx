@@ -29,17 +29,17 @@ const pending = orders.filter((o) => o.orderStatus === 'Pending Submission')
 beforeEach(() => rememberUser('sam.whitaker@example.com'))
 
 describe('what a DRM can open', () => {
-  it('is picked from the helper menu, and has its own menu', async () => {
+  it('is picked from the profile menu, and has its own menu', async () => {
     rememberUser('dana.dealer@example.com')
     renderRoute('/dashboard')
-    await press('Sign in as')
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Sam Whitaker · DRM/ }))
-    await press('Sign in')
+    await press('Your profile')
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: /Sam Whitaker/ }))
     await screen.findByRole('button', { name: /Documents not sent/ })
     const nav = within(screen.getByRole('navigation', { name: 'Main' }))
-    expect(nav.getAllByRole('link').map((l) => l.textContent)).toEqual([
+    // As on live, no Settings. Icons are named by aria-label.
+    expect(nav.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual([
       'Dashboard',
-      'Chat',
+      'Installer Chat',
       'Accounts',
       'Sites',
       'Proposals',

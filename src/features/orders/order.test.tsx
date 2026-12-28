@@ -100,6 +100,12 @@ describe('Order page', () => {
     await heading(approved)
     for (const { title } of orderPhases)
       expect(screen.getByRole('region', { name: title })).toBeInTheDocument()
+    // A timeline of the four phases above them, with the one under way marked.
+    const steps = within(screen.getByRole('list', { name: 'Order progress' })).getAllByRole('listitem')
+    expect(steps.map((s) => s.textContent)).toEqual(
+      orderPhases.map((p) => expect.stringContaining(p.title) as unknown as string),
+    )
+    expect(steps.filter((s) => s.getAttribute('aria-current') === 'step').length).toBeLessThanOrEqual(1)
     const task = screen.getByRole('button', { name: /^Sales Order/ })
     expect(task).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(task)

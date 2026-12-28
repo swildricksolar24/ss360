@@ -60,7 +60,6 @@ export function UsersTable({ users, onEdit }: UsersTableProps) {
       getRowId={(u) => u.id}
       rowLabel={(u) => u.name}
       searchText={(u) => `${u.name} ${u.email} ${u.role}`}
-      searchPlaceholder="Search name or email"
       shortSearch
       rowLines={2}
       initialSort={{ columnId: 'name', direction: 'asc' }}

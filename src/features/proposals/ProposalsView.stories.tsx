@@ -1,11 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { userEvent, within } from 'storybook/test'
 import { proposals } from '../../mocks/data/dealer'
 import { withRouter } from '../../test/withRouter'
 import { ProposalsView } from './ProposalsView'
 
-/** Proposals list with status and date filters (live: /proposalList). Sample data is made up. */
+/** Proposals list with search, Filter and Sort over it (live: /proposalList). Sample data is made up. */
 const meta = {
   title: 'Pages/Dealer/Proposals',
   component: ProposalsView,
@@ -31,7 +30,7 @@ const meta = {
 
 export default meta
 export const Default: StoryObj<typeof meta> = {}
-/** The "Actions" button with two proposals ticked. */
+/** The bar over the list, with two proposals ticked. */
 export const ActionsForSeveral: StoryObj<typeof meta> = {
   args: {
     selected: new Set(
@@ -40,8 +39,5 @@ export const ActionsForSeveral: StoryObj<typeof meta> = {
         .slice(0, 2)
         .map((p) => p.proposalNumber),
     ),
-  },
-  play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions (2)' }))
   },
 }

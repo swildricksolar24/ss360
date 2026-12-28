@@ -167,7 +167,6 @@ export function OrdersView({ orders, drm }: OrdersViewProps) {
 const shared = {
   getRowId: (o: Order) => o.proposalNumber,
   searchText: (o: Order) => `${o.name} ${o.proposalNumber} ${o.accountRep}`,
-  searchPlaceholder: 'Search name or #',
   rowLines: 2,
 } as const
 

@@ -22,7 +22,7 @@ export interface ProposalListProps {
   onSelectedChange: (selected: ReadonlySet<string>) => void
 }
 
-/** Hide and Show in the "Actions" button, for all the ticked proposals at once. */
+/** Hide and Show in the bar over the ticked proposals, for all of them at once. */
 export function hideActions({ proposals, selected, onHide }: ProposalListProps): {
   actions: TableAction[]
   actionsHint?: string
@@ -46,13 +46,11 @@ export function hideActions({ proposals, selected, onHide }: ProposalListProps):
       },
     ],
     actionsHint:
-      ticked.length === 0
-        ? 'Check one or more proposals first'
-        : hidden > 0 && hidden < ticked.length
-          ? 'Some of these are already hidden'
-          : accepted
-            ? "Accepted proposals can't be hidden"
-            : undefined,
+      hidden > 0 && hidden < ticked.length
+        ? 'Some of these are already hidden'
+        : accepted
+          ? "Accepted proposals can't be hidden"
+          : undefined,
   }
 }
 
@@ -67,7 +65,7 @@ function messageFor({ proposals, hidden, failed }: Result) {
   const which = several ? `${proposals.length} proposals` : `Proposal ${proposals[0].proposalNumber}`
   if (failed)
     return `Couldn't ${hidden ? 'hide' : 'show'} the ${several ? 'proposals' : 'proposal'}. Check your connection and try again.`
-  if (hidden) return `${which} hidden. Find ${several ? 'them' : 'it'} under Status: Hidden.`
+  if (hidden) return `${which} hidden. To see ${several ? 'them' : 'it'}, pick Hidden in Filter.`
   return `${which} ${several ? 'are' : 'is'} back in the list.`
 }
 

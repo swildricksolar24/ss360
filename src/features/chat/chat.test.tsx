@@ -11,10 +11,11 @@ import { ChatComposer } from './ChatComposer'
 import { emptyDraft } from './message'
 import type { VoiceRecording } from './voice'
 
-const chatButton = (name: string | RegExp = /^Chat/) => screen.findByRole('button', { name })
+/** The left menu's Installer Chat button, by the rest of its name, e.g. ", 2 unread messages". */
+const chatButton = (rest = '') => screen.findByRole('button', { name: `Installer Chat${rest}` })
 const openChat = async () => {
   renderRoute('/orders')
-  await userEvent.click(await chatButton('Chat, 2 unread messages'))
+  await userEvent.click(await chatButton(', 2 unread messages'))
   const chat = await screen.findByRole('dialog', { name: 'Chat' })
   await within(chat).findByRole('log')
   return chat
@@ -45,10 +46,10 @@ describe('Chat', () => {
     const chat = await openChat()
     expect(within(chat).getByText('Last read')).toBeInTheDocument()
     expect(box()).toHaveFocus()
-    expect(await chatButton('Chat')).toHaveAttribute('aria-expanded', 'true')
+    expect(await chatButton()).toHaveAttribute('aria-expanded', 'true')
     await userEvent.keyboard('{Escape}')
     expect(chat).not.toBeInTheDocument()
-    expect(await chatButton('Chat')).toHaveFocus()
+    expect(await chatButton()).toHaveFocus()
   })
 
   it('opens from the Support panel', async () => {
@@ -139,9 +140,9 @@ describe('Chat', () => {
 
   it('stays unread when marked so', async () => {
     await openChat()
-    await chatButton('Chat')
+    await chatButton()
     await choose(/^The new layout/, 'Mark as Unread')
-    expect(await chatButton('Chat, 3 unread messages')).toBeInTheDocument()
+    expect(await chatButton(', 3 unread messages')).toBeInTheDocument()
     expect(messageWith(/^The new layout/).previousElementSibling).toHaveTextContent('Last read')
   })
 
@@ -188,9 +189,9 @@ describe('Chat', () => {
   it('keeps what was being written while it is closed', async () => {
     await openChat()
     await userEvent.type(box(), 'Half written')
-    await userEvent.click(await chatButton('Chat'))
+    await userEvent.click(await chatButton())
     expect(screen.queryByRole('dialog', { name: 'Chat' })).not.toBeInTheDocument()
-    await userEvent.click(await chatButton('Chat'))
+    await userEvent.click(await chatButton())
     await screen.findByRole('log')
     expect(box()).toHaveValue('Half written')
   })
@@ -215,7 +216,7 @@ describe("A site's own chat", () => {
     expect(box()).not.toHaveFocus()
     expect(await menuLink('Chats')).toHaveAttribute('aria-current', 'page')
     // The general chat is another one.
-    expect(await chatButton('Chat, 2 unread messages')).toBeInTheDocument()
+    expect(await chatButton(', 2 unread messages')).toBeInTheDocument()
   })
 
   it('follows the address picker, and keeps what was being written for each site', async () => {

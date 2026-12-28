@@ -2,10 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderRoute } from '../../test/renderRoute'
+import { sampleAccounts } from '../auth/sampleAccounts'
+import { signedInUser } from '../auth/signedInUser'
 
 const openMenu = async () => {
-  const bar = await screen.findByRole('banner')
-  await userEvent.click(within(bar).getByRole('button', { name: 'Your profile' }))
+  const menu = await screen.findByRole('navigation', { name: 'Main' })
+  await userEvent.click(within(menu).getByRole('button', { name: 'Your profile' }))
   return screen.findByRole('menu', { name: 'Your profile' })
 }
 const pick = async (name: string) => {
@@ -14,16 +16,18 @@ const pick = async (name: string) => {
 }
 
 describe('profile menu', () => {
-  it('is last in the top bar, with the same choices as the live portal', async () => {
+  it('is a card under the logo, with the same choices as the live portal', async () => {
     renderRoute('/orders')
-    const buttons = within(await screen.findByRole('banner')).getAllByRole('button')
-    expect(buttons.at(-1)).toHaveAccessibleName('Your profile')
+    const card = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', {
+      name: 'Your profile',
+    })
+    expect(card).toHaveTextContent('Dana DealerDealer')
     const menu = await openMenu()
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((i) => i.textContent),
-    ).toEqual(['Settings', 'Support', 'Software Update', 'Sign Out'])
+    ).toEqual(['Support', 'Settings', 'Dark Mode', 'Software Update', 'Sign Out'])
     expect(screen.getByText('dana.dealer@example.com')).toBeInTheDocument()
   })
 
@@ -33,11 +37,38 @@ describe('profile menu', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'secret')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await userEvent.click(await screen.findByRole('link', { name: 'Orders' }))
-    await openMenu()
-    expect(screen.getByText('pat@example.com')).toBeInTheDocument()
-    expect(screen.queryByText('Dana Dealer')).not.toBeInTheDocument()
+    // No name to show, so the card and the menu both show the email.
+    expect(screen.getByRole('button', { name: 'Your profile' })).toHaveTextContent('pat@example.com')
+    const menu = await openMenu()
+    expect(menu.parentElement).toHaveTextContent('pat@example.com')
+    // Not one of the sample profiles, so none of them is ticked.
+    expect(screen.getByRole('menuitemradio', { name: /Dana Dealer/ })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sign Out' }))
     expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('switches straight to another sample profile, as House Cue does', async () => {
+    const { router } = renderRoute('/orders')
+    await openMenu()
+    for (const { name, role } of sampleAccounts)
+      expect(screen.getByRole('menuitemradio', { name: new RegExp(name) })).toHaveTextContent(role)
+    expect(screen.getByRole('menuitemradio', { name: /Dana Dealer/ })).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /Olive Porter/ }))
+    expect(await screen.findByRole('button', { name: /Orders Pending Review/ })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/dashboard')
+    expect(signedInUser().role).toBe('Order Processor Admin')
+    expect(screen.getByRole('button', { name: 'Your profile' })).toHaveTextContent('Olive Porter')
+  })
+
+  it('switches between light and dark mode', async () => {
+    renderRoute('/orders')
+    await pick('Dark Mode')
+    await waitFor(() => expect(document.documentElement).toHaveClass('dark'))
+    await pick('Light Mode')
+    await waitFor(() => expect(document.documentElement).not.toHaveClass('dark'))
   })
 
   it('opens the release notes, and returns to the button', async () => {

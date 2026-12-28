@@ -23,8 +23,8 @@ async function fromMenu(of: string, item: string) {
 const search = async (text: string) => userEvent.type(await screen.findByRole('searchbox'), text)
 
 describe('who is signed in', () => {
-  it('can be picked from the helper menu, dealer or office', async () => {
-    const { router } = renderRoute('/dashboard')
+  it('can be picked on the login page, dealer or office', async () => {
+    const { router } = renderRoute('/login')
     await press('Sign in as')
     await screen.findAllByRole('menuitem')
     for (const { name, role } of sampleAccounts)
@@ -41,19 +41,36 @@ describe('who is signed in', () => {
     asOffice()
     renderRoute('/dashboard')
     const nav = within(screen.getByRole('navigation', { name: 'Main' }))
-    expect(nav.getAllByRole('link').map((l) => l.textContent)).toEqual([
+    // Its work comes first: Pipeline, then Customer. Icons are named by aria-label.
+    expect(nav.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual([
       'Dashboard',
-      'Chat',
+      'Installer Chat',
       'Request',
       'Orders',
+      'Sales',
       'Accounts',
       'Sites',
       'Proposals',
-      'Sales',
       'Reports',
       'Resources',
       'Users',
+      'Settings',
     ])
+  })
+
+  it('counts orders waiting for review and requests nobody has started', async () => {
+    asOffice()
+    renderRoute('/dashboard')
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }))
+    await waitFor(() =>
+      expect(nav.getByRole('link', { name: 'Orders' })).toHaveAccessibleDescription(
+        /^\d+ orders? waiting for review$/,
+      ),
+    )
+    const fresh = designRequests().filter((r) => r.request.status === 'New').length
+    expect(nav.getByRole('link', { name: 'Request' })).toHaveAccessibleDescription(
+      `${fresh} new ${fresh === 1 ? 'request' : 'requests'}`,
+    )
   })
 
   it.each(['/chat', '/requests'])("sends the dealer home from the office's %s", async (path) => {
