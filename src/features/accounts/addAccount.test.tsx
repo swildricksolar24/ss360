@@ -67,100 +67,142 @@ describe('what is checked and saved', () => {
   })
 })
 
-async function openForm(path = '/accounts') {
+async function openPage(path = '/accounts') {
   renderRoute(path)
-  const button = await screen.findByRole('button', { name: 'Add Account' })
-  await userEvent.click(button)
-  const form = within(await screen.findByRole('dialog', { name: 'Add New Account' }))
+  await userEvent.click(await screen.findByRole('link', { name: 'Add Account' }))
+  await screen.findByRole('heading', { level: 1, name: 'Add Account' })
   const type = async (label: RegExp, text: string) => {
-    await userEvent.click(form.getByRole('textbox', { name: label }))
+    await userEvent.click(screen.getByRole('textbox', { name: label }))
     await userEvent.paste(text)
   }
-  return {
-    ...form,
-    button,
-    type,
-    press: (name: string) => userEvent.click(form.getByRole('button', { name })),
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+  const pick = async (label: RegExp, option: string) => {
+    await userEvent.click(screen.getByRole('combobox', { name: label }))
+    await userEvent.click(await screen.findByRole('option', { name: option }))
   }
+  return { type, press, pick }
 }
-async function fillIn(form: Awaited<ReturnType<typeof openForm>>) {
-  await form.type(/^Legal Name/, 'Pat Sample')
-  await form.type(/^Email/, 'pat.sample@example.com')
+type Page = Awaited<ReturnType<typeof openPage>>
+
+async function fillCustomer(page: Page) {
+  await page.type(/^Legal Name/, 'Pat Sample')
+  await page.type(/^Email/, 'pat.sample@example.com')
 }
+const onStep = (name: string) =>
+  expect(screen.getByRole('heading', { level: 2, name: new RegExp(`: ${name}$`) })).toBeInTheDocument()
 
-describe('the Add Account window', () => {
-  it('Add Site Later adds the account to the list, and its page asks for a site', async () => {
-    const form = await openForm()
-    await fillIn(form)
-    await form.press('Add Site Later')
-    expect(await screen.findByText('Pat Sample was added, without a site.')).toBeInTheDocument()
-    expect(screen.getByRole('row', { name: /Pat Sample/ })).toHaveTextContent('Self-generated')
-    await waitFor(() => expect(form.button).toHaveFocus())
+describe('the Add Account page', () => {
+  it('goes from Customer to Site to Review, and opens the new account with its site', async () => {
+    const page = await openPage('/dashboard')
+    await fillCustomer(page)
+    await page.press('Next')
+    onStep('Site')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2 })).toHaveFocus())
+    await page.type(/^Address/, '410 Palo Verde Ln')
+    await page.type(/^City/, 'Tempe')
+    await page.pick(/^State/, 'Arizona')
+    await page.type(/^Zip/, '85282')
+    await page.pick(/^Rate Plan/, 'Basic (sample)')
+    await page.press('Next')
 
-    await userEvent.click(screen.getByRole('link', { name: 'Open account' }))
+    onStep('Review')
+    const customer = within(screen.getByRole('region', { name: 'Customer' }))
+    expect(customer.getByText('pat.sample@example.com')).toBeInTheDocument()
+    const site = within(screen.getByRole('region', { name: 'Site' }))
+    expect(site.getByText('410 Palo Verde Ln, Tempe, Arizona 85282')).toBeInTheDocument()
+    await page.press('Create Account')
+
     expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
+    expect(screen.getByText('Pat Sample was added, with a site.')).toBeInTheDocument()
+    expect(screen.getAllByText(/410 Palo Verde Ln/).length).toBeGreaterThan(0)
+  })
+
+  it('adds the site later, keeps the notes as the first note, and takes another rep', async () => {
+    const page = await openPage()
+    await fillCustomer(page)
+    await userEvent.click(screen.getByRole('combobox', { name: /^Account Rep/ }))
+    const options = await screen.findAllByRole('option')
+    const rep = options.find((o) => o.getAttribute('aria-selected') !== 'true')!.textContent!
+    await userEvent.click(options.find((o) => o.textContent === rep)!)
+    await page.type(/^Notes/, 'Wants a quote before summer.')
+    await page.press('Next')
+    await userEvent.click(screen.getByRole('radio', { name: /^Later/ }))
+    expect(screen.queryByRole('textbox', { name: /^Address/ })).not.toBeInTheDocument()
+    await page.press('Next')
+
+    const site = within(screen.getByRole('region', { name: 'Site' }))
+    expect(site.getByText('Added later, from the account page.')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Customer' })).getByText(rep)).toBeInTheDocument()
+    // Edit goes back to the step, with the answers kept.
+    await userEvent.click(screen.getByRole('button', { name: 'Edit customer' }))
+    onStep('Customer')
+    expect(screen.getByRole('textbox', { name: /^Legal Name/ })).toHaveValue('Pat Sample')
+    await userEvent.click(screen.getByRole('tab', { name: 'Review' }))
+    await page.press('Create Account')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
+    expect(screen.getByText('Pat Sample was added, without a site.')).toBeInTheDocument()
     expect(screen.getByText('No sites yet.')).toBeInTheDocument()
-    const step = screen.getByRole('heading', { level: 3, name: 'Add a site' })
-    const region = within(step.closest('section')!)
-    await userEvent.click(region.getByRole('button', { name: 'Add Site' }))
-    expect(await screen.findByRole('dialog', { name: 'Add New Site' })).toBeInTheDocument()
-    await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await userEvent.click(accountLink('Activity Log'))
-    expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent('Account created')
-    await userEvent.click(accountLink('Chats'))
-    expect(screen.getByText(/^No sites yet. Each site has its own chat/)).toBeInTheDocument()
+    expect(screen.getByText(rep)).toBeInTheDocument()
+    await userEvent.click(accountLink('Notes'))
+    expect(await screen.findByRole('table', { name: 'Notes' })).toHaveTextContent(
+      'Wants a quote before summer.',
+    )
   })
 
-  it('Add Site saves the account, then goes on to the site form', async () => {
-    const form = await openForm('/dashboard')
-    await fillIn(form)
-    await form.press('Add Site')
-    const site = within(await screen.findByRole('dialog', { name: 'Add New Site' }))
-    expect(site.getByText(/^Pat Sample · Account C\d+$/)).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'Add New Account' })).not.toBeInTheDocument()
-    await userEvent.click(site.getByRole('button', { name: 'Cancel' }))
-    expect(await screen.findByText('Pat Sample was added, without a site.')).toBeInTheDocument()
-    await waitFor(() => expect(form.button).toHaveFocus())
+  it("marks what is missing and stays on the step until it's fixed", async () => {
+    const page = await openPage()
+    expect(screen.getByRole('tab', { name: 'Site' })).toBeDisabled()
+    await page.press('Next')
+    expect(await screen.findByText("Enter the customer's full legal name")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /^Legal Name/ })).toHaveFocus())
+    onStep('Customer')
   })
 
-  it('marks what is missing, from either button', async () => {
-    const form = await openForm()
-    await form.press('Add Site Later')
-    expect(await form.findByText("Enter the customer's full legal name")).toBeInTheDocument()
-    await waitFor(() => expect(form.getByRole('textbox', { name: /^Legal Name/ })).toHaveFocus())
+  it('warns when the email or a phone is already on an account', async () => {
+    const page = await openPage()
+    const [existing] = (await import('../../mocks/data/dealer')).accounts
+    await page.type(/^Email/, existing.email)
+    const warning = await screen.findByRole('alert')
+    expect(warning).toHaveTextContent(`${existing.name} (account ${existing.accountNumber}) has this email`)
+    expect(within(warning).getByRole('link', { name: 'Open account' })).toHaveAttribute(
+      'href',
+      `/accounts/${existing.accountNumber}/details`,
+    )
   })
 
   it('takes several phones, and moves primary when that one is removed', async () => {
-    const form = await openForm()
-    expect(form.queryByRole('radio', { name: 'Primary' })).not.toBeInTheDocument()
-    await form.press('Add another phone')
-    const second = within(form.getByRole('group', { name: 'Phone 2' }))
+    const page = await openPage()
+    expect(screen.queryByRole('radio', { name: 'Primary' })).not.toBeInTheDocument()
+    await page.press('Add another phone')
+    const second = within(screen.getByRole('group', { name: 'Phone 2' }))
     expect(second.getByRole('combobox', { name: /^Phone Type/ })).toHaveTextContent('Cell 2')
     await userEvent.click(second.getByRole('radio', { name: 'Primary' }))
-    await form.press('Remove phone 2')
-    await form.press('Add another phone')
-    const first = within(form.getByRole('group', { name: 'Phone 1' }))
+    await page.press('Remove phone 2')
+    await page.press('Add another phone')
+    const first = within(screen.getByRole('group', { name: 'Phone 1' }))
     expect(first.getByRole('radio', { name: 'Primary' })).toBeChecked()
   })
 
   it('asks who referred them, from a list or by typing a new name', async () => {
-    const form = await openForm()
-    await userEvent.click(form.getByRole('combobox', { name: /^Source/ }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Referral' }))
-    const who = await form.findByRole('combobox', { name: /^Referred By/ })
+    const page = await openPage()
+    await page.pick(/^Source/, 'Referral')
+    const who = await screen.findByRole('combobox', { name: /^Referred By/ })
     await userEvent.click(who)
     await userEvent.paste('Someone New')
     expect(who).toHaveValue('Someone New')
   })
 
-  it('keeps the answers when saving fails, with both buttons still named', async () => {
+  it('keeps the answers when saving fails', async () => {
     server.use(http.post('/api/accounts', () => new HttpResponse(null, { status: 500 })))
-    const form = await openForm()
-    await fillIn(form)
-    await form.press('Add Site Later')
-    expect(await form.findByText(/Couldn't add the account/)).toBeInTheDocument()
-    expect(form.getByRole('button', { name: 'Add Site' })).toBeEnabled()
-    expect(form.getByRole('textbox', { name: /^Legal Name/ })).toHaveValue('Pat Sample')
+    const page = await openPage()
+    await fillCustomer(page)
+    await page.press('Next')
+    await userEvent.click(screen.getByRole('radio', { name: /^Later/ }))
+    await page.press('Next')
+    await page.press('Create Account')
+    expect(await screen.findByText(/Couldn't add the account/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Create Account' })).toBeEnabled()
+    onStep('Review')
   })
 })

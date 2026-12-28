@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { DesignRequest, DesignRequestDetail } from '../../api/types'
+import type { DesignRequest, DesignRequestDetail, MyRequest } from '../../api/types'
 import { processesOrders } from '../../features/auth/sampleAccounts'
 import { signedInUser } from '../../features/auth/signedInUser'
 import { dealershipOf } from '../data/dealerships'
@@ -40,8 +40,27 @@ export const requestHandlers = [
   http.get('/api/design-requests', () =>
     forOffice() ? HttpResponse.json(designRequests().map((r) => r.request)) : answer(403),
   ),
+  // A dealer's own: findSite only knows the sites the person signed in may see.
+  http.get('/api/my-requests', () =>
+    HttpResponse.json(
+      designRequests().flatMap(({ request, form }) => {
+        const site = findSite(form.siteNumber)
+        const account = site && findAccount(site.accountNumber)
+        if (!site || !account) return []
+        return [
+          {
+            ...request,
+            siteNumber: site.siteNumber,
+            accountNumber: account.accountNumber,
+            customer: account.name,
+            address: site.address,
+          } satisfies MyRequest,
+        ]
+      }),
+    ),
+  ),
+  // The office sees any request, and a dealer their own (others' sites aren't found: 404).
   http.get('/api/design-requests/:requestNumber', ({ params }) => {
-    if (!forOffice()) return answer(403)
     const kept = findDesignRequest(params.requestNumber)
     const site = kept && findSite(kept.form.siteNumber)
     const account = site && findAccount(site.accountNumber)

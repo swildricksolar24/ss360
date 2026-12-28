@@ -236,7 +236,7 @@ function makeAccount(added: NewAccount): Account {
     name,
     email,
     phone: phones.find((p) => p.primary)?.number ?? '',
-    accountRep: author(),
+    accountRep: added.accountRep || author(),
     source,
     siteCount: 0,
     company,

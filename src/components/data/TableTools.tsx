@@ -12,6 +12,7 @@ import Chip from '@mui/material/Chip'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import Popover from '@mui/material/Popover'
+import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
@@ -19,13 +20,16 @@ import { layout, radius, size, textStyle } from '../../theme'
 import {
   applyFilters,
   choiceOf,
+  customRangeLabel,
   filtersInUse,
   isChoice,
   noFilters,
   pickValue,
+  rangeOf,
   type FilterState,
   type TableFilter,
 } from './tableFilters'
+import { inRange } from './dateRange'
 
 /*
  * The tools over a table, from House Cue: a Filter button and a Sort button, each opening a small
@@ -273,13 +277,28 @@ export function FilterTool<T>({ label, filters, rows, state, onChange, compact }
           {filters.map((f) => {
             // Counted with the other filters applied, so each number is what picking it would show.
             const pool = applyFilters(rows, filters, state, f.id)
+            const customOn =
+              isChoice(f) && f.customRange !== undefined && choiceOf(f, state) === f.choices.length
             const chips = isChoice(f)
-              ? f.choices.map((c, i) => ({
-                  label: c.label,
-                  on: choiceOf(f, state) === i,
-                  count: pool.filter(c.test).length,
-                  toggle: () => onChange({ ...state, choices: { ...state.choices, [f.id]: i } }),
-                }))
+              ? [
+                  ...f.choices.map((c, i) => ({
+                    label: c.label,
+                    on: choiceOf(f, state) === i,
+                    count: pool.filter(c.test).length,
+                    toggle: () => onChange({ ...state, choices: { ...state.choices, [f.id]: i } }),
+                  })),
+                  ...(f.customRange
+                    ? [
+                        {
+                          label: customRangeLabel,
+                          on: customOn,
+                          count: pool.filter((r) => inRange(f.customRange!(r), rangeOf(f, state))).length,
+                          toggle: () =>
+                            onChange({ ...state, choices: { ...state.choices, [f.id]: f.choices.length } }),
+                        },
+                      ]
+                    : []),
+                ]
               : [...new Set([...rows.map((r) => pickValue(f, r)), ...(state.picks[f.id] ?? [])])]
                   .filter((v): v is string => v !== null && v !== f.heldBack)
                   .sort()
@@ -302,11 +321,41 @@ export function FilterTool<T>({ label, filters, rows, state, onChange, compact }
                     }
                   })
             return (
-              <ChipGroup key={f.id} id={`${id}-${f.id}`} label={f.label}>
-                {chips.map((c) => (
-                  <ChoiceChip key={c.label} label={c.label} count={c.count} on={c.on} onClick={c.toggle} />
-                ))}
-              </ChipGroup>
+              <Box key={f.id} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <ChipGroup id={`${id}-${f.id}`} label={f.label}>
+                  {chips.map((c) => (
+                    <ChoiceChip key={c.label} label={c.label} count={c.count} on={c.on} onClick={c.toggle} />
+                  ))}
+                </ChipGroup>
+                {customOn && isChoice(f) && (
+                  <Box
+                    role="group"
+                    aria-label={`${f.label}, ${customRangeLabel.toLowerCase()}`}
+                    sx={{ display: 'flex', gap: 1 }}
+                  >
+                    {(['from', 'to'] as const).map((end) => (
+                      <TextField
+                        key={end}
+                        type="date"
+                        size="small"
+                        label={end === 'from' ? 'From' : 'To'}
+                        value={rangeOf(f, state)[end]}
+                        onChange={(e) =>
+                          onChange({
+                            ...state,
+                            ranges: {
+                              ...state.ranges,
+                              [f.id]: { ...rangeOf(f, state), [end]: e.target.value },
+                            },
+                          })
+                        }
+                        slotProps={{ inputLabel: { shrink: true } }}
+                        sx={{ flex: 1, minWidth: 0 }}
+                      />
+                    ))}
+                  </Box>
+                )}
+              </Box>
             )
           })}
         </Box>

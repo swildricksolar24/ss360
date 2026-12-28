@@ -4,6 +4,7 @@ import { PlaceholderPage } from '../components/PlaceholderPage'
 import { AccountPage } from '../features/accounts/AccountPage'
 import { EditDetailsRedirect } from '../features/accounts/EditDetailsRedirect'
 import { AccountsPage } from '../features/accounts/AccountsPage'
+import { NewAccountPage } from '../features/accounts/NewAccountPage'
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage'
 import { LoginPage } from '../features/auth/LoginPage'
 import { RegisterPage } from '../features/auth/RegisterPage'
@@ -16,7 +17,7 @@ import { NewProposalPage } from '../features/proposals/NewProposalPage'
 import { EditProposalPage, SavedProposalPage } from '../features/proposals/SavedProposalPage'
 import { ProposalsPage } from '../features/proposals/ProposalsPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
-import { RequestsPage } from '../features/requests/RequestsPage'
+import { RequestsSection } from '../features/requests/RequestsSection'
 import { ResourcesPage } from '../features/resources/ResourcesPage'
 import { SalesPage } from '../features/sales/SalesPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
@@ -32,7 +33,7 @@ import { SectionPage } from './SectionPage'
 const pages: Record<SectionId, ReactNode> = {
   dashboard: <DashboardPage />,
   chat: <ChatPage />,
-  requests: <RequestsPage />,
+  requests: <RequestsSection />,
   accounts: <AccountsPage />,
   sites: <SitesPage />,
   proposals: <ProposalsPage />,
@@ -64,6 +65,14 @@ export const routes: RouteObject[] = [
             path: s.path.slice(1),
             element: <SectionPage section={s.id}>{pages[s.id]}</SectionPage>,
           })),
+          {
+            path: 'accounts/new',
+            element: (
+              <SectionPage section="accounts">
+                <NewAccountPage />
+              </SectionPage>
+            ),
+          },
           { path: 'accounts/:accountNumber/:tab?', element: <AccountPage /> },
           { path: 'accounts/:accountNumber/details/edit', element: <EditDetailsRedirect /> },
           { path: 'accounts/:accountNumber/proposals/new', element: <NewProposalPage /> },

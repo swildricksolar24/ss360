@@ -60,6 +60,8 @@ export interface RoleMenu {
   /** Icons in the row above the logo: Dashboard, and Chat for those with a Chat page. */
   top: SectionId[]
   groups: SectionGroup[]
+  /** Menu names for this role only, e.g. the dealer's "Requests" (the office's is live's "Request"). */
+  labels?: Partial<Record<SectionId, string>>
 }
 
 const tools: SectionGroup = { heading: 'Tools', ids: ['reports', 'resources'] }
@@ -74,11 +76,12 @@ const menus: Record<Role, RoleMenu> = {
   Dealer: {
     top: ['dashboard'],
     groups: [
-      { heading: 'Customer', ids: ['accounts', 'sites', 'proposals'] },
+      { heading: 'Customer', ids: ['accounts', 'sites', 'proposals', 'requests'] },
       { heading: 'Pipeline', ids: ['orders', 'sales'] },
       tools,
       team,
     ],
+    labels: { requests: 'Requests' },
   },
   'Order Processor Admin': {
     top: ['dashboard', 'chat'],
@@ -103,10 +106,14 @@ const menus: Record<Role, RoleMenu> = {
 const section = (id: SectionId) => sections.find((s) => s.id === id)!
 
 /** A role's left menu, with each section filled in. */
-export const menuFor = (role: Role) => ({
-  top: menus[role].top.map(section),
-  groups: menus[role].groups.map((g) => ({ heading: g.heading, sections: g.ids.map(section) })),
-})
+export const menuFor = (role: Role) => {
+  const { top, groups, labels = {} } = menus[role]
+  const named = (id: SectionId) => ({ ...section(id), menuLabel: labels[id] ?? section(id).menuLabel })
+  return {
+    top: top.map(named),
+    groups: groups.map((g) => ({ heading: g.heading, sections: g.ids.map(named) })),
+  }
+}
 
 /** Every section a role can open, in the menu's order: the top icons, then each group. */
 export const sectionsFor = (role: Role): Section[] =>

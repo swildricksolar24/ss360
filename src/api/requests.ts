@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiPost } from './client'
-import type { DesignRequest, DesignRequestDetail, NewDesignRequest, NewSurveyRequest } from './types'
+import type {
+  DesignRequest,
+  DesignRequestDetail,
+  MyRequest,
+  NewDesignRequest,
+  NewSurveyRequest,
+} from './types'
 
 export const designRequestKeys = { all: ['design-requests'] as const }
 
@@ -13,7 +19,15 @@ export function useDesignRequests(enabled = true) {
   })
 }
 
-/** One request with who sent it and what they asked for. */
+/** The requests the signed-in dealer has sent, about their own sites. */
+export function useMyRequests() {
+  return useQuery({
+    queryKey: [...designRequestKeys.all, 'mine'],
+    queryFn: () => apiGet<MyRequest[]>('/my-requests'),
+  })
+}
+
+/** One request with who sent it and what they asked for. A dealer gets their own only. */
 export function useDesignRequest(requestNumber: string) {
   return useQuery({
     queryKey: [...designRequestKeys.all, requestNumber],

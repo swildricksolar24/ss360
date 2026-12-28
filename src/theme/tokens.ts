@@ -258,6 +258,8 @@ export const layout = {
   reviewColumns: 900,
   /** Not in Round 12: the Manage Columns and Support panels. */
   sidePanelWidth: 360,
+  /** Not in Round 12: the panel that slides in with one of a dealer's requests. */
+  requestPanelWidth: 600,
   /** Not in Round 12: the Filter and Sort boxes over a list, from House Cue. */
   tablePopoverWidth: 340,
   /** Not in Round 12: the least height of a list page that keeps its heading and tools in place. */
