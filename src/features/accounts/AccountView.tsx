@@ -9,7 +9,6 @@ import type { AccountDetail, NewDesignRequest, NewSite, NewSurveyRequest, Site }
 import { ConfirmDialog, useNotYetBuilt } from '../../components/data'
 import { visuallyHiddenSx } from '../../components/form/fieldLayout'
 import { accountPath } from '../../lib/paths'
-import { layout } from '../../theme'
 import { DesignRequestDialog } from '../requests/DesignRequestDialog'
 import { SurveyRequestDialog } from '../requests/SurveyRequestDialog'
 import { AddSiteDialog } from '../sites/AddSiteDialog'
@@ -106,16 +105,15 @@ export function AccountView({
     if (handedOver) void navigate(location.pathname + location.search, { replace: true })
   }, [handedOver, navigate, location.pathname, location.search])
 
-  // Details starts at the top. A table comes into view when it's off screen, or mostly below it, as
-  // on a phone. Switching sites doesn't move the page.
+  // Details starts at the top, breadcrumb and all. A table comes into view when it's off screen, or
+  // mostly below it, as on a phone. Switching sites doesn't move the page.
   useEffect(() => {
     if (tab === 'details') {
-      top.current?.scrollIntoView?.({ block: 'start' })
+      top.current?.closest('main')?.scrollTo?.({ top: 0 })
       return
     }
     const start = content.current?.getBoundingClientRect().top ?? 0
-    if (start < layout.topBarHeight || start > window.innerHeight / 2)
-      content.current?.scrollIntoView?.({ block: 'start' })
+    if (start < 0 || start > window.innerHeight / 2) content.current?.scrollIntoView?.({ block: 'start' })
   }, [tab])
 
   return (

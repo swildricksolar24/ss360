@@ -16,8 +16,8 @@ import { size } from '../../theme'
 import { sampleAccounts, type LoginPrefill } from './sampleAccounts'
 
 /**
- * Prototype helper: a "Sign in as" menu that always sits beside the light/dark button, in the top
- * bar and on the login screen. It lists the made-up sample accounts; picking one opens the login
+ * Prototype helper: a "Sign in as" menu beside the light/dark button on the login screen (signed in,
+ * the profile menu lists the same profiles). It lists the made-up sample accounts; picking one opens the login
  * form with that account filled in, and you press Sign in yourself. On phones
  * it shrinks to an icon. Remove when real sign-in is connected.
  */

@@ -1,10 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
-/** Signs in with the prototype's helper. Works from any page, and keeps what was changed before. */
+/** Switches profile from the profile menu's sample profiles. Keeps what was changed before. */
 async function signInAs(page: Page, name: RegExp) {
-  await page.getByRole('button', { name: 'Sign in as' }).click()
-  await page.getByRole('menuitem', { name }).click()
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Your profile' }).click()
+  await page.getByRole('menuitemradio', { name }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
 }
 const office = /Olive Porter/
@@ -24,11 +23,11 @@ const answer = (page: Page, question: RegExp, value: string) =>
   page.getByRole('group', { name: question }).getByRole('radio', { name: value, exact: true }).check()
 
 test('every section of the Order Processor Admin opens', async ({ page }) => {
-  await page.goto('/login')
+  await page.goto('/dashboard')
   await signInAs(page, office)
   const nav = page.getByRole('navigation', { name: 'Main' })
   for (const label of [
-    'Chat',
+    'Installer Chat',
     'Request',
     'Orders',
     'Accounts',
@@ -41,12 +40,14 @@ test('every section of the Order Processor Admin opens', async ({ page }) => {
     'Dashboard',
   ]) {
     await nav.getByRole('link', { name: label, exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: label, exact: true })).toBeVisible()
+    // The menu calls the Chat page "Installer Chat".
+    const heading = label === 'Installer Chat' ? 'Chat' : label
+    await expect(page.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible()
   }
 })
 
 test('the office assigns an order, fills in the checklist and approves it', async ({ page }) => {
-  await page.goto('/login')
+  await page.goto('/dashboard')
   await signInAs(page, office)
   await openReview(page)
 
@@ -75,7 +76,7 @@ test('the office assigns an order, fills in the checklist and approves it', asyn
 })
 
 test('an order sent back by the office is fixed by the dealer, and reviewed again', async ({ page }) => {
-  await page.goto('/login')
+  await page.goto('/dashboard')
   await signInAs(page, office)
   const number = await openReview(page)
   await page.getByRole('tab', { name: 'Processing Checklist' }).click()
@@ -104,7 +105,7 @@ test('an order sent back by the office is fixed by the dealer, and reviewed agai
 
 test("the office's pages fit a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
-  await page.goto('/login')
+  await page.goto('/dashboard')
   await signInAs(page, office)
   await openReview(page)
   await page.getByRole('tab', { name: 'Processing Checklist' }).click()

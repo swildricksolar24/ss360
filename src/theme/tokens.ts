@@ -179,14 +179,11 @@ export const textStyle = {
   badge: { fontSize: 11.5, fontWeight: 700, lineHeight: 1 },
   /** Not in Round 12: the same, in the corner of an icon. */
   badgeSmall: { fontSize: 10, fontWeight: 700, lineHeight: 1 },
-  /** Not in Round 12: a group heading in the left menu ("CUSTOMER"), from House Cue. Shown in capitals. */
-  menuHeading: {
-    fontSize: 11,
-    fontWeight: 700,
-    lineHeight: '16px',
-    letterSpacing: '0.08em',
-    textTransform: 'uppercase',
-  },
+  /**
+   * Not in Round 12: a group heading in the side menus ("Customer"), from House Cue. The same size and
+   * title case as the menu's items, as the user asked; bolder and grey to mark it as a heading.
+   */
+  menuHeading: { fontSize: 14.5, fontWeight: 600, lineHeight: 1.2 },
   /** Not in Round 12: the second line on the left menu's profile card (the person's role). */
   menuCardDetail: { fontSize: 12.5, fontWeight: 500, lineHeight: '16px' },
   button: { fontSize: 14.5, fontWeight: 500, lineHeight: 1.2 },
@@ -222,6 +219,8 @@ export const size = {
   timelineMarker: 24,
   /** Not in Round 12: the picture on the left menu's profile card. */
   menuAvatar: 32,
+  /** A sample profile's picture in the profile menu's "Sign in as" list. Not in Round 12. */
+  menuProfileAvatar: 24,
   /** Not in Round 12: a person's photo or a logo on a settings form. */
   photo: 88,
   logoPreviewWidth: 280,

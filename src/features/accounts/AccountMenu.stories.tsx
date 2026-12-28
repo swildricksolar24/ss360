@@ -13,24 +13,25 @@ const items = accountMenuItems(accountNumber, 'details', accountDetail(accountNu
 const meta = {
   title: 'Pages/Dealer/AccountMenu',
   component: AccountMenu,
-  args: { items, form: 'column' },
-  decorators: [withRouter()],
+  args: { items, form: 'column', title: accountNumber, onToggle: () => {} },
+  decorators: [
+    withRouter(),
+    // The column fills the window's height beside the main menu.
+    (Story) => (
+      <Box sx={{ height: 560, bgcolor: 'st.page' }}>
+        <Story />
+      </Box>
+    ),
+  ],
 } satisfies Meta<typeof AccountMenu>
 
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Beside the page, on wide screens and whenever the main menu is minimized. */
+/** A second side menu on a computer, beside the main one. */
 export const Column: Story = {}
-/** Under Accounts in the main menu, on smaller laptops. */
-export const Nested: Story = {
-  args: { form: 'nested' },
-  render: (args) => (
-    <Box sx={{ width: layout.sideNavWidth, p: 1.5, bgcolor: 'st.rail' }}>
-      <AccountMenu {...args} />
-    </Box>
-  ),
-}
+/** Folded to its icons, when the main menu is the open one or ] folds it. */
+export const Folded: Story = { args: { collapsed: true } }
 /** Under Accounts on phones and small tablets. Each shows its name on hover or focus. */
 export const Icons: Story = {
   args: { form: 'icons' },

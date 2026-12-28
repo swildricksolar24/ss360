@@ -1,19 +1,16 @@
 import SearchIcon from '@mui/icons-material/Search'
 import Autocomplete from '@mui/material/Autocomplete'
 import Box from '@mui/material/Box'
-import IconButton from '@mui/material/IconButton'
 import InputAdornment from '@mui/material/InputAdornment'
 import Popover from '@mui/material/Popover'
 import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import { useState } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { useChatLinks } from '../api/chat'
 import { sectionsFor } from '../app/navigation'
 import type { Role } from '../features/auth/sampleAccounts'
 import { layout } from '../theme'
-import { navIconButtonSx } from './navItemSx'
 
 interface Found {
   group: string
@@ -29,18 +26,25 @@ function pagesFor(role: Role): Found[] {
   return role === 'DRM' ? pages : [...pages, { group: 'Pages', label: 'Settings', to: '/settings' }]
 }
 
+/** What the menu's own Global Search row needs to open the box. */
+export interface SearchTriggerProps {
+  onClick: (event: MouseEvent<HTMLElement>) => void
+  'aria-haspopup': 'dialog'
+  'aria-expanded': boolean
+}
+
 export interface MenuSearchProps {
   role: Role
-  /** The menu is icons only: the box opens to the right of the button instead of under it. */
-  collapsed: boolean
+  /** The row that opens it, drawn by the menu so it looks like its other rows. */
+  children: (trigger: SearchTriggerProps) => ReactNode
 }
 
 /**
- * The left menu's search, from House Cue: an icon in the top row that opens a box beside it. It finds
- * the menu's pages, and the accounts, sites and proposals the signed-in person can see. Picking one
+ * The left menu's Global Search, from House Cue: a row under the profile card that opens a box beside
+ * the menu. It shows just the box until something is typed, then finds the menu's pages, and the accounts, sites and proposals the signed-in person can see. Picking one
  * opens it; ↑ ↓ move, Enter opens, Esc or a click outside closes it.
  */
-export function MenuSearch({ role, collapsed }: MenuSearchProps) {
+export function MenuSearch({ role, children }: MenuSearchProps) {
   const navigate = useNavigate()
   const [button, setButton] = useState<HTMLElement | null>(null)
   const [text, setText] = useState('')
@@ -48,7 +52,8 @@ export function MenuSearch({ role, collapsed }: MenuSearchProps) {
   const records = useChatLinks(button && search ? search : null)
 
   const pages = pagesFor(role).filter((p) => p.label.toLowerCase().includes(search.toLowerCase()))
-  const options: Found[] = search ? [...pages, ...(records.data ?? [])] : pages
+  // Nothing shows until something is typed: just the box.
+  const options: Found[] = search ? [...pages, ...(records.data ?? [])] : []
 
   function close() {
     setButton(null)
@@ -57,35 +62,28 @@ export function MenuSearch({ role, collapsed }: MenuSearchProps) {
 
   return (
     <>
-      <Tooltip title="Search" placement={collapsed ? 'right' : 'bottom'}>
-        <IconButton
-          aria-label="Search"
-          aria-haspopup="dialog"
-          aria-expanded={button !== null}
-          onClick={(event) => setButton(event.currentTarget)}
-          sx={navIconButtonSx}
-        >
-          <SearchIcon fontSize="small" />
-        </IconButton>
-      </Tooltip>
+      {children({
+        onClick: (event) => setButton(event.currentTarget),
+        'aria-haspopup': 'dialog',
+        'aria-expanded': button !== null,
+      })}
       <Popover
         open={button !== null}
         anchorEl={button}
         onClose={close}
-        anchorOrigin={
-          collapsed ? { vertical: 'top', horizontal: 'right' } : { vertical: 'bottom', horizontal: 'left' }
-        }
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'left' }}
         slotProps={{
           paper: {
             role: 'dialog',
-            'aria-label': 'Search',
-            sx: { ml: collapsed ? 1 : 0, mt: collapsed ? 0 : 1, p: 1.5, width: layout.menuSearchWidth },
+            'aria-label': 'Global Search',
+            sx: { ml: 1, p: 1.5, width: layout.menuSearchWidth },
           },
         }}
       >
         <Autocomplete
-          open
+          // The list only opens once something is typed.
+          open={search !== ''}
           disablePortal
           autoHighlight
           forcePopupIcon={false}

@@ -28,6 +28,8 @@ export type SectionId =
 export interface Section {
   id: SectionId
   label: string
+  /** Its name in the left menu, where it differs from the page's, e.g. "Installer Chat". */
+  menuLabel?: string
   path: string
   icon: typeof SvgIcon
 }
@@ -35,7 +37,7 @@ export interface Section {
 /** Every section any role has. */
 export const sections: Section[] = [
   { id: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: DashboardOutlined },
-  { id: 'chat', label: 'Chat', path: '/chat', icon: ChatOutlined },
+  { id: 'chat', label: 'Chat', menuLabel: 'Installer Chat', path: '/chat', icon: ChatOutlined },
   { id: 'requests', label: 'Request', path: '/requests', icon: AssignmentOutlined },
   { id: 'accounts', label: 'Accounts', path: '/accounts', icon: PersonOutlineOutlined },
   { id: 'sites', label: 'Sites', path: '/sites', icon: HomeOutlined },

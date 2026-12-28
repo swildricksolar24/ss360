@@ -111,8 +111,11 @@ export function SitesView({ sites, office }: SitesViewProps) {
   const rows = sites.filter((s) => type === 'all' || s.type === type)
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <PageHeader title="Sites" count={sites.length} />
+      <PageHeader title="Sites" />
       <DataTable
+        wideSearch
+        rowOpensLink
+        selectAll
         label="Sites"
         columns={office ? officeColumns : columns}
         rowActions={

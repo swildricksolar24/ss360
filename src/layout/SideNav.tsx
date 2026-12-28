@@ -1,4 +1,5 @@
 import ChatOutlined from '@mui/icons-material/ChatOutlined'
+import SearchIcon from '@mui/icons-material/Search'
 import HeadsetMicOutlined from '@mui/icons-material/HeadsetMicOutlined'
 import KeyboardDoubleArrowLeft from '@mui/icons-material/KeyboardDoubleArrowLeft'
 import KeyboardDoubleArrowRight from '@mui/icons-material/KeyboardDoubleArrowRight'
@@ -9,26 +10,42 @@ import IconButton from '@mui/material/IconButton'
 import type { Theme } from '@mui/material/styles'
 import Tooltip from '@mui/material/Tooltip'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import { Fragment, useEffect, useId, useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type FocusEvent,
+  type ReactNode,
+} from 'react'
 import { NavLink, useNavigate } from 'react-router'
 import { ColorModeToggle } from '../app/ColorModeToggle'
 import { menuFor, type Section } from '../app/navigation'
-import { CornerBadge, CountBadge } from '../components/data'
+import { CountBadge } from '../components/data'
 import { Logo } from '../components/Logo'
 import { useSignedInUser } from '../features/auth/signedInUser'
 import { unreadText } from '../features/chat/message'
 import { useChatWindow } from '../features/chat/useChatWindow'
 import { ProfileMenu } from '../features/profile/ProfileMenu'
 import { useSupport } from '../features/support/useSupport'
-import { layout, motion, shadow, size, textStyle } from '../theme'
+import { layout, motion, radius, shadow, size, textStyle } from '../theme'
 import { MenuSearch } from './MenuSearch'
 import { navIconButtonSx, navItemSx } from './navItemSx'
+import { typing } from './typing'
 import { useMenuCounts, type MenuCount } from './useMenuCounts'
+import { toggleMainMenu, useMenuFocus } from './useMenuFocus'
 import { menuShortcut, toggleMenu, useMenuMode } from './useMenuMode'
 
 export interface SideNavProps {
-  /** The open account's own menu, when it isn't in a column of its own. */
+  /** The open account's own menu, on phones and small tablets, where it goes under Accounts. */
   underAccounts?: ReactNode
+  /**
+   * The open account's menu is in a column beside this one. Only one of the two is open at a time
+   * (useMenuFocus), so the menu-mode setting gives way: this one is folded unless it's the open one.
+   */
+  sectioned?: boolean
 }
 
 /** Hidden on screen but still read out, so a link keeps its name when only its icon shows. */
@@ -41,34 +58,33 @@ const hiddenSx = {
   whiteSpace: 'nowrap',
 } as const
 
-/** Typing in a field shouldn't fold the menu. */
-const typing = (target: EventTarget | null) =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-
 /**
- * The left menu, on House Cue's pattern in Round 12's look. Along the top: Dashboard, Chat and
- * Search as icons. Then the logo, the signed-in person's card, and the sections in titled groups
- * with orange counts for work waiting. Along the bottom: Support, Settings, light/dark and the button
- * that folds it to icons ([ does the same). Folded, each icon names itself on hover and focus; with
+ * The left menu, on House Cue's pattern in Round 12's look. From the top: the logo, the signed-in
+ * person's card (which opens the profile menu), Dashboard, Installer Chat and Global Search, then the sections in
+ * titled groups with orange counts for work waiting. Along the bottom: Support, Settings, light/dark
+ * and the button that folds it to icons ([ does the same). Folded, each icon names itself on hover and focus; with
  * "Expand on hover" picked, it slides open over the page while the pointer is on it. Phones and small
  * tablets always get the icons.
  */
-export function SideNav({ underAccounts }: SideNavProps) {
+export function SideNav({ underAccounts, sectioned = false }: SideNavProps) {
   const user = useSignedInUser()
   const navigate = useNavigate()
   const menu = menuFor(user.role)
   const counts = useMenuCounts(user.role)
   const mode = useMenuMode()
+  const focus = useMenuFocus()
   const smallScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'), { noSsr: true })
 
+  /** Beside an account's menu, this one is folded unless it's the open one. */
+  const folded = sectioned ? focus !== 'main' : mode !== 'open'
   const [peek, setPeek] = useState(false)
   const peekTimer = useRef<number>(undefined)
   useEffect(() => () => window.clearTimeout(peekTimer.current), [])
-  const canPeek = mode === 'hover' && !smallScreen
+  const canPeek = mode === 'hover' && !smallScreen && folded
   const peeking = canPeek && peek
   /** Only the icons show. */
-  const icons = smallScreen || (mode !== 'open' && !peeking)
+  const icons = smallScreen || (folded && !peeking)
+  const toggle = sectioned ? toggleMainMenu : toggleMenu
 
   const chatInMenu = menu.top.some((s) => s.id === 'chat')
   const { chatWindow, chatOpen, unreadCount, openChat, toggleChat } = useChatWindow()
@@ -83,11 +99,11 @@ export function SideNav({ underAccounts }: SideNavProps) {
       if (event.key !== menuShortcut || event.ctrlKey || event.metaKey || event.altKey) return
       if (typing(event.target)) return
       event.preventDefault()
-      toggleMenu()
+      toggle()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [smallScreen])
+  }, [smallScreen, toggle])
 
   const peekEvents = canPeek
     ? {
@@ -123,9 +139,8 @@ export function SideNav({ underAccounts }: SideNavProps) {
     gap: 1.25,
     minHeight: size.menuIcon,
     px: icons ? 0 : 1.25,
-    fontSize: 15,
   }
-  // Folded, the label goes: the link's aria-label already names it.
+  // Folded, the label goes: the row's aria-label already names it.
   const labelSx = icons ? { display: 'none' } : { flex: 1, minWidth: 0 }
 
   const countId = useId()
@@ -147,7 +162,8 @@ export function SideNav({ underAccounts }: SideNavProps) {
       </>
     ) : null
 
-  const item = ({ id, label, path, icon: Icon }: Section) => {
+  const item = ({ id, label: pageLabel, menuLabel, path, icon: Icon }: Section) => {
+    const label = menuLabel ?? pageLabel
     const below = id === 'accounts' ? underAccounts : undefined
     const c = counts[id]
     return (
@@ -176,22 +192,63 @@ export function SideNav({ underAccounts }: SideNavProps) {
     )
   }
 
-  /** The rows of icons at the top and bottom: side by side when open, stacked when folded. */
-  const iconRowSx = {
-    flexShrink: 0,
-    display: 'flex',
-    flexDirection: icons ? 'column' : 'row',
-    alignItems: 'center',
-    gap: 0.5,
-    mx: -1.5,
-    px: 1.5,
-    borderColor: 'divider',
-  } as const
-  const placement = icons ? 'right' : 'bottom'
+  /** A row that opens something over the page (the dealer's chat, Global search) rather than a page. */
+  const buttonRow = (
+    label: string,
+    name: string,
+    Icon: typeof SearchIcon,
+    props: ComponentProps<'button'>,
+    badge?: number,
+  ) => (
+    <Tooltip title={tip(label)} placement="right">
+      <Box
+        component="button"
+        type="button"
+        aria-label={name}
+        {...props}
+        sx={{
+          ...itemSx,
+          width: '100%',
+          border: 0,
+          bgcolor: 'transparent',
+          font: 'inherit',
+          cursor: 'pointer',
+          textAlign: 'left',
+        }}
+      >
+        <Icon fontSize="small" />
+        <Box component="span" sx={labelSx}>
+          {label}
+        </Box>
+        {badge ? (
+          <Box
+            component="span"
+            aria-hidden
+            sx={icons ? { position: 'absolute', top: 2, right: 8, display: 'flex' } : { display: 'flex' }}
+          >
+            <CountBadge count={badge} warning small={icons} />
+          </Box>
+        ) : null}
+      </Box>
+    </Tooltip>
+  )
 
-  const toggleLabel = mode === 'open' ? 'Minimize menu' : mode === 'hover' ? 'Keep menu open' : 'Expand menu'
+  const placement = icons ? 'right' : 'top'
+  const toggleLabel = sectioned
+    ? focus === 'main'
+      ? 'Minimize menu'
+      : 'Expand menu'
+    : mode === 'open'
+      ? 'Minimize menu'
+      : mode === 'hover'
+        ? 'Keep menu open'
+        : 'Expand menu'
   const ToggleIcon =
-    mode === 'open' ? KeyboardDoubleArrowLeft : mode === 'hover' ? PushPinOutlined : KeyboardDoubleArrowRight
+    toggleLabel === 'Minimize menu'
+      ? KeyboardDoubleArrowLeft
+      : toggleLabel === 'Keep menu open'
+        ? PushPinOutlined
+        : KeyboardDoubleArrowRight
 
   return (
     <Box
@@ -220,8 +277,11 @@ export function SideNav({ underAccounts }: SideNavProps) {
           overflow: 'hidden',
           p: 1.5,
           bgcolor: 'st.rail',
-          borderRight: 1,
+          // A line on every side but the top, with rounded bottom corners, as in House Cue.
+          border: 1,
+          borderTop: 0,
           borderColor: 'divider',
+          borderRadius: `0 0 ${radius.card}px ${radius.card}px`,
           boxShadow: peeking ? shadow.menuPeek : 'none',
           display: 'flex',
           flexDirection: 'column',
@@ -230,36 +290,6 @@ export function SideNav({ underAccounts }: SideNavProps) {
           '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
         }}
       >
-        <Box
-          role="group"
-          aria-label="Main pages"
-          sx={{ ...iconRowSx, justifyContent: 'space-between', pb: 1, borderBottom: 1 }}
-        >
-          {menu.top.map(({ id, label, path, icon: Icon }) => (
-            <Tooltip key={id} title={label} placement={placement}>
-              <IconButton component={NavLink} to={path} aria-label={label} sx={navIconButtonSx}>
-                <Icon fontSize="small" />
-              </IconButton>
-            </Tooltip>
-          ))}
-          {/* A dealer's chat floats over the page; the office and DRM have a Chat page instead. */}
-          {!chatInMenu && (
-            <Tooltip title="Chat" placement={placement}>
-              <IconButton
-                aria-label={`Chat${unreadText(unreadCount)}`}
-                aria-haspopup="dialog"
-                aria-expanded={chatOpen}
-                onClick={(event) => toggleChat(event.currentTarget)}
-                sx={navIconButtonSx}
-              >
-                <ChatOutlined fontSize="small" />
-                {unreadCount > 0 && <CornerBadge count={unreadCount} />}
-              </IconButton>
-            </Tooltip>
-          )}
-          <MenuSearch role={user.role} collapsed={icons} />
-        </Box>
-
         <Box
           sx={{
             display: 'flex',
@@ -275,7 +305,7 @@ export function SideNav({ underAccounts }: SideNavProps) {
 
         <ProfileMenu user={user} onSupport={openSupport} collapsed={icons} />
 
-        {/* Only the groups scroll on a short screen. The padding leaves room for focus rings. */}
+        {/* Everything below the card scrolls on a short screen. The padding leaves room for focus rings. */}
         <Box
           sx={{
             flex: 1,
@@ -292,6 +322,29 @@ export function SideNav({ underAccounts }: SideNavProps) {
             gap: 0.25,
           }}
         >
+          <Box
+            role="group"
+            aria-label="Main pages"
+            sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, pt: 0.5 }}
+          >
+            {menu.top.map(item)}
+            {/* A dealer's chat floats over the page; the office and DRM have a Chat page instead. */}
+            {!chatInMenu &&
+              buttonRow(
+                'Installer Chat',
+                `Installer Chat${unreadText(unreadCount)}`,
+                ChatOutlined,
+                {
+                  'aria-haspopup': 'dialog',
+                  'aria-expanded': chatOpen,
+                  onClick: (event) => toggleChat(event.currentTarget),
+                },
+                unreadCount,
+              )}
+            <MenuSearch role={user.role}>
+              {(trigger) => buttonRow('Global Search', 'Global Search', SearchIcon, trigger)}
+            </MenuSearch>
+          </Box>
           {menu.groups.map((group, i) => (
             <Box
               key={group.heading}
@@ -300,7 +353,7 @@ export function SideNav({ underAccounts }: SideNavProps) {
               sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}
             >
               {icons ? (
-                i > 0 && <Box aria-hidden sx={{ borderTop: 1, borderColor: 'divider', mx: 1, my: 0.75 }} />
+                <Box aria-hidden sx={{ borderTop: 1, borderColor: 'divider', mx: 1, my: 0.75 }} />
               ) : (
                 <Box
                   aria-hidden
@@ -308,7 +361,7 @@ export function SideNav({ underAccounts }: SideNavProps) {
                     ...textStyle.menuHeading,
                     color: 'text.secondary',
                     px: 1.25,
-                    pt: i > 0 ? 1.5 : 1,
+                    pt: i > 0 ? 1.5 : 2,
                     pb: 0.5,
                   }}
                 >
@@ -320,7 +373,20 @@ export function SideNav({ underAccounts }: SideNavProps) {
           ))}
         </Box>
 
-        <Box sx={{ ...iconRowSx, pt: 1, borderTop: 1 }}>
+        <Box
+          sx={{
+            flexShrink: 0,
+            display: 'flex',
+            flexDirection: icons ? 'column' : 'row',
+            alignItems: 'center',
+            gap: 0.5,
+            mx: -1.5,
+            px: 1.5,
+            pt: 1,
+            borderTop: 1,
+            borderColor: 'divider',
+          }}
+        >
           <Tooltip title="Support" placement={placement}>
             <IconButton
               aria-label="Support"
@@ -358,7 +424,7 @@ export function SideNav({ underAccounts }: SideNavProps) {
               <IconButton
                 aria-label={toggleLabel}
                 aria-keyshortcuts={menuShortcut}
-                onClick={toggleMenu}
+                onClick={toggle}
                 sx={navIconButtonSx}
               >
                 <ToggleIcon fontSize="small" />

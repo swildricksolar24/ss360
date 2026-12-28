@@ -191,8 +191,11 @@ export function AccountsView({
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <PageHeader title="Accounts" count={accounts.length} actions={actions} />
+      <PageHeader title="Accounts" actions={actions} />
       <DataTable
+        wideSearch
+        rowOpensLink
+        selectAll
         label="Accounts"
         columns={forOffice ? officeColumns : columns}
         rowActions={

@@ -67,10 +67,12 @@ describe('Dealer dashboard', () => {
 })
 
 describe('Accounts', () => {
-  it('lists accounts with a count, searches, and opens one', async () => {
+  it('lists accounts under the heading, searches, and opens one', async () => {
     const { router } = renderRoute('/accounts')
     expect(await screen.findByRole('heading', { level: 1, name: 'Accounts' })).toBeInTheDocument()
-    expect(screen.getByText(`${accounts.length} total`)).toBeInTheDocument()
+    // No total by the heading, and no breadcrumb over it.
+    expect(screen.queryByText(/ total$/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).not.toBeInTheDocument()
     expect(screen.getByText(`Showing 1 to 10 of ${accounts.length} entries`)).toBeInTheDocument()
 
     const target = accounts[3]
@@ -109,10 +111,11 @@ describe('Table checkboxes', () => {
   it('checks lines, keeps them checked through a search, and clears them', async () => {
     renderRoute('/accounts')
     const table = await screen.findByRole('table', { name: 'Accounts' })
-    // One per line, and none in the header row.
-    expect(within(table).getAllByRole('checkbox')).toHaveLength(bodyRows(table).length)
+    // One per line, and "select all" at the top.
+    const lines = () => within(table).getAllByRole('checkbox', { name: /^Select (?!all)/ })
+    expect(lines()).toHaveLength(bodyRows(table).length)
 
-    const [first, second] = within(table).getAllByRole('checkbox')
+    const [first, second] = lines()
     const name = first.getAttribute('aria-label')!
     await userEvent.click(first)
     await userEvent.click(second)
@@ -127,6 +130,29 @@ describe('Table checkboxes', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
     expect(screen.getByRole('checkbox', { name })).not.toBeChecked()
     expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
+  })
+
+  it('checks every line the search shows from the top, on every page', async () => {
+    renderRoute('/accounts')
+    const table = await screen.findByRole('table', { name: 'Accounts' })
+    const all = within(table).getByRole('checkbox', { name: 'Select all accounts' })
+    await userEvent.click(all)
+    expect(screen.getByText(`${accounts.length} selected`)).toBeInTheDocument()
+    await userEvent.click(within(table).getAllByRole('checkbox', { name: /^Select (?!all)/ })[0])
+    expect(all).toHaveAttribute('data-indeterminate', 'true')
+    await userEvent.click(all)
+    expect(all).toBeChecked()
+    await userEvent.click(all)
+    expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
+  })
+
+  it('opens a record from a click anywhere on its line', async () => {
+    const { router } = renderRoute('/sites')
+    const table = await screen.findByRole('table', { name: 'Sites' })
+    const [row] = bodyRows(table)
+    const link = within(row).getAllByRole('link')[0]
+    await userEvent.click(within(row).getAllByRole('cell')[3])
+    expect(router.state.location.pathname + router.state.location.search).toBe(link.getAttribute('href'))
   })
 })
 

@@ -1,7 +1,9 @@
 import CampaignOutlined from '@mui/icons-material/CampaignOutlined'
 import Check from '@mui/icons-material/Check'
+import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined'
 import ExpandMore from '@mui/icons-material/ExpandMore'
 import HeadsetMicOutlined from '@mui/icons-material/HeadsetMicOutlined'
+import LightModeOutlined from '@mui/icons-material/LightModeOutlined'
 import Logout from '@mui/icons-material/Logout'
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined'
 import Avatar from '@mui/material/Avatar'
@@ -15,15 +17,18 @@ import MenuItem from '@mui/material/MenuItem'
 import MenuList from '@mui/material/MenuList'
 import Popover from '@mui/material/Popover'
 import Tooltip from '@mui/material/Tooltip'
-import type { Theme } from '@mui/material/styles'
+import { useColorScheme, type Theme } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { useResolvedMode } from '../../app/useResolvedMode'
 import { menuModes, setMenuMode, useMenuMode } from '../../layout/useMenuMode'
 import { initials } from '../../lib/initials'
 import { motion, radius, size, textStyle } from '../../theme'
-import type { SignedInUser } from '../auth/signedInUser'
+import { sampleAccounts } from '../auth/sampleAccounts'
+import { rememberUser, type SignedInUser } from '../auth/signedInUser'
 import { SoftwareUpdatesDialog } from './SoftwareUpdatesDialog'
 
 export interface ProfileMenuProps {
@@ -35,9 +40,10 @@ export interface ProfileMenuProps {
 }
 
 /**
- * The signed-in person's card at the top of the left menu, from House Cue: their picture, name and
- * role. It opens the live portal's choices (their name and email, Settings, Support, Software Update
- * and Sign Out) and, on a computer, how the left menu shows.
+ * The signed-in person's card under the logo in the left menu, from House Cue: their picture, name and
+ * role. It opens light or dark mode, the live portal's choices (their name and email, Settings,
+ * Support, Software Update and Sign Out), how the left menu shows on a computer, and the prototype's
+ * sample profiles: click one to be signed in as them, as House Cue's account list does.
  */
 export function ProfileMenu({ user, onSupport, collapsed = false }: ProfileMenuProps) {
   const computer = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'))
@@ -46,6 +52,25 @@ export function ProfileMenu({ user, onSupport, collapsed = false }: ProfileMenuP
   const [button, setButton] = useState<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
   const [updates, setUpdates] = useState(false)
+  const { setMode } = useColorScheme()
+  const dark = useResolvedMode() === 'dark'
+  const queryClient = useQueryClient()
+
+  /** As the login page does: who they are, a fresh start for the data, then their dashboard. */
+  function signInAs(email: string) {
+    setOpen(false)
+    if (email === user.email) return
+    rememberUser(email)
+    queryClient.clear()
+    void navigate('/dashboard')
+  }
+
+  const heading = (text: string) => [
+    <Divider key={`${text}-line`} component="li" />,
+    <ListSubheader key={text} sx={{ ...textStyle.menuHeading, lineHeight: '32px', bgcolor: 'transparent' }}>
+      {text}
+    </ListSubheader>,
+  ]
 
   const item = (label: string, icon: ReactNode, action: () => void) => (
     <MenuItem
@@ -185,20 +210,20 @@ export function ProfileMenu({ user, onSupport, collapsed = false }: ProfileMenuP
           }}
           sx={{ py: 1, '& .MuiMenuItem-root': { minHeight: size.control } }}
         >
+          {item('Support', <HeadsetMicOutlined fontSize="small" />, () => button && onSupport(button))}
           {/* As on live, a DRM has no Settings. */}
           {user.role !== 'DRM' &&
             item('Settings', <SettingsOutlined fontSize="small" />, () => void navigate('/settings'))}
-          {item('Support', <HeadsetMicOutlined fontSize="small" />, () => button && onSupport(button))}
+          {/* Whichever mode isn't on. */}
+          {item(
+            dark ? 'Light Mode' : 'Dark Mode',
+            dark ? <LightModeOutlined fontSize="small" /> : <DarkModeOutlined fontSize="small" />,
+            () => setMode(dark ? 'light' : 'dark'),
+          )}
           {item('Software Update', <CampaignOutlined fontSize="small" />, () => setUpdates(true))}
           {/* Phones and small tablets always have the icons, so there's nothing to pick there. */}
           {computer && [
-            <Divider key="line" component="li" />,
-            <ListSubheader
-              key="heading"
-              sx={{ ...textStyle.menuHeading, lineHeight: '32px', bgcolor: 'transparent' }}
-            >
-              Side menu
-            </ListSubheader>,
+            ...heading('Side Menu'),
             ...menuModes.map((m) => (
               <MenuItem
                 key={m.value}
@@ -211,6 +236,33 @@ export function ProfileMenu({ user, onSupport, collapsed = false }: ProfileMenuP
               </MenuItem>
             )),
           ]}
+          {/* Prototype only: the made-up sample profiles, until real sign-in is connected. */}
+          {heading('Sign In As')}
+          {sampleAccounts.map((a) => (
+            <MenuItem
+              key={a.email}
+              role="menuitemradio"
+              aria-checked={a.email === user.email}
+              onClick={() => signInAs(a.email)}
+            >
+              <ListItemIcon>
+                <Avatar
+                  alt=""
+                  sx={{
+                    ...textStyle.tiny,
+                    width: size.menuProfileAvatar,
+                    height: size.menuProfileAvatar,
+                    bgcolor: a.email === user.email ? 'primary.main' : 'st.selected',
+                    color: a.email === user.email ? 'primary.contrastText' : 'text.primary',
+                  }}
+                >
+                  {initials(a.name)}
+                </Avatar>
+              </ListItemIcon>
+              <ListItemText primary={a.name} secondary={a.role} />
+              {a.email === user.email && <Check fontSize="small" sx={{ color: 'secondary.main' }} />}
+            </MenuItem>
+          ))}
           <Divider component="li" />
           {item('Sign Out', <Logout fontSize="small" />, () => void navigate('/login'))}
         </MenuList>

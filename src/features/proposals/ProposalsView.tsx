@@ -27,8 +27,11 @@ export function ProposalsView({ proposals }: { proposals: Proposal[] }) {
   )
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <PageHeader title="Proposals" count={proposals.length} />
+      <PageHeader title="Proposals" />
       <DataTable
+        wideSearch
+        rowOpensLink
+        selectAll
         label="Proposals"
         columns={proposalColumns}
         rows={rows}
@@ -37,7 +40,6 @@ export function ProposalsView({ proposals }: { proposals: Proposal[] }) {
         getRowId={(p) => p.proposalNumber}
         searchText={(p) => `${p.proposalNumber} ${p.name} ${p.proposalName} ${p.accountRep}`}
         searchPlaceholder="Name or #"
-        shortSearch
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         filters={

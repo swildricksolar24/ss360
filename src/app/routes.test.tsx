@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderRoute } from '../test/renderRoute'
+import { accounts } from '../mocks/data/dealer'
 import { sectionsFor } from './navigation'
 
 describe('app routes', () => {
@@ -59,6 +60,28 @@ describe('left menu', () => {
     expect(localStorage.getItem('ss360-menu')).toBe('open')
   })
 
+  it("takes turns with an open account's menu, as in House Cue", async () => {
+    renderRoute(`/accounts/${accounts[0].accountNumber}/details`)
+    const main = () => within(screen.getByRole('navigation', { name: 'Main' }))
+    const account = () => within(screen.getByRole('navigation', { name: 'Account' }))
+    // The test window is 1024px wide, so both start folded, leaving the page its room.
+    await userEvent.click(await account().findByRole('button', { name: 'Expand account menu' }))
+    expect(account().getByRole('button', { name: 'Minimize account menu' })).toBeInTheDocument()
+    expect(main().getByRole('button', { name: 'Expand menu' })).toBeInTheDocument()
+    // Opening the main one folds the account's.
+    await userEvent.click(main().getByRole('button', { name: 'Expand menu' }))
+    expect(main().getByRole('button', { name: 'Minimize menu' })).toBeInTheDocument()
+    expect(account().getByRole('button', { name: 'Expand account menu' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      ']',
+    )
+    // ] opens the account's again, which folds the main one.
+    await userEvent.click(document.body)
+    await userEvent.keyboard(']')
+    expect(account().getByRole('button', { name: 'Minimize account menu' })).toBeInTheDocument()
+    expect(main().getByRole('button', { name: 'Expand menu' })).toBeInTheDocument()
+  })
+
   it('folds and opens with the [ key, but not while typing', async () => {
     renderRoute('/orders')
     const menu = () => screen.getByRole('navigation', { name: 'Main' })
@@ -90,14 +113,14 @@ describe('left menu', () => {
   it('finds a page or a record from its search, and opens it', async () => {
     const { router } = renderRoute('/orders')
     await userEvent.click(
-      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Search' }),
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Global Search' }),
     )
     const box = await screen.findByRole('combobox', { name: 'Search pages and records' })
     expect(box).toHaveFocus()
     await userEvent.type(box, 'Sit')
     await userEvent.click(await screen.findByRole('option', { name: 'Sites' }))
     expect(router.state.location.pathname).toBe('/sites')
-    expect(screen.queryByRole('dialog', { name: 'Search' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Global Search' })).not.toBeInTheDocument()
   })
 })
 
@@ -154,7 +177,7 @@ describe('login form', () => {
 
 describe('prototype helper', () => {
   it('fills in the login form with a sample account, and you sign in yourself', async () => {
-    const { router } = renderRoute('/orders')
+    const { router } = renderRoute('/login')
     await userEvent.click(await screen.findByRole('button', { name: 'Sign in as' }))
     await userEvent.click(screen.getByRole('menuitem', { name: /Dana Dealer · Dealer/ }))
     expect(router.state.location.pathname).toBe('/login')
@@ -169,14 +192,12 @@ describe('prototype helper', () => {
     ).toBeInTheDocument()
   })
 
-  it('sits in the top bar on every page and can go back to login', async () => {
-    const { router } = renderRoute('/orders')
-    const bar = await screen.findByRole('banner')
-    const helper = within(bar).getByRole('button', { name: 'Sign in as' })
-    await userEvent.click(helper)
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Back to login' }))
-    expect(router.state.location.pathname).toBe('/login')
-    expect(screen.getByRole('button', { name: 'Sign in as' })).toBeInTheDocument()
+  it('is on the login page only: signed in, the profile menu lists the profiles', async () => {
+    renderRoute('/orders')
+    await screen.findByRole('heading', { level: 1, name: 'Orders' })
+    // There's no top bar.
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign in as' })).not.toBeInTheDocument()
   })
 })
 
@@ -192,11 +213,11 @@ describe('light and dark mode', () => {
     // The Round 12 logo is one component; its name follows the mode's text color.
     expect(screen.getByRole('img', { name: 'Solar Suite 360' })).toBeInTheDocument()
     // React Router renders navigations as transitions, so the login page can still be on screen
-    // right after navigate() resolves. Wait for the dashboard, then use the left menu's switch.
+    // right after navigate() resolves. Wait for the dashboard, then use the profile menu's choice.
     await router.navigate('/dashboard')
     await screen.findByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)/ })
-    const menu = screen.getByRole('navigation', { name: 'Main' })
-    await userEvent.click(within(menu).getByRole('button', { name: 'Switch to light mode' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Your profile' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Light Mode' }))
     await waitFor(() => expect(html).not.toHaveClass('dark'))
     expect(localStorage.getItem('mui-mode')).toBe('light')
   })

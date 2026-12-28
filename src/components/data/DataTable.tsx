@@ -16,7 +16,7 @@ import TableSortLabel from '@mui/material/TableSortLabel'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import Snackbar from '@mui/material/Snackbar'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { downloadCsv, toCsv, type CsvValue } from '../../lib/csv'
 import { motion, size, textStyle } from '../../theme'
@@ -69,6 +69,15 @@ export interface DataTableProps<T> {
   searchPlaceholder?: string
   /** Lets the search box get shorter, so a date filter and "Actions" fit beside it on one line. */
   shortSearch?: boolean
+  /** The search box takes all the room the filters leave, across the top of the table. */
+  wideSearch?: boolean
+  /**
+   * A click anywhere on a row opens its record: the row's first link, e.g. the account number. Its
+   * buttons, checkbox and other links still do their own thing; the keyboard uses the link itself.
+   */
+  rowOpensLink?: boolean
+  /** A checkbox at the top of the checkbox column that checks every row the search and filters show. */
+  selectAll?: boolean
   initialSort?: { columnId: string; direction: SortDirection }
   /** Rows that stay above the others, however the table is sorted. */
   pinned?: (row: T) => boolean
@@ -218,6 +227,9 @@ export function DataTable<T>({
   searchText,
   searchPlaceholder = 'Search',
   shortSearch = false,
+  wideSearch = false,
+  rowOpensLink = false,
+  selectAll = false,
   initialSort,
   pinned,
   rowLines = 1,
@@ -288,6 +300,30 @@ export function DataTable<T>({
     setSelected(next)
   }
 
+  const shownIds = visible.map(getRowId)
+  const allShownChecked = shownIds.length > 0 && shownIds.every((id) => selected.has(id))
+  const someShownChecked = shownIds.some((id) => selected.has(id))
+  /** Select all: checks or unchecks every row the search and filters show, on every page. */
+  function checkAllShown(checked: boolean) {
+    const next = new Set(selected)
+    for (const id of shownIds) {
+      if (checked) next.add(id)
+      else next.delete(id)
+    }
+    setSelected(next)
+  }
+
+  /** A click on a row that isn't on one of its own controls opens the row's first link. */
+  function openRowLink(event: MouseEvent<HTMLTableRowElement>) {
+    const target = event.target as HTMLElement
+    // A row's menus open in a layer of their own, but their clicks still bubble here through React.
+    if (!event.currentTarget.contains(target)) return
+    if (target.closest('a, button, input, label, [role="button"], .MuiTableCell-paddingCheckbox')) return
+    // Selecting text to copy it isn't a click to open.
+    if (window.getSelection()?.toString()) return
+    event.currentTarget.querySelector<HTMLAnchorElement>('a[href]')?.click()
+  }
+
   /** The checked rows, or every row that matches the search and filters when none are checked. */
   function download() {
     const chosen = selected.size > 0 ? sorted(allRows.filter((r) => selected.has(getRowId(r)))) : visible
@@ -346,10 +382,14 @@ export function DataTable<T>({
                 setPage(0)
               }}
               // Gives up a little width to keep "Clear All" on the same line as the date filters.
-              sx={{
-                flex: { xs: '1 1 100%', sm: shortSearch ? '1 1 200px' : '1 1 480px' },
-                maxWidth: { sm: 560 },
-              }}
+              sx={
+                wideSearch
+                  ? { flex: { xs: '1 1 100%', sm: '1 1 320px' } }
+                  : {
+                      flex: { xs: '1 1 100%', sm: shortSearch ? '1 1 200px' : '1 1 480px' },
+                      maxWidth: { sm: 560 },
+                    }
+              }
               slotProps={{
                 htmlInput: { 'aria-label': `Search ${label.toLowerCase()}` },
                 input: {
@@ -441,8 +481,22 @@ export function DataTable<T>({
         >
           <TableHead>
             <TableRow sx={{ bgcolor: 'background.paper' }}>
-              {/* The checkbox column has no heading and no "select all". */}
-              <TableCell component="td" padding="checkbox" sx={checkboxSx} />
+              {selectAll ? (
+                // Not a column heading: it names no column.
+                <TableCell component="td" padding="checkbox" sx={checkboxSx}>
+                  <Checkbox
+                    size="small"
+                    checked={allShownChecked}
+                    indeterminate={someShownChecked && !allShownChecked}
+                    disabled={visible.length === 0}
+                    onChange={(e) => checkAllShown(e.target.checked)}
+                    slotProps={{ input: { 'aria-label': `Select all ${label.toLowerCase()}` } }}
+                  />
+                </TableCell>
+              ) : (
+                // No heading and no "select all" unless the page asks for it.
+                <TableCell component="td" padding="checkbox" sx={checkboxSx} />
+              )}
               {visibleColumns.map((c, i) => (
                 <TableCell
                   key={c.id}
@@ -502,8 +556,9 @@ export function DataTable<T>({
                   key={id}
                   hover
                   selected={selected.has(id)}
+                  onClick={rowOpensLink ? openRowLink : undefined}
                   // Frozen cells take their row's color, so it can't be see-through.
-                  sx={{ bgcolor: 'background.paper' }}
+                  sx={{ bgcolor: 'background.paper', cursor: rowOpensLink ? 'pointer' : undefined }}
                 >
                   <TableCell padding="checkbox" sx={checkboxSx}>
                     <Checkbox

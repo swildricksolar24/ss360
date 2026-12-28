@@ -23,8 +23,8 @@ async function fromMenu(of: string, item: string) {
 const search = async (text: string) => userEvent.type(await screen.findByRole('searchbox'), text)
 
 describe('who is signed in', () => {
-  it('can be picked from the helper menu, dealer or office', async () => {
-    const { router } = renderRoute('/dashboard')
+  it('can be picked on the login page, dealer or office', async () => {
+    const { router } = renderRoute('/login')
     await press('Sign in as')
     await screen.findAllByRole('menuitem')
     for (const { name, role } of sampleAccounts)
@@ -44,7 +44,7 @@ describe('who is signed in', () => {
     // Its work comes first: Pipeline, then Customer. Icons are named by aria-label.
     expect(nav.getAllByRole('link').map((l) => l.getAttribute('aria-label'))).toEqual([
       'Dashboard',
-      'Chat',
+      'Installer Chat',
       'Request',
       'Orders',
       'Sales',

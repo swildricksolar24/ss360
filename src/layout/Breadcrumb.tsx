@@ -1,9 +1,7 @@
 import Box from '@mui/material/Box'
 import Link from '@mui/material/Link'
 import { Link as RouterLink, useLocation } from 'react-router'
-import { HelperMenu } from '../features/auth/HelperMenu'
 import { sections } from '../app/navigation'
-import { layout } from '../theme'
 
 /** Breadcrumb from the address: the section, then the record (e.g. an account number). */
 function useCrumbs() {
@@ -47,73 +45,56 @@ function useCrumbs() {
 }
 
 /**
- * Round 12 top bar: the breadcrumb, and the prototype's sign-in helper on the right. Light/dark, chat,
- * Support and the profile menu are in the left menu, as in House Cue.
+ * Where you are, at the top of a record's page, as in House Cue (there's no top bar): the section, then
+ * the record. Each step but the last opens that page. A section's own page (Accounts, Sites...) has
+ * none, so its heading is at the very top: there it would only repeat the heading.
  */
-export function TopBar() {
+export function Breadcrumb() {
   const crumbs = useCrumbs()
+  if (crumbs.length < 2) return null
   return (
     <Box
-      component="header"
+      component="nav"
+      aria-label="Breadcrumb"
       sx={{
-        minHeight: layout.topBarHeight,
-        flexShrink: 0,
-        display: 'flex',
+        mb: 2,
+        minWidth: 0,
         displayPrint: 'none',
+        display: 'flex',
         alignItems: 'center',
-        gap: 1.5,
-        py: 1.25,
-        pl: { xs: 2, md: 2.5 },
-        pr: { xs: 2, md: 3.5 },
-        bgcolor: 'background.default',
-        borderBottom: 1,
-        borderColor: 'divider',
+        gap: 0.75,
+        typography: 'body2',
+        color: 'text.secondary',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
       }}
     >
-      <Box
-        component="nav"
-        aria-label="Breadcrumb"
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 0.75,
-          typography: 'body2',
-          color: 'text.secondary',
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-        }}
-      >
-        {crumbs.map((c) =>
-          c.to ? (
-            // Phones only have room for the current page's name.
-            <Box key={c.label} component="span" sx={{ display: { xs: 'none', sm: 'contents' } }}>
-              <Link
-                component={RouterLink}
-                to={c.to}
-                color="text.secondary"
-                underline="always"
-                sx={{ fontWeight: 500 }}
-              >
-                {c.label}
-              </Link>
-              <span aria-hidden="true">/</span>
-            </Box>
-          ) : (
-            <Box
-              key={c.label}
-              component="b"
-              aria-current="page"
-              sx={{ color: 'text.primary', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}
+      {crumbs.map((c) =>
+        c.to ? (
+          // Phones only have room for the current page's name.
+          <Box key={c.label} component="span" sx={{ display: { xs: 'none', sm: 'contents' } }}>
+            <Link
+              component={RouterLink}
+              to={c.to}
+              color="text.secondary"
+              underline="always"
+              sx={{ fontWeight: 500 }}
             >
               {c.label}
-            </Box>
-          ),
-        )}
-      </Box>
-      {/* Prototype only: switch between the sample accounts. */}
-      <HelperMenu />
+            </Link>
+            <span aria-hidden="true">/</span>
+          </Box>
+        ) : (
+          <Box
+            key={c.label}
+            component="b"
+            aria-current="page"
+            sx={{ color: 'text.primary', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}
+          >
+            {c.label}
+          </Box>
+        ),
+      )}
     </Box>
   )
 }

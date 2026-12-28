@@ -13,9 +13,10 @@ queryClient.setQueryData(['accounts', accountNumber], accountDetail(accountNumbe
 const accountOpen = { path: `/accounts/${accountNumber}/details` }
 
 /**
- * The signed-in frame: the left menu (top icons, profile card, grouped sections, bottom icons), the
- * top bar and the page. An open account's own menu sits beside its page from 1200px or with the left
- * menu minimized, and under Accounts when there is less room.
+ * The signed-in frame, as in House Cue: the left menu (logo, profile card, Dashboard, Chat, Global
+ * search, grouped sections, bottom icons) and the page, which starts with its breadcrumb; no top bar.
+ * An open account's own menu sits 8px from the left menu on a computer, and the two take turns being
+ * open; on phones and small tablets it goes under Accounts.
  */
 const meta = {
   title: 'Layout/AppShell',
@@ -70,12 +71,12 @@ export const AccountOpen: Story = {
     ),
   ],
 }
-/** Only the left menu shrinks; the account's own menu stays as it is. */
-export const AccountOpenMinimized: Story = {
+/** The left menu is the open one, so the account's folds to its icons. */
+export const AccountOpenMainMenuOpen: Story = {
   ...AccountOpen,
   beforeEach: () => {
-    localStorage.setItem('ss360-menu', 'minimized')
-    return () => localStorage.removeItem('ss360-menu')
+    sessionStorage.setItem('ss360-menu-focus', 'main')
+    return () => sessionStorage.removeItem('ss360-menu-focus')
   },
 }
 /** After "Minimize menu": icons only, with each name on hover or focus. */

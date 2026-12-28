@@ -12,7 +12,7 @@ test('every section of the DRM opens', async ({ page }) => {
   await signInAsDrm(page)
   const nav = page.getByRole('navigation', { name: 'Main' })
   for (const label of [
-    'Chat',
+    'Installer Chat',
     'Accounts',
     'Sites',
     'Proposals',
@@ -24,7 +24,9 @@ test('every section of the DRM opens', async ({ page }) => {
     'Dashboard',
   ]) {
     await nav.getByRole('link', { name: label, exact: true }).click()
-    await expect(page.getByRole('heading', { level: 1, name: label, exact: true })).toBeVisible()
+    // The menu calls the Chat page "Installer Chat".
+    const heading = label === 'Installer Chat' ? 'Chat' : label
+    await expect(page.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible()
   }
 })
 
@@ -56,7 +58,7 @@ test("the DRM's dashboard fits a phone", async ({ page }) => {
 
 test('the DRM writes to several people at once', async ({ page }) => {
   await signInAsDrm(page)
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Chat' }).click()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Installer Chat' }).click()
   await page.getByRole('button', { name: 'Message Multiple Contacts' }).click()
   const picker = page.getByRole('dialog', { name: 'Select Contacts' })
   await picker.getByRole('checkbox', { name: /Dana Dealer/ }).check()
