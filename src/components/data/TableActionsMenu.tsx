@@ -30,8 +30,6 @@ export interface TableActionsMenuProps {
   onDownload: () => void
   downloadDisabled?: boolean
   onManageColumns: () => void
-  /** The Download item's words, e.g. "Download all" when checked rows have their own Download. */
-  downloadLabel?: string
   /** Never turns green or counts, and is only as wide as its words: for the tools over a table. */
   plain?: boolean
   /** Just an icon, for a tablet or phone. */
@@ -49,7 +47,6 @@ export function TableActionsMenu({
   onDownload,
   downloadDisabled = false,
   onManageColumns,
-  downloadLabel = 'Download',
   plain = false,
   compact = false,
 }: TableActionsMenuProps) {
@@ -66,7 +63,7 @@ export function TableActionsMenu({
 
   const items: TableAction[] = [
     {
-      label: downloadLabel,
+      label: 'Download',
       icon: <DownloadIcon fontSize="small" />,
       onSelect: onDownload,
       disabled: downloadDisabled,

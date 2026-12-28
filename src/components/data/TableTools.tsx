@@ -3,6 +3,8 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import CloseIcon from '@mui/icons-material/Close'
 import FilterListIcon from '@mui/icons-material/FilterList'
 import SwapVertIcon from '@mui/icons-material/SwapVert'
+import TableRowsIcon from '@mui/icons-material/TableRowsOutlined'
+import ViewAgendaIcon from '@mui/icons-material/ViewAgendaOutlined'
 import Badge from '@mui/material/Badge'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -407,5 +409,31 @@ export function SortTool({ label, columns, sort, initial, onChange, compact }: S
         </Box>
       </Popover>
     </>
+  )
+}
+
+/**
+ * Shown once a window is too narrow for the table: keeps the table (scrolling sideways) or shows the
+ * rows as cards. A pressed button: on, it is the card view.
+ */
+export function ViewToggle({ cards, onChange }: { cards: boolean; onChange: (cards: boolean) => void }) {
+  return (
+    <Tooltip title={cards ? 'Show as a table' : 'Show as cards'}>
+      <IconButton
+        aria-label="Card view"
+        aria-pressed={cards}
+        onClick={() => onChange(!cards)}
+        sx={{
+          border: 1,
+          borderColor: cards ? 'st.accentLine' : 'st.line',
+          bgcolor: cards ? 'st.accentBg' : 'st.surface',
+          width: size.control,
+          height: size.control,
+          flex: 'none',
+        }}
+      >
+        {cards ? <TableRowsIcon fontSize="small" /> : <ViewAgendaIcon fontSize="small" />}
+      </IconButton>
+    </Tooltip>
   )
 }

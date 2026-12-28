@@ -139,3 +139,18 @@ export const FrozenColumns: Story = {
     canvas.getByRole('table').parentElement!.scrollLeft = 120
   },
 }
+/** Too narrow for its table: the toggle beside Sort shows the rows as cards (here, already chosen). */
+export const ToolsAboveAsCards: Story = {
+  args: { tableId: 'story-cards', above: true },
+  decorators: [
+    (Story) => (
+      <div style={{ height: 640, maxWidth: 640, display: 'flex', flexDirection: 'column' }}>
+        <Story />
+      </div>
+    ),
+  ],
+  beforeEach: () => {
+    localStorage.setItem('ss360-view-story-cards', 'cards')
+    return () => localStorage.removeItem('ss360-view-story-cards')
+  },
+}

@@ -55,14 +55,14 @@ const columns: Column<Site>[] = [
   {
     id: 'address',
     label: 'Address',
-    width: 205,
+    width: 201,
     exportValue: (s) => s.address,
     render: (s) => <Address value={s.address} />,
   },
   {
     id: 'rep',
     label: 'Account Rep',
-    width: 112,
+    width: 106,
     render: (s) => s.accountRep,
     sortValue: (s) => s.accountRep,
   },
@@ -76,8 +76,8 @@ const columns: Column<Site>[] = [
   },
   {
     id: 'status',
-    label: 'Site Status',
-    width: 130,
+    label: 'Site Lead Status',
+    width: 140,
     render: (s) => <StatusChip label={s.siteStatus} />,
     sortValue: (s) => s.siteStatus,
   },
@@ -85,7 +85,7 @@ const columns: Column<Site>[] = [
 
 /** The Filter box's groups, as in House Cue. */
 const filterGroups: TableFilter<Site>[] = [
-  { id: 'status', label: 'Site Status', value: (s) => s.siteStatus },
+  { id: 'status', label: 'Site Lead Status', value: (s) => s.siteStatus },
   { id: 'type', label: 'Type', value: (s) => s.type },
   { id: 'rep', label: 'Account Rep', value: (s) => s.accountRep },
   { id: 'modified', label: 'Last Modified', choices: dateChoices((s) => s.lastModified) },
@@ -141,6 +141,7 @@ export function SitesView({ sites, editor, forOffice = false, selected, onSelect
             disabled: ticked.length === 0,
           },
         ]}
+        actionsHint={ticked.length === 0 ? 'Check one or more sites first' : undefined}
         rowActions={
           forOffice
             ? {

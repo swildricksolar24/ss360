@@ -262,6 +262,8 @@ export const layout = {
   tablePopoverWidth: 340,
   /** Not in Round 12: the least height of a list page that keeps its heading and tools in place. */
   listPageMinHeight: 440,
+  /** Not in Round 12: the least width of a record card when a list shows as cards. */
+  recordCardMinWidth: 260,
   /** Not in Round 12: the chat window. The width, both heights and the gaps to the screen's edges are the live portal's. */
   chatWidth: 455,
   chatHeight: 500,

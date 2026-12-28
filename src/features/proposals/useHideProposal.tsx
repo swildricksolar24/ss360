@@ -22,7 +22,7 @@ export interface ProposalListProps {
   onSelectedChange: (selected: ReadonlySet<string>) => void
 }
 
-/** Hide and Show in the bar over the ticked proposals, for all of them at once. */
+/** Hide and Show for all the ticked proposals at once, in the bar over them and in "Actions". */
 export function hideActions({ proposals, selected, onHide }: ProposalListProps): {
   actions: TableAction[]
   actionsHint?: string
@@ -46,11 +46,13 @@ export function hideActions({ proposals, selected, onHide }: ProposalListProps):
       },
     ],
     actionsHint:
-      hidden > 0 && hidden < ticked.length
-        ? 'Some of these are already hidden'
-        : accepted
-          ? "Accepted proposals can't be hidden"
-          : undefined,
+      ticked.length === 0
+        ? 'Check one or more proposals first'
+        : hidden > 0 && hidden < ticked.length
+          ? 'Some of these are already hidden'
+          : accepted
+            ? "Accepted proposals can't be hidden"
+            : undefined,
   }
 }
 

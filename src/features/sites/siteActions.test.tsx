@@ -32,10 +32,16 @@ const choose = (action: string) => userEvent.click(screen.getByRole('button', { 
 const barGone = () => waitFor(() => expect(screen.queryByText(/ selected$/)).not.toBeInTheDocument())
 
 describe("the Sites list's actions", () => {
-  it('show once a site is ticked', async () => {
+  it('are off in "Actions" until a site is ticked, then show over the list too', async () => {
     await open()
     for (const name of ['Update Site Status', 'Delete'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Actions' }))
+    expect(await screen.findByText('Check one or more sites first')).toBeInTheDocument()
+    for (const name of ['Update Site Status', 'Delete'])
+      expect(screen.getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
     await userEvent.click(screen.getAllByRole('checkbox', { name: /^Select (?!all)/ })[0])
     for (const name of ['Update Site Status', 'Delete'])
       expect(screen.getByRole('button', { name })).toBeEnabled()

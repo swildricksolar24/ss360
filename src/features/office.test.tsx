@@ -190,7 +190,11 @@ describe('the lists, for the office', () => {
       'Accounts',
       ['Account #', 'Name', 'Email', 'Phone', 'Account Rep', 'Source', 'Last Modified', 'Status'],
     ],
-    ['/sites', 'Sites', ['Site #', 'Name', 'Address', 'Site Status', 'Account Rep', 'Type', 'Last Modified']],
+    [
+      '/sites',
+      'Sites',
+      ['Site #', 'Name', 'Address', 'Site Lead Status', 'Account Rep', 'Type', 'Last Modified'],
+    ],
     [
       '/proposals',
       'Proposals',
