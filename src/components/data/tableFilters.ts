@@ -1,3 +1,5 @@
+import { emptyRange, inRange, type DateRange } from './dateRange'
+
 /*
  * The filters behind <DataTable tools="above">: what can be picked, what is picked, and which rows that leaves.
  */
@@ -17,7 +19,15 @@ export interface ChoiceFilter<T> {
   label: string
   choices: { label: string; test: (row: T) => boolean }[]
   initial?: number
+  /**
+   * Adds a last choice, "Custom range", with From and To dates that the row's date (from this) must
+   * fall between. Either end may be left empty.
+   */
+  customRange?: (row: T) => string | null
 }
+
+/** The words for the custom-range choice. */
+export const customRangeLabel = 'Custom range'
 
 export type TableFilter<T> = PickFilter<T> | ChoiceFilter<T>
 
@@ -25,16 +35,23 @@ export type TableFilter<T> = PickFilter<T> | ChoiceFilter<T>
 export interface FilterState {
   picks: Partial<Record<string, string[]>>
   choices: Partial<Record<string, number>>
+  /** The From and To dates of each choice filter's custom range. */
+  ranges: Partial<Record<string, DateRange>>
 }
 
-export const noFilters: FilterState = { picks: {}, choices: {} }
+export const noFilters: FilterState = { picks: {}, choices: {}, ranges: {} }
 
 export const isChoice = <T>(f: TableFilter<T>): f is ChoiceFilter<T> => 'choices' in f
 export const pickValue = <T>(f: PickFilter<T>, row: T) => f.value(row) ?? f.none ?? null
 export const choiceOf = <T>(f: ChoiceFilter<T>, state: FilterState) => state.choices[f.id] ?? f.initial ?? 0
+export const rangeOf = <T>(f: ChoiceFilter<T>, state: FilterState) => state.ranges[f.id] ?? emptyRange
 
 function passes<T>(f: TableFilter<T>, row: T, state: FilterState) {
-  if (isChoice(f)) return f.choices[choiceOf(f, state)]?.test(row) ?? true
+  if (isChoice(f)) {
+    const at = choiceOf(f, state)
+    if (f.customRange && at === f.choices.length) return inRange(f.customRange(row), rangeOf(f, state))
+    return f.choices[at]?.test(row) ?? true
+  }
   const picked = state.picks[f.id] ?? []
   return picked.length === 0 || picked.includes(pickValue(f, row) ?? '')
 }

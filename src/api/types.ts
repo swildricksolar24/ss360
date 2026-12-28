@@ -22,6 +22,15 @@ export interface DesignRequest {
   designer: string | null
 }
 
+/** A dealer's own request in their Requests list, with the site and customer it is for. */
+export interface MyRequest extends DesignRequest {
+  siteNumber: string
+  accountNumber: string
+  customer: string
+  /** The site's address, as on the Sites list. */
+  address: string
+}
+
 /** One request with who sent it, for whom, and what they asked for. */
 export interface DesignRequestDetail {
   request: DesignRequest
@@ -105,7 +114,18 @@ export interface NewAccount extends NewPerson {
   /** Only when the source is Referral. */
   referredBy: string | null
   role: 'Homeowner' | 'Agent'
+  /**
+   * Prototype only, not on the live form: who looks after the account. Left out or null, the person
+   * adding it.
+   */
+  accountRep?: string | null
+  /** Prototype only: how and when the customer likes to be reached. */
+  preferredContact?: ContactMethod | null
+  bestTime?: BestTime | null
 }
+
+export type ContactMethod = 'Call' | 'Text' | 'Email'
+export type BestTime = 'Morning' | 'Afternoon' | 'Evening'
 
 export interface NewContact extends NewPerson {
   role: 'Homeowner' | 'Agent' | null

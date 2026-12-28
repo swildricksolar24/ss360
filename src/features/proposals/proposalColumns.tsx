@@ -89,5 +89,10 @@ export const proposalFilters: TableFilter<Proposal>[] = [
   { id: 'status', label: 'Status', value: (p) => p.status },
   { id: 'order', label: 'Order Status', value: (p) => p.orderStatus, none: 'No order' },
   { id: 'rep', label: 'Account Rep', value: (p) => p.accountRep },
-  { id: 'modified', label: 'Last Modified', choices: dateChoices((p) => p.lastModified) },
+  {
+    id: 'modified',
+    label: 'Last Modified',
+    choices: dateChoices((p) => p.lastModified),
+    customRange: (p) => p.lastModified,
+  },
 ]

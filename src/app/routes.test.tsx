@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { renderRoute } from '../test/renderRoute'
 import { accounts } from '../mocks/data/dealer'
-import { sectionsFor } from './navigation'
+import { menuFor } from './navigation'
+
+const dealerMenu = menuFor('Dealer')
 
 describe('app routes', () => {
   it('opens on the login form', () => {
@@ -20,7 +22,11 @@ describe('app routes', () => {
       within(nav)
         .getAllByRole('link')
         .map((l) => l.getAttribute('aria-label')),
-    ).toEqual([...sectionsFor('Dealer').map((s) => s.label), 'Settings'])
+    ).toEqual(
+      [...dealerMenu.top, ...dealerMenu.groups.flatMap((g) => g.sections)]
+        .map((s) => s.menuLabel ?? s.label)
+        .concat('Settings'),
+    )
     expect(
       within(nav)
         .getAllByRole('group')

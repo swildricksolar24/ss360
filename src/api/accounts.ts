@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import { apiCreate, apiGet, apiPost } from './client'
 import type {
   Account,
@@ -9,6 +10,8 @@ import type {
   NewFiles,
   NewNote,
   NewReferral,
+  NewSite,
+  Site,
 } from './types'
 
 export function useAccounts() {
@@ -33,6 +36,40 @@ export function useAddAccount() {
   return useMutation({
     mutationFn: (account: NewAccount) => apiCreate<Account>('/accounts', account),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+  })
+}
+
+/** What the Add Account page sends: the account, its first site unless it's added later, and a note. */
+export interface NewCustomer {
+  account: NewAccount
+  site: NewSite | null
+  /** Kept as the account's first note. May be empty. */
+  note: string
+}
+
+/**
+ * Adds an account with its first site and note, in one go. If a later part fails, trying again keeps the
+ * account already made instead of adding it twice.
+ */
+export function useCreateCustomer() {
+  const queryClient = useQueryClient()
+  const made = useRef<Account | null>(null)
+  return useMutation({
+    mutationFn: async ({ account, site, note }: NewCustomer) => {
+      made.current ??= await apiCreate<Account>('/accounts', account)
+      const { accountNumber } = made.current
+      const added = site ? await apiCreate<Site>(`/accounts/${accountNumber}/sites`, site) : null
+      if (note.trim()) {
+        const first: NewNote = { note: note.trim(), pinned: false, notify: [] }
+        await apiPost(`/accounts/${accountNumber}/notes`, first)
+      }
+      return { account: made.current, site: added }
+    },
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+        queryClient.invalidateQueries({ queryKey: ['sites'] }),
+      ]),
   })
 }
 

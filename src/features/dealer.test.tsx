@@ -211,6 +211,25 @@ describe('Table checkboxes', () => {
     vi.unstubAllGlobals()
   })
 
+  it('filters proposals by a custom date range', async () => {
+    renderRoute('/proposals')
+    const table = await screen.findByRole('table', { name: 'Proposals' })
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    const box = await screen.findByRole('dialog', { name: 'Filter proposals' })
+    expect(within(box).queryByLabelText('From')).not.toBeInTheDocument()
+    await userEvent.click(within(box).getByRole('button', { name: /^Custom range/ }))
+    const range = within(box).getByRole('group', { name: 'Last Modified, custom range' })
+    fireEvent.change(within(range).getByLabelText('From'), { target: { value: '2026-12-01' } })
+    fireEvent.change(within(range).getByLabelText('To'), { target: { value: '2026-12-15' } })
+    await userEvent.keyboard('{Escape}')
+
+    const inside = proposals.filter(
+      (p) => p.lastModified.slice(0, 10) >= '2026-12-01' && p.lastModified.slice(0, 10) <= '2026-12-15',
+    )
+    expect(bodyRows(table)).toHaveLength(Math.min(inside.length, 10))
+    expect(screen.getByRole('button', { name: 'Filter, 1 in use' })).toBeInTheDocument()
+  })
+
   it('opens a record from a click anywhere on its line', async () => {
     const { router } = renderRoute('/sites')
     const table = await screen.findByRole('table', { name: 'Sites' })

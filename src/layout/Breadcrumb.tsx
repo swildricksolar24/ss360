@@ -15,6 +15,7 @@ function useCrumbs() {
   const list = { label: section.label, to: section.path }
   // The office's page about one dealer. Its address only has an id, which means nothing to a person.
   if (first === 'users') return [list, { label: 'User Details', to: undefined }]
+  if (first === 'accounts' && second === 'new') return [list, { label: 'Add Account', to: undefined }]
   const record = decodeURIComponent(second)
   // A saved proposal has its own page under its account.
   if (third === 'proposals' && fourth && fourth !== 'new') {

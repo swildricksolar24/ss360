@@ -73,9 +73,15 @@ describe('who is signed in', () => {
     )
   })
 
-  it.each(['/chat', '/requests'])("sends the dealer home from the office's %s", async (path) => {
-    const { router } = renderRoute(path)
+  it("sends the dealer home from the office's /chat", async () => {
+    const { router } = renderRoute('/chat')
     await waitFor(() => expect(router.state.location.pathname).toBe('/dashboard'))
+  })
+
+  it("gives the dealer their own Requests, not the office's", async () => {
+    renderRoute('/requests')
+    expect(await screen.findByRole('table', { name: 'Requests' })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'In Progress' })).not.toBeInTheDocument()
   })
 
   it('keeps User Details to the office, and every section open for it', async () => {

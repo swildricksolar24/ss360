@@ -22,7 +22,7 @@ Never paste real customer data here. Describe the shape, e.g. "phone, US format"
 | Login     | `/login`                                                                      | `/login`     | Fields known; placeholder built                                                      |
 | Dashboard | `/`                                                                           | `/dashboard` | Mapped; built                                                                        |
 | Chat      | separate app on a `-chat` subdomain, opened from the top-bar chat icon        | `/chat`      | Not in the Dealer sidebar. See Chat below                                            |
-| Requests  | opened from the account page ("Design Request")                               | `/requests`  | Not in the Dealer sidebar; the Design Request dialog is designed in Figma            |
+| Requests  | opened from the account page ("Design Request")                               | `/requests`  | Not in live's Dealer sidebar. Redesign: a dealer's own list, under Proposals         |
 | Orders    | `/salesOrdersList`                                                            | `/orders`    | Mapped; built                                                                        |
 | Accounts  | `/manageAccounts`, `/accountSetup/:acct/site/:site/lead`                      | `/accounts`  | Built: list, account page with its nine tabs as a second menu on the left, and forms |
 | Sites     | `/siteList`                                                                   | `/sites`     | Mapped; built                                                                        |
@@ -52,7 +52,7 @@ Every form found so far. Priority is set with the user after all roles are mappe
 
 | Form                             | Where                                                       | Roles  | Type                 | Status                                                        |
 | -------------------------------- | ----------------------------------------------------------- | ------ | -------------------- | ------------------------------------------------------------- |
-| Add New Account                  | Dashboard / Accounts → "Add Account"                        | Dealer | Dialog               | **Built**                                                     |
+| Add New Account                  | Dashboard / Accounts → "Add Account"                        | Dealer | Page, 3 steps        | **Built**                                                     |
 | Project Details (site / lead)    | Account → site                                              | Dealer | Page, 8 tabs         | **Built**                                                     |
 | Utility Usage (monthly detail)   | Project Details → Current Usage "Detail"                    | Dealer | Dialog, 12-row table | **Built** in Edit details, except Import, Export and template |
 | Add New Site                     | Account → "Add Site"; Add Account → "Add Site"              | Dealer | Dialog               | **Built**                                                     |

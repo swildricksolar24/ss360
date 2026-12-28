@@ -1,0 +1,91 @@
+import { useState } from 'react'
+import type { FindUtilities } from '../../api/sites'
+import type { NewSite, SiteType } from '../../api/types'
+import { parseNumber } from '../../lib/parseNumber'
+import { usageOrEstimate, useUtilityChoice, type UtilityChoice } from './useUtilityChoice'
+
+export const emptySite = {
+  type: 'Residential' as SiteType,
+  companyName: '',
+  siteName: '',
+  address: '',
+  unit: '',
+  city: '',
+  state: '',
+  zip: '',
+  county: '',
+  /** Empty until picked by hand. The form uses the best match for the address until then. */
+  utility: '',
+  ratePlan: '',
+  usagePeriod: 'Monthly' as NewSite['usagePeriod'],
+  energyBill: '',
+  /** null until typed. The form estimates it from the bill until then. */
+  usageKwh: null as string | null,
+}
+export type SiteValues = typeof emptySite
+type Field = keyof SiteValues
+export type SiteErrors = Partial<Record<Field, string>>
+
+/** Problems to fix before sending. A missing utility is explained by its own field at all times. */
+function check(v: SiteValues, { utility, ratePlan }: UtilityChoice, usage: string): SiteErrors {
+  const errors: SiteErrors = {}
+  const need = (field: 'companyName' | 'address' | 'city', message: string) => {
+    if (!v[field].trim()) errors[field] = message
+  }
+  if (v.type === 'Commercial') need('companyName', "Enter the site's company name")
+  need('address', 'Enter the street address')
+  need('city', 'Enter the city')
+  if (!v.state) errors.state = 'Pick a state'
+  if (!/^\d{5}$/.test(v.zip)) errors.zip = 'Enter a 5-digit ZIP code'
+  if (utility && !ratePlan) errors.ratePlan = 'Pick a rate plan'
+  if (Number.isNaN(parseNumber(v.energyBill))) errors.energyBill = 'Enter an amount, like 185'
+  if (Number.isNaN(parseNumber(usage))) errors.usageKwh = 'Enter a number, like 1200'
+  return errors
+}
+
+/**
+ * The answers of the Add Site questions, on the Add New Site window and the Add Account page. The
+ * utilities on offer depend on the address.
+ */
+export function useSiteForm(findUtilities: FindUtilities) {
+  const [values, setValues] = useState(emptySite)
+  const [errors, setErrors] = useState<SiteErrors>({})
+  const choice = useUtilityChoice(findUtilities, values, values)
+  const usage = usageOrEstimate(values.usageKwh, values.energyBill, choice.utility)
+
+  function set<K extends Field>(field: K, value: SiteValues[K]) {
+    setValues((v) => ({ ...v, [field]: value }))
+    setErrors((e) => ({ ...e, [field]: undefined }))
+  }
+
+  /** Marks what to fix. Answers whether the site can be sent. */
+  function validate() {
+    const found = check(values, choice, usage)
+    choice.retry()
+    setErrors(found)
+    return Object.keys(found).length === 0 && choice.utility !== undefined
+  }
+
+  /** The answers as they are sent. Call after `validate`. */
+  function toSite(): NewSite {
+    return {
+      type: values.type,
+      siteName: values.siteName.trim(),
+      companyName: values.type === 'Commercial' ? values.companyName.trim() : '',
+      address: values.address.trim(),
+      unit: values.unit.trim(),
+      city: values.city.trim(),
+      state: values.state,
+      zip: values.zip,
+      county: values.county.trim(),
+      utility: choice.utility?.name ?? '',
+      ratePlan: choice.ratePlan,
+      usagePeriod: values.usagePeriod,
+      energyBill: parseNumber(values.energyBill),
+      usageKwh: parseNumber(usage),
+    }
+  }
+
+  return { values, errors, set, choice, usage, validate, toSite, dirty: values !== emptySite }
+}
+export type SiteForm = ReturnType<typeof useSiteForm>

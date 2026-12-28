@@ -102,7 +102,7 @@ export function DesignRequestWindow({
         <QueryState query={query} label="this request">
           {(detail) =>
             tab === 'request' ? (
-              <Answers detail={detail} />
+              <DesignRequestAnswers detail={detail} />
             ) : (
               <FormSection title="History" headingLevel={3}>
                 <HistoryTable label="History" events={detail.history} />
@@ -146,7 +146,17 @@ export function DesignRequestWindow({
   )
 }
 
-function Answers({ detail }: { detail: DesignRequestDetail }) {
+/**
+ * What was asked for, card by card. `forDealer` leaves out the dealer's own details, which the dealer
+ * knows; the office sees them.
+ */
+export function DesignRequestAnswers({
+  detail,
+  forDealer = false,
+}: {
+  detail: DesignRequestDetail
+  forDealer?: boolean
+}) {
   const { request, account, site, dealer, drm, rep, form } = detail
   const solar = form.system !== 'Battery Only'
   const battery = form.system !== 'Solar Only'
@@ -166,18 +176,20 @@ function Answers({ detail }: { detail: DesignRequestDetail }) {
           ]}
         />
       </FormSection>
-      <FormSection title="Dealer Information" headingLevel={3}>
-        <FactGrid
-          label="Dealer Information"
-          facts={[
-            ['Dealer', dealer],
-            ['DRM', drm],
-            ['Account Rep', request.accountRep],
-            ['Phone', rep?.phone ?? '--'],
-            ['Email', rep?.email ?? '--'],
-          ]}
-        />
-      </FormSection>
+      {!forDealer && (
+        <FormSection title="Dealer Information" headingLevel={3}>
+          <FactGrid
+            label="Dealer Information"
+            facts={[
+              ['Dealer', dealer],
+              ['DRM', drm],
+              ['Account Rep', request.accountRep],
+              ['Phone', rep?.phone ?? '--'],
+              ['Email', rep?.email ?? '--'],
+            ]}
+          />
+        </FormSection>
+      )}
       <FormSection title="Customer Information" headingLevel={3}>
         <FactGrid
           label="Customer Information"
