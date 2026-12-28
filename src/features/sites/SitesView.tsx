@@ -73,7 +73,7 @@ const columns: Column<Site>[] = [
   },
   {
     id: 'status',
-    label: 'Site Status',
+    label: 'Site Lead Status',
     width: 130,
     render: (s) => <StatusChip label={s.siteStatus} />,
     sortValue: (s) => s.siteStatus,
@@ -82,7 +82,7 @@ const columns: Column<Site>[] = [
 
 /** The Filter box's groups, as in House Cue. */
 const filterGroups: TableFilter<Site>[] = [
-  { id: 'status', label: 'Site Status', value: (s) => s.siteStatus },
+  { id: 'status', label: 'Site Lead Status', value: (s) => s.siteStatus },
   { id: 'type', label: 'Type', value: (s) => s.type },
   { id: 'rep', label: 'Account Rep', value: (s) => s.accountRep },
   { id: 'modified', label: 'Last Modified', choices: dateChoices((s) => s.lastModified) },

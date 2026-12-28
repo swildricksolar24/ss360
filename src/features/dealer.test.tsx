@@ -1,7 +1,7 @@
 import { fireEvent, act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   accountDetail,
   accounts,
@@ -175,6 +175,40 @@ describe('Table checkboxes', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reset sort' }))
     expect(screen.getByRole('button', { name: 'Sort, by Last Modified, Newest first' })).toHaveFocus()
     expect(screen.queryByRole('button', { name: 'Reset sort' })).not.toBeInTheDocument()
+  })
+
+  it('offers cards once the table no longer fits, and remembers the choice', async () => {
+    // jsdom can't measure, so the card reports a width too narrow for the table.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        report: ResizeObserverCallback
+        constructor(report: ResizeObserverCallback) {
+          this.report = report
+        }
+        observe() {
+          this.report([{ contentRect: { width: 400 } } as ResizeObserverEntry], this as never)
+        }
+        disconnect() {}
+      },
+    )
+    const { router } = renderRoute('/accounts')
+    await screen.findByRole('table', { name: 'Accounts' })
+    const toggle = await screen.findByRole('button', { name: 'Card view' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(toggle)
+
+    expect(screen.queryByRole('table', { name: 'Accounts' })).not.toBeInTheDocument()
+    const cards = within(screen.getByRole('list', { name: 'Accounts' })).getAllByRole('listitem')
+    expect(cards).toHaveLength(10)
+    expect(localStorage.getItem('ss360-view-accounts')).toBe('cards')
+    // A card checks like a row, and a click anywhere else on it opens the account.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all accounts' }))
+    expect(screen.getByText(`${accounts.length} selected`)).toBeInTheDocument()
+    const link = within(cards[0]).getAllByRole('link')[0]
+    await userEvent.click(within(cards[0]).getByText('Phone'))
+    expect(router.state.location.pathname).toBe(link.getAttribute('href'))
+    vi.unstubAllGlobals()
   })
 
   it('opens a record from a click anywhere on its line', async () => {
@@ -403,7 +437,7 @@ describe('Tables laid out like Accounts', () => {
   const headings = () => screen.getAllByRole('columnheader').map((h) => h.textContent)
 
   it.each([
-    ['/sites', ['Site #', 'Name', 'Address', 'Account Rep', 'Type', 'Last Modified', 'Site Status']],
+    ['/sites', ['Site #', 'Name', 'Address', 'Account Rep', 'Type', 'Last Modified', 'Site Lead Status']],
     [
       '/proposals',
       ['Proposal #', 'Name', 'Proposal Name', 'Account Rep', 'Order Status', 'Last Modified', 'Status'],

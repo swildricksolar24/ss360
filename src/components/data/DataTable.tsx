@@ -27,7 +27,8 @@ import { visuallyHiddenSx } from '../form/fieldLayout'
 import { ManageColumnsPanel } from './ManageColumnsPanel'
 import { TableActionsMenu, type TableAction } from './TableActionsMenu'
 import { applyFilters, noFilters, orderLabels, type FilterState, type TableFilter } from './tableFilters'
-import { FilterTool, SortTool } from './TableTools'
+import { CardList } from './CardList'
+import { FilterTool, SortTool, ViewToggle } from './TableTools'
 import { defaultSettings, useColumnSettings } from './useColumnSettings'
 
 export interface Column<T> {
@@ -279,6 +280,37 @@ export function DataTable<T>({
   const selected = givenSelected ?? ownSelected
   const setSelected = onSelectedChange ?? setOwnSelected
   const { settings, save, visibleColumns, frozenCount } = useColumnSettings(tableId, columns)
+  const tableMinWidth =
+    checkboxColumnWidth + visibleColumns.reduce((total, c) => total + c.width, 0) + (rowActions?.width ?? 0)
+  // How wide the card is, to tell when the table no longer fits and would scroll sideways.
+  const cardRef = useRef<HTMLDivElement>(null)
+  const [cardWidth, setCardWidth] = useState(0)
+  useEffect(() => {
+    const element = cardRef.current
+    if (tools !== 'above' || !element || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => setCardWidth(entry.contentRect.width))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [tools])
+  // Too narrow: a toggle offers the rows as cards. The choice is kept for next time.
+  const narrow = tools === 'above' && !fit && cardWidth > 0 && cardWidth < tableMinWidth
+  const viewKey = `ss360-view-${tableId ?? label}`
+  const [cardView, setCardViewState] = useState(() => {
+    try {
+      return localStorage.getItem(viewKey) === 'cards'
+    } catch {
+      return false
+    }
+  })
+  function setCardView(cards: boolean) {
+    setCardViewState(cards)
+    try {
+      localStorage.setItem(viewKey, cards ? 'cards' : 'table')
+    } catch {
+      // Private windows can refuse; the choice still holds until the page is left.
+    }
+  }
+  const showCards = narrow && cardView
   const [managingColumns, setManagingColumns] = useState(false)
   const [downloaded, setDownloaded] = useState<string | null>(null)
   const [scrolled, setScrolled] = useState(false)
@@ -348,7 +380,7 @@ export function DataTable<T>({
   }
 
   /** A click on a row that isn't on one of its own controls opens the row's first link. */
-  function openRowLink(event: MouseEvent<HTMLTableRowElement>) {
+  function openRowLink(event: MouseEvent<HTMLElement>) {
     const target = event.target as HTMLElement
     // A row's menus open in a layer of their own, but their clicks still bubble here through React.
     if (!event.currentTarget.contains(target)) return
@@ -473,14 +505,16 @@ export function DataTable<T>({
           compact={compactTools}
         />
       )}
+      {narrow && <ViewToggle cards={cardView} onChange={setCardView} />}
       {tableId && (
         <TableActionsMenu
           plain
           compact={compactTools}
           selectedCount={0}
-          downloadLabel="Download all"
-          onDownload={() => downloadRows(visible)}
-          downloadDisabled={visible.length === 0}
+          // The same actions as the bar over checked rows, so they are found here too.
+          actions={actions}
+          onDownload={download}
+          downloadDisabled={selected.size === 0 && visible.length === 0}
           onManageColumns={() => setManagingColumns(true)}
         />
       )}
@@ -532,7 +566,7 @@ export function DataTable<T>({
   )
 
   const card = (
-    <Card sx={{ display: 'flex', flexDirection: 'column', ...(fillHeight && fillSx) }}>
+    <Card ref={cardRef} sx={{ display: 'flex', flexDirection: 'column', ...(fillHeight && fillSx) }}>
       {!above && (searchText || filters || tableId) && (
         <Box
           sx={{
@@ -572,209 +606,237 @@ export function DataTable<T>({
       )}
       {selectionBar}
 
-      <TableContainer
-        sx={{
-          containerType: fit ? 'inline-size' : undefined,
-          ...(fillHeight && { ...fillSx, overflow: 'auto' }),
-          '@media print': { containerType: 'normal', overflow: 'visible' },
-        }}
-        onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
-      >
-        <Table
-          size="small"
-          stickyHeader={fillHeight}
-          aria-label={label}
+      {showCards ? (
+        <Box sx={fillHeight ? { ...fillSx, overflow: 'auto' } : undefined}>
+          <CardList
+            label={label}
+            rows={pageRows}
+            columns={visibleColumns}
+            getRowId={getRowId}
+            rowLabel={rowLabel}
+            selected={selected}
+            onCheck={setChecked}
+            selectAll={
+              selectAll
+                ? {
+                    checked: allShownChecked,
+                    indeterminate: someShownChecked && !allShownChecked,
+                    disabled: visible.length === 0,
+                    onChange: checkAllShown,
+                    ref: selectAllRef,
+                  }
+                : undefined
+            }
+            rowActions={rowActions?.render}
+            onOpen={rowOpensLink ? openRowLink : undefined}
+            emptyText={emptyText}
+          />
+        </Box>
+      ) : (
+        <TableContainer
           sx={{
-            tableLayout: fit ? 'auto' : 'fixed',
-            // Not "collapse": frozen cells would leave their borders behind when scrolling.
-            borderCollapse: 'separate',
-            minWidth: fit
-              ? undefined
-              : checkboxColumnWidth +
-                visibleColumns.reduce((total, c) => total + c.width, 0) +
-                (rowActions?.width ?? 0),
-            // Tighter than MUI's 16px, to make room for the checkbox column.
-            '& th, & td:not(.MuiTableCell-paddingCheckbox)': { px: 1.5 },
-            '& tbody td:not(.MuiTableCell-paddingCheckbox)': {
-              py: 0.75,
-              height: [size.tableRow, size.tableRowTwoLines, size.tableRowThreeLines][rowLines - 1],
-              overflowWrap: 'break-word',
-            },
-            ...(fit && fitSx),
-            // On paper the columns shrink to fit the sheet, and rows aren't split between sheets.
-            '@media print': {
-              tableLayout: 'auto',
-              fontSize: textStyle.small.fontSize,
-              // A table with many columns prints smaller, so none are cut off.
-              zoom: visibleColumns.length > 10 ? 0.8 : undefined,
-              minWidth: 0,
-              '& tr': { breakInside: 'avoid' },
-              '& th, & tfoot td:not(.MuiTableCell-paddingCheckbox), & tbody td:not(.MuiTableCell-paddingCheckbox)':
-                {
-                  width: 'auto',
-                  px: 0.75,
-                  typography: 'body2',
-                },
-              '& th.MuiTableCell-root.MuiTableCell-root': { whiteSpace: 'normal' },
-              // Numbers stay in one piece.
-              '& td a': { whiteSpace: 'nowrap' },
-              '& .MuiTableSortLabel-icon': { display: 'none' },
-              // Browsers repeat a table's footer on every sheet; the total belongs at the end.
-              '& tfoot': { display: 'table-row-group' },
-              '& tfoot td.MuiTableCell-root.MuiTableCell-root': { fontWeight: 600 },
-            },
+            containerType: fit ? 'inline-size' : undefined,
+            ...(fillHeight && { ...fillSx, overflow: 'auto' }),
+            '@media print': { containerType: 'normal', overflow: 'visible' },
           }}
+          onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
         >
-          <TableHead>
-            <TableRow sx={{ bgcolor: 'background.paper' }}>
-              {selectAll ? (
-                // Not a column heading: it names no column.
-                <TableCell component="td" padding="checkbox" sx={{ ...checkboxSx, ...pinnedHeadSx(true) }}>
-                  <Checkbox
-                    size="small"
-                    checked={allShownChecked}
-                    indeterminate={someShownChecked && !allShownChecked}
-                    disabled={visible.length === 0}
-                    onChange={(e) => checkAllShown(e.target.checked)}
-                    slotProps={{
-                      input: { 'aria-label': `Select all ${label.toLowerCase()}`, ref: selectAllRef },
-                    }}
-                  />
-                </TableCell>
-              ) : (
-                // No heading and no "select all" unless the page asks for it.
-                <TableCell component="td" padding="checkbox" sx={{ ...checkboxSx, ...pinnedHeadSx(true) }} />
-              )}
-              {visibleColumns.map((c, i) => (
-                <TableCell
-                  key={c.id}
-                  align={c.align}
-                  sortDirection={sort?.columnId === c.id ? sort.direction : false}
-                  sx={{
-                    width: fit ? undefined : c.width,
-                    bgcolor: 'background.paper',
-                    whiteSpace: c.wrapLabel || fit ? 'normal' : 'nowrap',
-                    py: 1.5,
-                    ...frozenSx(i),
-                    ...pinnedHeadSx(i < frozenCount),
-                  }}
-                >
-                  {c.sortValue ? (
-                    <TableSortLabel
-                      active={sort?.columnId === c.id}
-                      direction={sort?.columnId === c.id ? sort.direction : 'asc'}
-                      onClick={() => toggleSort(c.id)}
-                      // The arrow sits outside a centered heading, so the words line up with the values.
-                      sx={
-                        c.align === 'center'
-                          ? {
-                              position: 'relative',
-                              '& .MuiTableSortLabel-icon': { position: 'absolute', left: '100%' },
-                            }
-                          : undefined
-                      }
-                    >
-                      {c.label}
-                    </TableSortLabel>
-                  ) : (
-                    c.label
-                  )}
-                </TableCell>
-              ))}
-              {rowActions && (
-                <TableCell
-                  sx={{
-                    position: 'relative',
-                    width: fit ? undefined : rowActions.width,
-                    displayPrint: 'none',
-                    ...(!fit && rowActionsSx),
-                  }}
-                >
-                  <Box component="span" sx={visuallyHiddenSx}>
-                    Actions
-                  </Box>
-                </TableCell>
-              )}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {pageRows.map((row) => {
-              const id = getRowId(row)
-              return (
-                <TableRow
-                  key={id}
-                  hover
-                  selected={selected.has(id)}
-                  onClick={rowOpensLink ? openRowLink : undefined}
-                  // Frozen cells take their row's color, so it can't be see-through.
-                  sx={{ bgcolor: 'background.paper', cursor: rowOpensLink ? 'pointer' : undefined }}
-                >
-                  <TableCell padding="checkbox" sx={checkboxSx}>
+          <Table
+            size="small"
+            stickyHeader={fillHeight}
+            aria-label={label}
+            sx={{
+              tableLayout: fit ? 'auto' : 'fixed',
+              // Not "collapse": frozen cells would leave their borders behind when scrolling.
+              borderCollapse: 'separate',
+              minWidth: fit ? undefined : tableMinWidth,
+              // Tighter than MUI's 16px, to make room for the checkbox column.
+              '& th, & td:not(.MuiTableCell-paddingCheckbox)': { px: 1.5 },
+              '& tbody td:not(.MuiTableCell-paddingCheckbox)': {
+                py: 0.75,
+                height: [size.tableRow, size.tableRowTwoLines, size.tableRowThreeLines][rowLines - 1],
+                overflowWrap: 'break-word',
+              },
+              ...(fit && fitSx),
+              // On paper the columns shrink to fit the sheet, and rows aren't split between sheets.
+              '@media print': {
+                tableLayout: 'auto',
+                fontSize: textStyle.small.fontSize,
+                // A table with many columns prints smaller, so none are cut off.
+                zoom: visibleColumns.length > 10 ? 0.8 : undefined,
+                minWidth: 0,
+                '& tr': { breakInside: 'avoid' },
+                '& th, & tfoot td:not(.MuiTableCell-paddingCheckbox), & tbody td:not(.MuiTableCell-paddingCheckbox)':
+                  {
+                    width: 'auto',
+                    px: 0.75,
+                    typography: 'body2',
+                  },
+                '& th.MuiTableCell-root.MuiTableCell-root': { whiteSpace: 'normal' },
+                // Numbers stay in one piece.
+                '& td a': { whiteSpace: 'nowrap' },
+                '& .MuiTableSortLabel-icon': { display: 'none' },
+                // Browsers repeat a table's footer on every sheet; the total belongs at the end.
+                '& tfoot': { display: 'table-row-group' },
+                '& tfoot td.MuiTableCell-root.MuiTableCell-root': { fontWeight: 600 },
+              },
+            }}
+          >
+            <TableHead>
+              <TableRow sx={{ bgcolor: 'background.paper' }}>
+                {selectAll ? (
+                  // Not a column heading: it names no column.
+                  <TableCell component="td" padding="checkbox" sx={{ ...checkboxSx, ...pinnedHeadSx(true) }}>
                     <Checkbox
                       size="small"
-                      checked={selected.has(id)}
-                      onChange={(e) => setChecked(id, e.target.checked)}
-                      slotProps={{ input: { 'aria-label': `Select ${rowLabel(row)}` } }}
+                      checked={allShownChecked}
+                      indeterminate={someShownChecked && !allShownChecked}
+                      disabled={visible.length === 0}
+                      onChange={(e) => checkAllShown(e.target.checked)}
+                      slotProps={{
+                        input: { 'aria-label': `Select all ${label.toLowerCase()}`, ref: selectAllRef },
+                      }}
                     />
                   </TableCell>
-                  {visibleColumns.map((c, i) => (
-                    <TableCell
-                      key={c.id}
-                      align={c.align}
-                      sx={{ typography: 'body1', bgcolor: 'inherit', ...frozenSx(i) }}
-                    >
-                      {c.render(row)}
-                    </TableCell>
-                  ))}
-                  {rowActions && (
-                    <TableCell
-                      align="right"
-                      sx={{ whiteSpace: 'nowrap', displayPrint: 'none', ...(!fit && rowActionsSx) }}
-                    >
-                      {rowActions.render(row)}
-                    </TableCell>
-                  )}
-                </TableRow>
-              )
-            })}
-            {pageRows.length === 0 && (
-              <TableRow>
-                <TableCell
-                  colSpan={visibleColumns.length + (rowActions ? 2 : 1)}
-                  sx={{ py: 6, textAlign: 'center' }}
-                >
-                  <Typography color="textSecondary">{emptyText}</Typography>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-          {hasTotals && visible.length > 0 && (
-            <TableFooter>
-              {/* Darker than the page behind the card, so the row doesn't look like a gap in it. */}
-              <TableRow sx={{ bgcolor: 'st.total' }}>
-                <TableCell padding="checkbox" sx={checkboxSx} />
+                ) : (
+                  // No heading and no "select all" unless the page asks for it.
+                  <TableCell
+                    component="td"
+                    padding="checkbox"
+                    sx={{ ...checkboxSx, ...pinnedHeadSx(true) }}
+                  />
+                )}
                 {visibleColumns.map((c, i) => (
                   <TableCell
                     key={c.id}
                     align={c.align}
+                    sortDirection={sort?.columnId === c.id ? sort.direction : false}
                     sx={{
-                      typography: 'body1',
-                      fontWeight: 600,
-                      color: 'text.primary',
-                      bgcolor: 'inherit',
+                      width: fit ? undefined : c.width,
+                      bgcolor: 'background.paper',
+                      whiteSpace: c.wrapLabel || fit ? 'normal' : 'nowrap',
                       py: 1.5,
                       ...frozenSx(i),
+                      ...pinnedHeadSx(i < frozenCount),
                     }}
                   >
-                    {i === 0 && !c.total ? 'Total' : c.total?.(visible)}
+                    {c.sortValue ? (
+                      <TableSortLabel
+                        active={sort?.columnId === c.id}
+                        direction={sort?.columnId === c.id ? sort.direction : 'asc'}
+                        onClick={() => toggleSort(c.id)}
+                        // The arrow sits outside a centered heading, so the words line up with the values.
+                        sx={
+                          c.align === 'center'
+                            ? {
+                                position: 'relative',
+                                '& .MuiTableSortLabel-icon': { position: 'absolute', left: '100%' },
+                              }
+                            : undefined
+                        }
+                      >
+                        {c.label}
+                      </TableSortLabel>
+                    ) : (
+                      c.label
+                    )}
                   </TableCell>
                 ))}
-                {rowActions && <TableCell sx={{ displayPrint: 'none' }} />}
+                {rowActions && (
+                  <TableCell
+                    sx={{
+                      position: 'relative',
+                      width: fit ? undefined : rowActions.width,
+                      displayPrint: 'none',
+                      ...(!fit && rowActionsSx),
+                    }}
+                  >
+                    <Box component="span" sx={visuallyHiddenSx}>
+                      Actions
+                    </Box>
+                  </TableCell>
+                )}
               </TableRow>
-            </TableFooter>
-          )}
-        </Table>
-      </TableContainer>
+            </TableHead>
+            <TableBody>
+              {pageRows.map((row) => {
+                const id = getRowId(row)
+                return (
+                  <TableRow
+                    key={id}
+                    hover
+                    selected={selected.has(id)}
+                    onClick={rowOpensLink ? openRowLink : undefined}
+                    // Frozen cells take their row's color, so it can't be see-through.
+                    sx={{ bgcolor: 'background.paper', cursor: rowOpensLink ? 'pointer' : undefined }}
+                  >
+                    <TableCell padding="checkbox" sx={checkboxSx}>
+                      <Checkbox
+                        size="small"
+                        checked={selected.has(id)}
+                        onChange={(e) => setChecked(id, e.target.checked)}
+                        slotProps={{ input: { 'aria-label': `Select ${rowLabel(row)}` } }}
+                      />
+                    </TableCell>
+                    {visibleColumns.map((c, i) => (
+                      <TableCell
+                        key={c.id}
+                        align={c.align}
+                        sx={{ typography: 'body1', bgcolor: 'inherit', ...frozenSx(i) }}
+                      >
+                        {c.render(row)}
+                      </TableCell>
+                    ))}
+                    {rowActions && (
+                      <TableCell
+                        align="right"
+                        sx={{ whiteSpace: 'nowrap', displayPrint: 'none', ...(!fit && rowActionsSx) }}
+                      >
+                        {rowActions.render(row)}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                )
+              })}
+              {pageRows.length === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={visibleColumns.length + (rowActions ? 2 : 1)}
+                    sx={{ py: 6, textAlign: 'center' }}
+                  >
+                    <Typography color="textSecondary">{emptyText}</Typography>
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+            {hasTotals && visible.length > 0 && (
+              <TableFooter>
+                {/* Darker than the page behind the card, so the row doesn't look like a gap in it. */}
+                <TableRow sx={{ bgcolor: 'st.total' }}>
+                  <TableCell padding="checkbox" sx={checkboxSx} />
+                  {visibleColumns.map((c, i) => (
+                    <TableCell
+                      key={c.id}
+                      align={c.align}
+                      sx={{
+                        typography: 'body1',
+                        fontWeight: 600,
+                        color: 'text.primary',
+                        bgcolor: 'inherit',
+                        py: 1.5,
+                        ...frozenSx(i),
+                      }}
+                    >
+                      {i === 0 && !c.total ? 'Total' : c.total?.(visible)}
+                    </TableCell>
+                  ))}
+                  {rowActions && <TableCell sx={{ displayPrint: 'none' }} />}
+                </TableRow>
+              </TableFooter>
+            )}
+          </Table>
+        </TableContainer>
+      )}
 
       <Box
         sx={{
@@ -805,7 +867,16 @@ export function DataTable<T>({
         {paging && (
           <TablePagination
             component="div"
-            sx={{ ml: 'auto' }}
+            sx={{
+              ml: 'auto',
+              maxWidth: '100%',
+              // On a phone "Show 10" and "Showing 1 to 10 of 54 entries" wrap instead of being cut off.
+              '& .MuiTablePagination-toolbar': {
+                flexWrap: 'wrap',
+                justifyContent: 'flex-end',
+                pl: { xs: 1 },
+              },
+            }}
             count={visible.length}
             page={currentPage}
             rowsPerPage={pageSize}

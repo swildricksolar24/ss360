@@ -44,9 +44,10 @@ async function openWithChecked(...accountNumbers: string[]) {
   await userEvent.clear(search())
 }
 
-/** An action from the bar over the checked rows, or Download all and Manage Columns from Actions. */
+/** An action from the bar over the checked rows; Download all (Download, nothing checked) and Manage Columns from Actions. */
 async function choose(action: string) {
   if (['Download all', 'Manage Columns'].includes(action)) {
+    action = action === 'Download all' ? 'Download' : action
     await userEvent.click(actionsButton())
     await userEvent.click(await screen.findByRole('menuitem', { name: action }))
   } else await userEvent.click(barButton(action))
@@ -64,12 +65,28 @@ async function pickFilter(chip: RegExp) {
 }
 
 describe('the bar over checked rows', () => {
-  it('shows once a row is checked; Actions keeps Download all and Manage Columns', async () => {
+  it('shows once a row is checked, and Actions lists the same actions', async () => {
     await openWithChecked()
     expect(screen.queryByRole('button', { name: 'Transfer' })).not.toBeInTheDocument()
     await userEvent.click(actionsButton())
     const items = within(await screen.findByRole('menu')).getAllByRole('menuitem')
-    expect(items.map((i) => i.textContent)).toEqual(['Download all', 'Manage Columns'])
+    expect(items.map((i) => i.textContent)).toEqual([
+      'Activate',
+      'Deactivate',
+      'Transfer',
+      'Download',
+      'Manage Columns',
+    ])
+    // With nothing checked, only Download (every row shown) and Manage Columns can be used.
+    for (const item of items.slice(0, 3)) expect(item).toHaveAttribute('aria-disabled', 'true')
+    for (const item of items.slice(3)) expect(item).not.toHaveAttribute('aria-disabled')
+  })
+
+  it('runs an action from the Actions menu as from the bar', async () => {
+    await openWithChecked(active[0].accountNumber)
+    await userEvent.click(actionsButton())
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Deactivate' }))
+    expect(await screen.findByRole('dialog', { name: 'Deactivate 1 account?' })).toBeInTheDocument()
   })
 
   it('turns off Deactivate when every checked account is already inactive', async () => {
