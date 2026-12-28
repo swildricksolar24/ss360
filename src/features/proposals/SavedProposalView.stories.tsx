@@ -123,3 +123,27 @@ export const Upload: Story = {
     await expect(await screen.findByRole('dialog', { name: 'Upload Documents' })).toBeInTheDocument()
   },
 }
+
+/** Turns the new layout on for one story, and back off after it. */
+const newLayout = () => {
+  localStorage.setItem('ss360.proposalLayout', 'workspace')
+  return () => localStorage.removeItem('ss360.proposalLayout')
+}
+/**
+ * The new layout (Figma "Creating Proposal - 2.0"): the map and a tile per part beside the system and
+ * its cost, with the plans and the order on their own tabs. The switch beside Hide costs goes back.
+ */
+export const NewLayout: Story = { beforeEach: newLayout }
+/** The new layout on its Plans tab. */
+export const NewLayoutPlans: Story = {
+  beforeEach: newLayout,
+  play: async () => {
+    await userEvent.click(await screen.findByRole('tab', { name: /^Plans/ }))
+    await expect(await screen.findByRole('region', { name: 'Plans' })).toBeInTheDocument()
+  },
+}
+/** An accepted proposal opens on its Order tab. */
+export const NewLayoutOrder: Story = {
+  ...Accepted,
+  beforeEach: newLayout,
+}
