@@ -1,5 +1,6 @@
 import DownloadIcon from '@mui/icons-material/FileDownloadOutlined'
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
+import GridOnIcon from '@mui/icons-material/GridOnOutlined'
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz'
 import ViewColumnIcon from '@mui/icons-material/ViewColumnOutlined'
 import Button from '@mui/material/Button'
@@ -29,6 +30,8 @@ export interface TableActionsMenuProps {
   actionsHint?: string
   onDownload: () => void
   downloadDisabled?: boolean
+  /** Adds "Export To Excel" under Download, for the same rows. */
+  onExportExcel?: () => void
   onManageColumns: () => void
   /** Never turns green or counts, and is only as wide as its words: for the tools over a table. */
   plain?: boolean
@@ -46,6 +49,7 @@ export function TableActionsMenu({
   actionsHint,
   onDownload,
   downloadDisabled = false,
+  onExportExcel,
   onManageColumns,
   plain = false,
   compact = false,
@@ -68,6 +72,16 @@ export function TableActionsMenu({
       onSelect: onDownload,
       disabled: downloadDisabled,
     },
+    ...(onExportExcel
+      ? [
+          {
+            label: 'Export To Excel',
+            icon: <GridOnIcon fontSize="small" />,
+            onSelect: onExportExcel,
+            disabled: downloadDisabled,
+          },
+        ]
+      : []),
     { label: 'Manage Columns', icon: <ViewColumnIcon fontSize="small" />, onSelect: onManageColumns },
   ]
   const item = (a: TableAction) => (
