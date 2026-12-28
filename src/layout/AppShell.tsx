@@ -7,7 +7,7 @@ import { useAccountMenu } from '../features/accounts/useAccountMenu'
 import { KeptChatsProvider } from '../features/chat/KeptChatsProvider'
 import { SideNav } from './SideNav'
 import { TopBar } from './TopBar'
-import { useMenuMinimized } from './useMenuMinimized'
+import { useMenuMode } from './useMenuMode'
 
 /**
  * Signed-in layout from Round 12: full-height left menu, then the top bar over the page. An open
@@ -15,7 +15,8 @@ import { useMenuMinimized } from './useMenuMinimized'
  * there's no room for both, it goes under Accounts in the left menu.
  */
 export function AppShell() {
-  const [minimized, toggleMinimized] = useMenuMinimized()
+  // Folded, or opening only on hover: either way the menu takes the icons' width.
+  const minimized = useMenuMode() !== 'open'
   const smallScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'))
   const wide = useMediaQuery((theme: Theme) => theme.breakpoints.up('lg'))
   const form: AccountMenuForm = smallScreen ? 'icons' : wide || minimized ? 'column' : 'nested'
@@ -33,11 +34,7 @@ export function AppShell() {
           '@media print': { display: 'block', height: 'auto' },
         }}
       >
-        <SideNav
-          minimized={minimized}
-          onToggleMinimized={toggleMinimized}
-          underAccounts={form !== 'column' && accountMenu}
-        />
+        <SideNav underAccounts={form !== 'column' && accountMenu} />
         <Box
           sx={{
             flex: 1,

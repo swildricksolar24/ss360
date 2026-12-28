@@ -4,9 +4,11 @@ import type { DesignRequest, DesignRequestDetail, NewDesignRequest, NewSurveyReq
 
 export const designRequestKeys = { all: ['design-requests'] as const }
 
-export function useDesignRequests() {
+/** `enabled`: only the office can see requests, so others ask for none. */
+export function useDesignRequests(enabled = true) {
   return useQuery({
     queryKey: designRequestKeys.all,
+    enabled,
     queryFn: () => apiGet<DesignRequest[]>('/design-requests'),
   })
 }

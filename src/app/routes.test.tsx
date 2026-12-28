@@ -14,11 +14,18 @@ describe('app routes', () => {
   it('shows the Dealer sidebar and highlights the current section', async () => {
     renderRoute('/orders')
     const nav = screen.getByRole('navigation', { name: 'Main' })
+    // Dashboard in the top row, the groups, then Settings in the bottom row. Icons are named by aria-label.
     expect(
       within(nav)
         .getAllByRole('link')
-        .map((l) => l.textContent),
-    ).toEqual(sectionsFor('Dealer').map((s) => s.label))
+        .map((l) => l.getAttribute('aria-label')),
+    ).toEqual([...sectionsFor('Dealer').map((s) => s.label), 'Settings'])
+    expect(
+      within(nav)
+        .getAllByRole('group')
+        .slice(1)
+        .map((g) => g.getAttribute('aria-label')),
+    ).toEqual(['Customer', 'Pipeline', 'Tools', 'Team'])
     expect(within(nav).getByRole('link', { name: 'Orders' })).toHaveClass('active')
     expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeInTheDocument()
   })
@@ -50,6 +57,47 @@ describe('left menu', () => {
     await userEvent.click(within(menu()).getByRole('button', { name: 'Expand menu' }))
     expect(within(menu()).getByRole('button', { name: 'Minimize menu' })).toBeInTheDocument()
     expect(localStorage.getItem('ss360-menu')).toBe('open')
+  })
+
+  it('folds and opens with the [ key, but not while typing', async () => {
+    renderRoute('/orders')
+    const menu = () => screen.getByRole('navigation', { name: 'Main' })
+    await screen.findByRole('heading', { level: 1, name: 'Orders' })
+    // userEvent reads [ as the start of a key name, so [[ types one.
+    await userEvent.keyboard('[[')
+    expect(within(menu()).getByRole('button', { name: 'Expand menu' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      '[',
+    )
+    expect(localStorage.getItem('ss360-menu')).toBe('minimized')
+    await userEvent.keyboard('[[')
+    expect(within(menu()).getByRole('button', { name: 'Minimize menu' })).toBeInTheDocument()
+    // In a search box the key is just typed.
+    const search = screen.getByRole('searchbox')
+    await userEvent.type(search, '[[')
+    expect(search).toHaveValue('[')
+    expect(within(menu()).getByRole('button', { name: 'Minimize menu' })).toBeInTheDocument()
+  })
+
+  it('counts the orders that need the dealer', async () => {
+    renderRoute('/orders')
+    const orders = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', {
+      name: 'Orders',
+    })
+    await waitFor(() => expect(orders).toHaveAccessibleDescription(/^\d+ orders? needs? attention$/))
+  })
+
+  it('finds a page or a record from its search, and opens it', async () => {
+    const { router } = renderRoute('/orders')
+    await userEvent.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('button', { name: 'Search' }),
+    )
+    const box = await screen.findByRole('combobox', { name: 'Search pages and records' })
+    expect(box).toHaveFocus()
+    await userEvent.type(box, 'Sit')
+    await userEvent.click(await screen.findByRole('option', { name: 'Sites' }))
+    expect(router.state.location.pathname).toBe('/sites')
+    expect(screen.queryByRole('dialog', { name: 'Search' })).not.toBeInTheDocument()
   })
 })
 
@@ -121,12 +169,10 @@ describe('prototype helper', () => {
     ).toBeInTheDocument()
   })
 
-  it('sits beside the light/dark button on every page and can go back to login', async () => {
+  it('sits in the top bar on every page and can go back to login', async () => {
     const { router } = renderRoute('/orders')
     const bar = await screen.findByRole('banner')
     const helper = within(bar).getByRole('button', { name: 'Sign in as' })
-    const toggle = within(bar).getByRole('button', { name: /^Switch to (dark|light) mode$/ })
-    expect(helper.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await userEvent.click(helper)
     await userEvent.click(screen.getByRole('menuitem', { name: 'Back to login' }))
     expect(router.state.location.pathname).toBe('/login')
@@ -146,11 +192,11 @@ describe('light and dark mode', () => {
     // The Round 12 logo is one component; its name follows the mode's text color.
     expect(screen.getByRole('img', { name: 'Solar Suite 360' })).toBeInTheDocument()
     // React Router renders navigations as transitions, so the login page can still be on screen
-    // right after navigate() resolves. Wait for the dashboard, then use the top bar's switch.
+    // right after navigate() resolves. Wait for the dashboard, then use the left menu's switch.
     await router.navigate('/dashboard')
     await screen.findByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)/ })
-    const topBar = screen.getByRole('banner')
-    await userEvent.click(within(topBar).getByRole('button', { name: 'Switch to light mode' }))
+    const menu = screen.getByRole('navigation', { name: 'Main' })
+    await userEvent.click(within(menu).getByRole('button', { name: 'Switch to light mode' }))
     await waitFor(() => expect(html).not.toHaveClass('dark'))
     expect(localStorage.getItem('mui-mode')).toBe('light')
   })

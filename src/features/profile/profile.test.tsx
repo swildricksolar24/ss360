@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { renderRoute } from '../../test/renderRoute'
 
 const openMenu = async () => {
-  const bar = await screen.findByRole('banner')
-  await userEvent.click(within(bar).getByRole('button', { name: 'Your profile' }))
+  const menu = await screen.findByRole('navigation', { name: 'Main' })
+  await userEvent.click(within(menu).getByRole('button', { name: 'Your profile' }))
   return screen.findByRole('menu', { name: 'Your profile' })
 }
 const pick = async (name: string) => {
@@ -14,10 +14,12 @@ const pick = async (name: string) => {
 }
 
 describe('profile menu', () => {
-  it('is last in the top bar, with the same choices as the live portal', async () => {
+  it('is a card under the logo, with the same choices as the live portal', async () => {
     renderRoute('/orders')
-    const buttons = within(await screen.findByRole('banner')).getAllByRole('button')
-    expect(buttons.at(-1)).toHaveAccessibleName('Your profile')
+    const card = within(await screen.findByRole('navigation', { name: 'Main' })).getByRole('button', {
+      name: 'Your profile',
+    })
+    expect(card).toHaveTextContent('Dana DealerDealer')
     const menu = await openMenu()
     expect(
       within(menu)
@@ -33,8 +35,10 @@ describe('profile menu', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'secret')
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await userEvent.click(await screen.findByRole('link', { name: 'Orders' }))
-    await openMenu()
-    expect(screen.getByText('pat@example.com')).toBeInTheDocument()
+    // No name to show, so the card and the menu both show the email.
+    expect(screen.getByRole('button', { name: 'Your profile' })).toHaveTextContent('pat@example.com')
+    const menu = await openMenu()
+    expect(menu.parentElement).toHaveTextContent('pat@example.com')
     expect(screen.queryByText('Dana Dealer')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('menuitem', { name: 'Sign Out' }))
     expect(router.state.location.pathname).toBe('/login')

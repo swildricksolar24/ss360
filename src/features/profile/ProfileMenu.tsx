@@ -1,14 +1,16 @@
 import CampaignOutlined from '@mui/icons-material/CampaignOutlined'
-import ChatOutlined from '@mui/icons-material/ChatOutlined'
+import Check from '@mui/icons-material/Check'
+import ExpandMore from '@mui/icons-material/ExpandMore'
 import HeadsetMicOutlined from '@mui/icons-material/HeadsetMicOutlined'
 import Logout from '@mui/icons-material/Logout'
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined'
 import Avatar from '@mui/material/Avatar'
 import Box from '@mui/material/Box'
+import ButtonBase from '@mui/material/ButtonBase'
 import Divider from '@mui/material/Divider'
-import IconButton from '@mui/material/IconButton'
 import ListItemIcon from '@mui/material/ListItemIcon'
 import ListItemText from '@mui/material/ListItemText'
+import ListSubheader from '@mui/material/ListSubheader'
 import MenuItem from '@mui/material/MenuItem'
 import MenuList from '@mui/material/MenuList'
 import Popover from '@mui/material/Popover'
@@ -18,33 +20,29 @@ import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { menuModes, setMenuMode, useMenuMode } from '../../layout/useMenuMode'
 import { initials } from '../../lib/initials'
-import { size, textStyle } from '../../theme'
+import { motion, radius, size, textStyle } from '../../theme'
 import type { SignedInUser } from '../auth/signedInUser'
-import { CornerBadge } from '../chat/ChatButton'
-import { unreadText } from '../chat/message'
 import { SoftwareUpdatesDialog } from './SoftwareUpdatesDialog'
 
 export interface ProfileMenuProps {
   user: SignedInUser
   /** Opens the Support panel. Gets the button to return the keyboard to afterwards. */
   onSupport: (button: HTMLElement) => void
-  /**
-   * Opens the chat, in the same way. Only on phones, where the top bar has no room for its button. Left
-   * out for those who have Chat in the left menu.
-   */
-  onChat?: (button: HTMLElement) => void
-  /** The chat's unread messages. */
-  unread?: number
+  /** The left menu is icons only: just the picture, with its name in a tooltip. */
+  collapsed?: boolean
 }
 
 /**
- * The signed-in person's menu, last in the top bar. Same choices as the live portal's: their name
- * and email, Settings, Support, Software Update and Sign Out.
+ * The signed-in person's card at the top of the left menu, from House Cue: their picture, name and
+ * role. It opens the live portal's choices (their name and email, Settings, Support, Software Update
+ * and Sign Out) and, on a computer, how the left menu shows.
  */
-export function ProfileMenu({ user, onSupport, onChat, unread = 0 }: ProfileMenuProps) {
-  const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'))
+export function ProfileMenu({ user, onSupport, collapsed = false }: ProfileMenuProps) {
+  const computer = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'))
   const navigate = useNavigate()
+  const mode = useMenuMode()
   const [button, setButton] = useState<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
   const [updates, setUpdates] = useState(false)
@@ -61,44 +59,112 @@ export function ProfileMenu({ user, onSupport, onChat, unread = 0 }: ProfileMenu
     </MenuItem>
   )
 
+  const avatar = (
+    <Avatar
+      src={user.photo}
+      // The button already says who it is.
+      alt=""
+      sx={{
+        ...textStyle.label,
+        width: size.menuAvatar,
+        height: size.menuAvatar,
+        bgcolor: 'primary.main',
+        color: 'primary.contrastText',
+      }}
+    >
+      {initials(user.name ?? user.email)}
+    </Avatar>
+  )
+
   return (
     <>
-      <Tooltip title="Your profile">
-        <IconButton
+      <Tooltip title={collapsed ? 'Your profile' : ''} placement="right">
+        <ButtonBase
           ref={setButton}
           id="profile-button"
-          aria-label={`Your profile${phone ? unreadText(unread) : ''}`}
+          aria-label="Your profile"
           aria-haspopup="menu"
           aria-controls={open ? 'profile-menu' : undefined}
           aria-expanded={open ? 'true' : undefined}
           onClick={() => setOpen(true)}
-          sx={{ position: 'relative', p: 0, width: size.control, height: size.control }}
+          sx={{
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            gap: 1,
+            width: collapsed ? size.menuIcon : '100%',
+            minHeight: collapsed ? size.menuIcon : size.control + 8,
+            alignSelf: collapsed ? 'center' : 'stretch',
+            px: collapsed ? 0 : 1,
+            textAlign: 'left',
+            borderRadius: `${radius.card}px`,
+            border: collapsed ? 0 : 1,
+            borderColor: 'divider',
+            bgcolor: collapsed ? 'transparent' : 'background.paper',
+            '&:hover, &[aria-expanded="true"]': { bgcolor: 'st.selected' },
+            '&.Mui-focusVisible': {
+              outline: 3,
+              outlineStyle: 'solid',
+              outlineColor: 'st.focus',
+              outlineOffset: 2,
+            },
+          }}
         >
-          <Avatar
-            src={user.photo}
-            // The button already says what it is.
-            alt=""
-            sx={{
-              ...textStyle.label,
-              width: size.control,
-              height: size.control,
-              bgcolor: 'primary.main',
-              color: 'primary.contrastText',
-            }}
-          >
-            {initials(user.name ?? user.email)}
-          </Avatar>
-          {phone && unread > 0 && <CornerBadge count={unread} />}
-        </IconButton>
+          {avatar}
+          {!collapsed && (
+            <>
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography
+                  component="span"
+                  sx={{
+                    ...textStyle.label,
+                    display: 'block',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {user.name ?? user.email}
+                </Typography>
+                <Typography
+                  component="span"
+                  sx={{
+                    ...textStyle.menuCardDetail,
+                    display: 'block',
+                    color: 'text.secondary',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {user.role}
+                </Typography>
+              </Box>
+              <ExpandMore
+                fontSize="small"
+                aria-hidden
+                sx={{
+                  color: 'text.secondary',
+                  transition: `transform ${motion.menu}ms ease`,
+                  transform: open ? 'rotate(180deg)' : 'none',
+                  '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+                }}
+              />
+            </>
+          )}
+        </ButtonBase>
       </Tooltip>
 
       <Popover
         open={open}
         anchorEl={button}
         onClose={() => setOpen(false)}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        slotProps={{ paper: { sx: { mt: 1, width: 260 } } }}
+        anchorOrigin={
+          collapsed ? { vertical: 'top', horizontal: 'right' } : { vertical: 'bottom', horizontal: 'left' }
+        }
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        slotProps={{ paper: { sx: { mt: collapsed ? 0 : 1, ml: collapsed ? 1 : 0, width: 260 } } }}
       >
         <Box sx={{ px: 2, pt: 2, pb: 1.5, overflowWrap: 'anywhere' }}>
           {user.name && <Typography variant="h3">{user.name}</Typography>}
@@ -122,15 +188,29 @@ export function ProfileMenu({ user, onSupport, onChat, unread = 0 }: ProfileMenu
           {/* As on live, a DRM has no Settings. */}
           {user.role !== 'DRM' &&
             item('Settings', <SettingsOutlined fontSize="small" />, () => void navigate('/settings'))}
-          {phone &&
-            onChat &&
-            item(
-              `Chat${unread ? ` (${unread})` : ''}`,
-              <ChatOutlined fontSize="small" />,
-              () => button && onChat(button),
-            )}
           {item('Support', <HeadsetMicOutlined fontSize="small" />, () => button && onSupport(button))}
           {item('Software Update', <CampaignOutlined fontSize="small" />, () => setUpdates(true))}
+          {/* Phones and small tablets always have the icons, so there's nothing to pick there. */}
+          {computer && [
+            <Divider key="line" component="li" />,
+            <ListSubheader
+              key="heading"
+              sx={{ ...textStyle.menuHeading, lineHeight: '32px', bgcolor: 'transparent' }}
+            >
+              Side menu
+            </ListSubheader>,
+            ...menuModes.map((m) => (
+              <MenuItem
+                key={m.value}
+                role="menuitemradio"
+                aria-checked={mode === m.value}
+                onClick={() => setMenuMode(m.value)}
+              >
+                <ListItemIcon>{mode === m.value && <Check fontSize="small" />}</ListItemIcon>
+                <ListItemText primary={m.label} />
+              </MenuItem>
+            )),
+          ]}
           <Divider component="li" />
           {item('Sign Out', <Logout fontSize="small" />, () => void navigate('/login'))}
         </MenuList>

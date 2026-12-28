@@ -10,7 +10,7 @@ import Snackbar from '@mui/material/Snackbar'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import type { OrderDetail } from '../../api/types'
-import { StatusChip } from '../../components/data'
+import { StatusChip, StepTimeline, stepStates } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { layout } from '../../theme'
 import { FactGrid } from './FactGrid'
@@ -48,6 +48,8 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
   const [done, setDone] = useState<string | null>(null)
   const stageChip = <StatusChip label={stage} tone={stage === 'Completed' ? 'success' : 'info'} />
   const everything = canOpen.every((id) => open.includes(id))
+  const counts = orderPhases.map((phase) => phaseCount(phase, progress))
+  const states = stepStates(counts)
 
   async function refresh() {
     setRefreshing(true)
@@ -88,6 +90,16 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
           </Button>
         </Box>
       </Card>
+      <Card sx={{ p: { xs: 2, sm: 3 } }}>
+        <StepTimeline
+          label="Order progress"
+          steps={orderPhases.map((phase, i) => ({
+            title: phase.title,
+            meta: `${counts[i].done} of ${counts[i].needed} done`,
+            state: states[i],
+          }))}
+        />
+      </Card>
       <Box
         sx={{
           display: 'grid',
@@ -97,7 +109,7 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
         }}
       >
         {orderPhases.map((phase, i) => {
-          const { done: finished, needed } = phaseCount(phase, progress)
+          const { done: finished, needed } = counts[i]
           const headingId = `phase-${i + 1}`
           return (
             <Card key={phase.title} component="section" aria-labelledby={headingId}>

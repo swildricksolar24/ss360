@@ -39,7 +39,7 @@ describe('settings', () => {
 })
 
 describe('dealer information', () => {
-  it('saves, stays on the page, and updates the name in the top bar', async () => {
+  it('saves, stays on the page, and updates the name in the left menu', async () => {
     renderRoute('/settings/dealer')
     await screen.findByRole('form', { name: 'Dealer Information' })
     expect(saveButton()).toBeDisabled()
@@ -47,8 +47,11 @@ describe('dealer information', () => {
     await userEvent.click(saveButton())
     expect(await saved()).toBeInTheDocument()
     expect(saveButton()).toBeDisabled()
+    // The left menu's profile card has the new name too.
+    expect(screen.getByRole('button', { name: 'Your profile' })).toHaveTextContent('Robin Sample')
     await userEvent.click(screen.getByRole('button', { name: 'Your profile' }))
-    expect(await screen.findByText('Robin Sample')).toBeInTheDocument()
+    expect(await screen.findByRole('menu', { name: 'Your profile' })).toBeInTheDocument()
+    expect(screen.getAllByText('Robin Sample')).toHaveLength(2)
   })
 
   it('never asks for an email password', async () => {

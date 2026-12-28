@@ -130,7 +130,16 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
   const [filter, setFilter] = useState<DashboardFilter>('requiresAttention')
   const queue = queues.find((q) => q.id === filter)!
   const needs = needsFrom(data.rows)
-  const count = (id: DashboardFilter) => data.rows.filter((r) => r.filters.includes(id)).length
+  const inQueue = (id: DashboardFilter) => data.rows.filter((r) => r.filters.includes(id))
+  /** Under each card's number: when the oldest in it was accepted, when its rows have a date. */
+  const note = (rows: DashboardRow[]) => {
+    if (rows.length === 0) return 'Nothing waiting'
+    const oldest = rows
+      .map((r) => r.acceptedOn)
+      .filter((d) => d !== null)
+      .sort()[0]
+    return oldest ? `Oldest accepted ${formatDate(oldest)}` : undefined
+  }
 
   const items: RecordListItem[] = data.rows
     .filter((r) => r.filters.includes(filter))
@@ -165,12 +174,14 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
 
       <Box sx={statGridSx}>
         {queues.map((q) => {
-          const n = count(q.id)
+          const rows = inQueue(q.id)
+          const n = rows.length
           return (
             <StatCard
               key={q.id}
               value={n}
               label={q.label}
+              note={note(rows)}
               tone={q.urgent && n > 0 ? 'warning' : 'default'}
               selected={q.id === filter}
               onClick={() => setFilter(q.id)}

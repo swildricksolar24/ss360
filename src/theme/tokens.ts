@@ -179,6 +179,16 @@ export const textStyle = {
   badge: { fontSize: 11.5, fontWeight: 700, lineHeight: 1 },
   /** Not in Round 12: the same, in the corner of an icon. */
   badgeSmall: { fontSize: 10, fontWeight: 700, lineHeight: 1 },
+  /** Not in Round 12: a group heading in the left menu ("CUSTOMER"), from House Cue. Shown in capitals. */
+  menuHeading: {
+    fontSize: 11,
+    fontWeight: 700,
+    lineHeight: '16px',
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase',
+  },
+  /** Not in Round 12: the second line on the left menu's profile card (the person's role). */
+  menuCardDetail: { fontSize: 12.5, fontWeight: 500, lineHeight: '16px' },
   button: { fontSize: 14.5, fontWeight: 500, lineHeight: 1.2 },
 } as const
 
@@ -190,6 +200,8 @@ export const shadow = {
   panel: '-16px 0 48px rgba(17, 21, 27, 0.14)',
   /** Not in Round 12: the chat window, which floats over the page. */
   floating: '0 12px 40px rgba(17, 21, 27, 0.22)',
+  /** Not in Round 12: the left menu while it lies open over the page ("Expand on hover"). */
+  menuPeek: '16px 0 48px rgba(17, 21, 27, 0.14)',
 } as const
 
 /** Control sizes from Round 12: 44px touch targets, 48px inputs. */
@@ -204,6 +216,12 @@ export const size = {
   /** Not in Round 12: a menu item's count, as a notification badge. Small is for an icon's corner. */
   countBadge: 20,
   countBadgeSmall: 16,
+  /** Not in Round 12: an icon button in the left menu's top and bottom rows, from House Cue. */
+  menuIcon: 40,
+  /** Not in Round 12: a step's circle on a timeline (an order's phases), from House Cue. */
+  timelineMarker: 24,
+  /** Not in Round 12: the picture on the left menu's profile card. */
+  menuAvatar: 32,
   /** Not in Round 12: a person's photo or a logo on a settings form. */
   photo: 88,
   logoPreviewWidth: 280,
@@ -223,7 +241,8 @@ export const size = {
 
 export const layout = {
   topBarHeight: 60,
-  sideNavWidth: 216,
+  /** Round 12's 216px, widened for the profile card's name and role (docs/design-decisions.md, 2026-12-28). */
+  sideNavWidth: 240,
   sideNavCollapsedWidth: 72,
   /** Not in Round 12: an account's own menu, beside its page. */
   accountMenuWidth: 200,
@@ -264,6 +283,9 @@ export const layout = {
   siteListMaxHeight: 264,
   /** Not in Round 12: the search box above the office's dashboard cards. */
   dashboardSearchMaxWidth: 480,
+  /** Not in Round 12: the left menu's search box and its list of results, from House Cue. */
+  menuSearchWidth: 360,
+  menuSearchListHeight: 320,
   /** Not in Round 12: a list of people to pick one from, in a window. */
   pickListHeight: 240,
 } as const

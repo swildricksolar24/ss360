@@ -13,8 +13,9 @@ queryClient.setQueryData(['accounts', accountNumber], accountDetail(accountNumbe
 const accountOpen = { path: `/accounts/${accountNumber}/details` }
 
 /**
- * The signed-in frame: the left menu, the top bar and the page. An open account's own menu sits
- * beside its page from 1200px or with the left menu minimized, and under Accounts when there is less room.
+ * The signed-in frame: the left menu (top icons, profile card, grouped sections, bottom icons), the
+ * top bar and the page. An open account's own menu sits beside its page from 1200px or with the left
+ * menu minimized, and under Accounts when there is less room.
  */
 const meta = {
   title: 'Layout/AppShell',
@@ -82,6 +83,14 @@ export const MenuMinimized: Story = {
   parameters: { path: '/dashboard' },
   beforeEach: () => {
     localStorage.setItem('ss360-menu', 'minimized')
+    return () => localStorage.removeItem('ss360-menu')
+  },
+}
+/** "Expand on hover", picked in the profile menu: icons until the pointer rests on the menu. */
+export const MenuExpandOnHover: Story = {
+  parameters: { path: '/dashboard' },
+  beforeEach: () => {
+    localStorage.setItem('ss360-menu', 'hover')
     return () => localStorage.removeItem('ss360-menu')
   },
 }
