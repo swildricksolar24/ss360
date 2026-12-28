@@ -77,7 +77,7 @@ export function AssignOrderDialog({
                   <MuiTextField
                     size="small"
                     type="search"
-                    placeholder="Search User"
+                    placeholder="Search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     slotProps={{

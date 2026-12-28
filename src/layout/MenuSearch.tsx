@@ -132,7 +132,7 @@ export function MenuSearch({ role, children }: MenuSearchProps) {
               {...params}
               autoFocus
               size="small"
-              placeholder="Search pages, accounts, sites…"
+              placeholder="Search"
               slotProps={{
                 ...params.slotProps,
                 htmlInput: { ...params.slotProps.htmlInput, 'aria-label': 'Search pages and records' },

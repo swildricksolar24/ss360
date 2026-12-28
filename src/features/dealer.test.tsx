@@ -97,13 +97,23 @@ describe('Accounts', () => {
     expect(within(first()).getByText('Inactive')).toBeInTheDocument()
   })
 
-  it('clears the search and status filter with "Clear All"', async () => {
+  it('filters from the Filter box, marks Filter as in use, and clears it with the ×', async () => {
     renderRoute('/accounts')
-    await userEvent.type(await screen.findByRole('searchbox', { name: 'Search accounts' }), 'zzz')
-    expect(screen.getByText('No data found')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear All' }))
-    expect(screen.getByRole('searchbox', { name: 'Search accounts' })).toHaveValue('')
-    expect(screen.queryByRole('button', { name: 'Clear All' })).not.toBeInTheDocument()
+    const table = await screen.findByRole('table', { name: 'Accounts' })
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    const box = await screen.findByRole('dialog', { name: 'Filter accounts' })
+    const inactive = accounts.filter((a) => a.status === 'Inactive')
+    await userEvent.click(within(box).getByRole('button', { name: `Inactive ${inactive.length}` }))
+    await userEvent.keyboard('{Escape}')
+
+    expect(bodyRows(table)).toHaveLength(inactive.length)
+    expect(screen.getByRole('button', { name: 'Filter, 1 in use' })).toBeInTheDocument()
+    // No chips under the tools: the Filter box shows what is picked.
+    expect(screen.queryByText('Status: Inactive')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+    expect(bodyRows(table)).toHaveLength(10)
   })
 })
 
@@ -144,6 +154,27 @@ describe('Table checkboxes', () => {
     expect(all).toBeChecked()
     await userEvent.click(all)
     expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
+  })
+
+  it('sorts from the Sort box by chips, marks it, and puts it back with the ×', async () => {
+    renderRoute('/sites')
+    const table = await screen.findByRole('table', { name: 'Sites' })
+    // Starts in its own order, newest first, so Sort isn't marked.
+    expect(screen.queryByRole('button', { name: 'Reset sort' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Sort/ }))
+    const box = await screen.findByRole('dialog', { name: 'Sort sites' })
+    await userEvent.click(
+      within(within(box).getByRole('group', { name: 'Sort by' })).getByRole('button', { name: 'Name' }),
+    )
+    await userEvent.click(within(box).getByRole('button', { name: 'Z–A, high to low' }))
+    await userEvent.keyboard('{Escape}')
+
+    const names = () => bodyRows(table).map((r) => within(r).getAllByRole('cell')[2].textContent)
+    expect(names()).toEqual([...names()].sort().reverse())
+    expect(screen.getByRole('button', { name: 'Sort, by Name, Z–A, high to low' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Reset sort' }))
+    expect(screen.getByRole('button', { name: 'Sort, by Last Modified, Newest first' })).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Reset sort' })).not.toBeInTheDocument()
   })
 
   it('opens a record from a click anywhere on its line', async () => {

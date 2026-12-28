@@ -258,6 +258,10 @@ export const layout = {
   reviewColumns: 900,
   /** Not in Round 12: the Manage Columns and Support panels. */
   sidePanelWidth: 360,
+  /** Not in Round 12: the Filter and Sort boxes over a list, from House Cue. */
+  tablePopoverWidth: 340,
+  /** Not in Round 12: the least height of a list page that keeps its heading and tools in place. */
+  listPageMinHeight: 440,
   /** Not in Round 12: the chat window. The width, both heights and the gaps to the screen's edges are the live portal's. */
   chatWidth: 455,
   chatHeight: 500,

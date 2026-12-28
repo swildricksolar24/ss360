@@ -1,3 +1,4 @@
+import DownloadIcon from '@mui/icons-material/FileDownloadOutlined'
 import SearchIcon from '@mui/icons-material/Search'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -16,13 +17,17 @@ import TableSortLabel from '@mui/material/TableSortLabel'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import Snackbar from '@mui/material/Snackbar'
-import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
+import type { Theme } from '@mui/material/styles'
+import useMediaQuery from '@mui/material/useMediaQuery'
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { downloadCsv, toCsv, type CsvValue } from '../../lib/csv'
 import { motion, size, textStyle } from '../../theme'
 import { visuallyHiddenSx } from '../form/fieldLayout'
 import { ManageColumnsPanel } from './ManageColumnsPanel'
 import { TableActionsMenu, type TableAction } from './TableActionsMenu'
+import { applyFilters, noFilters, orderLabels, type FilterState, type TableFilter } from './tableFilters'
+import { FilterTool, SortTool } from './TableTools'
 import { defaultSettings, useColumnSettings } from './useColumnSettings'
 
 export interface Column<T> {
@@ -66,11 +71,23 @@ export interface DataTableProps<T> {
   rowLabel?: (row: T) => string
   /** Text the search box matches. Omit to hide the search box. */
   searchText?: (row: T) => string
-  searchPlaceholder?: string
   /** Lets the search box get shorter, so a date filter and "Actions" fit beside it on one line. */
   shortSearch?: boolean
-  /** The search box takes all the room the filters leave, across the top of the table. */
-  wideSearch?: boolean
+  /**
+   * Where the search and the tools go. "inside" (the default): in the card, over the rows. "above", as
+   * in House Cue: on one line over the card (search, Filter, Sort, Actions, then `toolbarEnd`), with the
+   * filters (`filterGroups`) in a box of chips, and a bar over the rows with `actions` once any are checked.
+   */
+  tools?: 'inside' | 'above'
+  /** With tools="above": the Filter box's groups. The table filters `rows` itself. */
+  filterGroups?: TableFilter<T>[]
+  /** With tools="above": at the end of the line, e.g. an Add button. */
+  toolbarEnd?: ReactNode
+  /**
+   * Fills the room it is given (a <ListPage>): the rows scroll inside the card under column headings
+   * that stay put, with the paging always in view.
+   */
+  fillHeight?: boolean
   /**
    * A click anywhere on a row opens its record: the row's first link, e.g. the account number. Its
    * buttons, checkbox and other links still do their own thing; the keyboard uses the link itself.
@@ -151,6 +168,9 @@ const stickySx = (left: number, edge: boolean) => ({
 })
 
 /** Keeps a row's buttons in reach at the right edge while a wide table scrolls. */
+/** Takes the room left in a column that fills the page (<DataTable fillHeight>). */
+const fillSx = { flex: 1, minHeight: 0, '@media print': { flex: 'none' } }
+
 const rowActionsSx = {
   position: { xs: 'relative', sm: 'sticky' },
   right: 0,
@@ -225,9 +245,11 @@ export function DataTable<T>({
   getRowId,
   rowLabel = getRowId,
   searchText,
-  searchPlaceholder = 'Search',
   shortSearch = false,
-  wideSearch = false,
+  tools = 'inside',
+  filterGroups,
+  toolbarEnd,
+  fillHeight = false,
   rowOpensLink = false,
   selectAll = false,
   initialSort,
@@ -262,6 +284,18 @@ export function DataTable<T>({
   const [scrolled, setScrolled] = useState(false)
   const printing = usePrinting(printAllRows)
   const pageSize = paging && !printing ? chosenPageSize : Math.max(rows.length, 1)
+  const above = tools === 'above'
+  // Where focus goes back to after an action from the bar over checked rows, which leaves with them.
+  const selectAllRef = useRef<HTMLInputElement>(null)
+  const [filterState, setFilterState] = useState<FilterState>(noFilters)
+  const compactTools = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'))
+  const filtered = useMemo(
+    () => (filterGroups ? applyFilters(rows, filterGroups, filterState) : rows),
+    [rows, filterGroups, filterState],
+  )
+  const sortColumns = columns
+    .filter((c) => c.sortValue)
+    .map((c) => ({ id: c.id, label: c.label, orders: orderLabels(rows.slice(0, 20).map(c.sortValue!)) }))
 
   const sorted = useMemo(() => {
     const column = sort && columns.find((c) => c.id === sort.columnId)
@@ -275,10 +309,10 @@ export function DataTable<T>({
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     const list = sorted(
-      needle && searchText ? rows.filter((r) => searchText(r).toLowerCase().includes(needle)) : rows,
+      needle && searchText ? filtered.filter((r) => searchText(r).toLowerCase().includes(needle)) : filtered,
     )
     return pinned ? [...list.filter(pinned), ...list.filter((r) => !pinned(r))] : list
-  }, [rows, query, searchText, sorted, pinned])
+  }, [filtered, query, searchText, sorted, pinned])
 
   const lastPage = Math.max(0, Math.ceil(visible.length / pageSize) - 1)
   const currentPage = Math.min(page, lastPage)
@@ -326,7 +360,10 @@ export function DataTable<T>({
 
   /** The checked rows, or every row that matches the search and filters when none are checked. */
   function download() {
-    const chosen = selected.size > 0 ? sorted(allRows.filter((r) => selected.has(getRowId(r)))) : visible
+    downloadRows(selected.size > 0 ? sorted(allRows.filter((r) => selected.has(getRowId(r)))) : visible)
+  }
+
+  function downloadRows(chosen: T[]) {
     const fileName = `${label}.csv`
     downloadCsv(
       fileName,
@@ -351,6 +388,9 @@ export function DataTable<T>({
     )
   }
   const checkboxSx = frozenCount > 0 ? { ...checkboxCellSx, ...stickySx(0, false) } : checkboxCellSx
+  /** A pinned column heading sits over the rows, and a frozen one over the frozen cells too. */
+  const pinnedHeadSx = (frozen: boolean) =>
+    fillHeight ? { top: 0, zIndex: frozen ? 3 : 2, bgcolor: 'background.paper' } : {}
 
   function clearAll() {
     setQuery('')
@@ -358,9 +398,142 @@ export function DataTable<T>({
     onClearFilters?.()
   }
 
-  return (
-    <Card sx={{ display: 'flex', flexDirection: 'column' }}>
-      {(searchText || filters || tableId) && (
+  function changeFilters(next: FilterState) {
+    setFilterState(next)
+    setPage(0)
+  }
+
+  const searchField = searchText && (
+    <TextField
+      size={above ? 'medium' : 'small'}
+      type="search"
+      // Every search box just says "Search", at the user's request.
+      placeholder="Search"
+      value={query}
+      onChange={(e) => {
+        setQuery(e.target.value)
+        setPage(0)
+      }}
+      sx={
+        above
+          ? // Takes the room the buttons leave; white, as it sits on the page instead of in the card.
+            {
+              flex: { xs: '1 1 100%', sm: '1 1 auto' },
+              minWidth: { sm: 160 },
+              '& .MuiOutlinedInput-root': { bgcolor: 'st.surface' },
+            }
+          : // Gives up a little width to keep "Clear All" on the same line as the date filters.
+            { flex: { xs: '1 1 100%', sm: shortSearch ? '1 1 200px' : '1 1 480px' }, maxWidth: { sm: 560 } }
+      }
+      slotProps={{
+        htmlInput: { 'aria-label': `Search ${label.toLowerCase()}` },
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon fontSize="small" />
+            </InputAdornment>
+          ),
+        },
+      }}
+    />
+  )
+
+  // Tools above the table: one line on a laptop; the search gets its own line on a phone.
+  const toolbar = above && (
+    <Box
+      sx={{
+        display: 'flex',
+        displayPrint: 'none',
+        flexWrap: { xs: 'wrap', sm: 'nowrap' },
+        alignItems: 'center',
+        gap: 1.5,
+      }}
+    >
+      {searchField}
+      {filterGroups && filterGroups.length > 0 && (
+        <FilterTool
+          label={label}
+          filters={filterGroups}
+          rows={rows}
+          state={filterState}
+          onChange={changeFilters}
+          compact={compactTools}
+        />
+      )}
+      {sortColumns.length > 0 && (
+        <SortTool
+          label={label}
+          columns={sortColumns}
+          sort={sort}
+          initial={initialSort ?? null}
+          onChange={(s) => {
+            setSort(s)
+            setPage(0)
+          }}
+          compact={compactTools}
+        />
+      )}
+      {tableId && (
+        <TableActionsMenu
+          plain
+          compact={compactTools}
+          selectedCount={0}
+          downloadLabel="Download all"
+          onDownload={() => downloadRows(visible)}
+          downloadDisabled={visible.length === 0}
+          onManageColumns={() => setManagingColumns(true)}
+        />
+      )}
+      {toolbarEnd && <Box sx={{ flex: 'none', ml: { xs: 'auto', sm: 0 } }}>{toolbarEnd}</Box>}
+    </Box>
+  )
+
+  // Over the rows once any are checked: how many, and what can be done to them.
+  const selectionBar = above && selected.size > 0 && (
+    <Box
+      sx={{
+        display: 'flex',
+        displayPrint: 'none',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 1,
+        px: 2,
+        py: 1,
+        bgcolor: 'st.accentBg',
+        borderBottom: 1,
+        borderColor: 'st.accentLine',
+      }}
+    >
+      <Typography sx={{ ...textStyle.label, mr: 1 }}>{selected.size} selected</Typography>
+      {actions?.map((a) => (
+        <Button
+          key={a.label}
+          size="small"
+          startIcon={a.icon}
+          disabled={a.disabled}
+          onClick={() => {
+            // A window it opens gives focus back here when it closes, as the button may be gone by then.
+            selectAllRef.current?.focus()
+            a.onSelect()
+          }}
+        >
+          {a.label}
+        </Button>
+      ))}
+      {tableId && (
+        <Button size="small" startIcon={<DownloadIcon fontSize="small" />} onClick={download}>
+          Download
+        </Button>
+      )}
+      <Button size="small" color="info" onClick={() => setSelected(new Set())} sx={{ ml: 'auto' }}>
+        Clear selection
+      </Button>
+    </Box>
+  )
+
+  const card = (
+    <Card sx={{ display: 'flex', flexDirection: 'column', ...(fillHeight && fillSx) }}>
+      {!above && (searchText || filters || tableId) && (
         <Box
           sx={{
             display: 'flex',
@@ -371,37 +544,7 @@ export function DataTable<T>({
             p: 2,
           }}
         >
-          {searchText && (
-            <TextField
-              size="small"
-              type="search"
-              placeholder={searchPlaceholder}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value)
-                setPage(0)
-              }}
-              // Gives up a little width to keep "Clear All" on the same line as the date filters.
-              sx={
-                wideSearch
-                  ? { flex: { xs: '1 1 100%', sm: '1 1 320px' } }
-                  : {
-                      flex: { xs: '1 1 100%', sm: shortSearch ? '1 1 200px' : '1 1 480px' },
-                      maxWidth: { sm: 560 },
-                    }
-              }
-              slotProps={{
-                htmlInput: { 'aria-label': `Search ${label.toLowerCase()}` },
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon fontSize="small" />
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-          )}
+          {searchField}
           {filters}
           {/* Always takes up its space, so the table doesn't move when it appears. */}
           <Button
@@ -427,16 +570,19 @@ export function DataTable<T>({
           )}
         </Box>
       )}
+      {selectionBar}
 
       <TableContainer
         sx={{
           containerType: fit ? 'inline-size' : undefined,
+          ...(fillHeight && { ...fillSx, overflow: 'auto' }),
           '@media print': { containerType: 'normal', overflow: 'visible' },
         }}
         onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 0)}
       >
         <Table
           size="small"
+          stickyHeader={fillHeight}
           aria-label={label}
           sx={{
             tableLayout: fit ? 'auto' : 'fixed',
@@ -483,19 +629,21 @@ export function DataTable<T>({
             <TableRow sx={{ bgcolor: 'background.paper' }}>
               {selectAll ? (
                 // Not a column heading: it names no column.
-                <TableCell component="td" padding="checkbox" sx={checkboxSx}>
+                <TableCell component="td" padding="checkbox" sx={{ ...checkboxSx, ...pinnedHeadSx(true) }}>
                   <Checkbox
                     size="small"
                     checked={allShownChecked}
                     indeterminate={someShownChecked && !allShownChecked}
                     disabled={visible.length === 0}
                     onChange={(e) => checkAllShown(e.target.checked)}
-                    slotProps={{ input: { 'aria-label': `Select all ${label.toLowerCase()}` } }}
+                    slotProps={{
+                      input: { 'aria-label': `Select all ${label.toLowerCase()}`, ref: selectAllRef },
+                    }}
                   />
                 </TableCell>
               ) : (
                 // No heading and no "select all" unless the page asks for it.
-                <TableCell component="td" padding="checkbox" sx={checkboxSx} />
+                <TableCell component="td" padding="checkbox" sx={{ ...checkboxSx, ...pinnedHeadSx(true) }} />
               )}
               {visibleColumns.map((c, i) => (
                 <TableCell
@@ -508,6 +656,7 @@ export function DataTable<T>({
                     whiteSpace: c.wrapLabel || fit ? 'normal' : 'nowrap',
                     py: 1.5,
                     ...frozenSx(i),
+                    ...pinnedHeadSx(i < frozenCount),
                   }}
                 >
                   {c.sortValue ? (
@@ -636,13 +785,22 @@ export function DataTable<T>({
           columnGap: 1,
         }}
       >
-        <Typography variant="body2" role="status" sx={{ pl: selected.size > 0 ? 2 : 0 }}>
-          {selected.size > 0 && `${selected.size} selected`}
-        </Typography>
-        {selected.size > 0 && (
-          <Button color="info" size="small" onClick={() => setSelected(new Set())}>
-            Clear selection
-          </Button>
+        {above ? (
+          // The bar over the rows shows the count; this tells a screen reader when it changes.
+          <Box role="status" sx={visuallyHiddenSx}>
+            {selected.size > 0 && `${selected.size} ${label.toLowerCase()} selected`}
+          </Box>
+        ) : (
+          <>
+            <Typography variant="body2" role="status" sx={{ pl: selected.size > 0 ? 2 : 0 }}>
+              {selected.size > 0 && `${selected.size} selected`}
+            </Typography>
+            {selected.size > 0 && (
+              <Button color="info" size="small" onClick={() => setSelected(new Set())}>
+                Clear selection
+              </Button>
+            )}
+          </>
         )}
         {paging && (
           <TablePagination
@@ -683,5 +841,13 @@ export function DataTable<T>({
         </>
       )}
     </Card>
+  )
+
+  if (!above) return card
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, ...(fillHeight && fillSx) }}>
+      {toolbar}
+      {card}
+    </Box>
   )
 }

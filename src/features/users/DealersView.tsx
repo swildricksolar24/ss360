@@ -81,7 +81,6 @@ export function DealersView({ dealers, office }: DealersViewProps) {
         getRowId={(d) => d.id}
         rowLabel={(d) => d.name}
         searchText={(d) => `${d.dealerId} ${d.name} ${d.company} ${d.email}`}
-        searchPlaceholder="Search name, company or email"
         rowLines={2}
         initialSort={{ columnId: 'number', direction: 'asc' }}
         filters={<SelectFilter label="Status" value={status} options={statusOptions} onChange={setStatus} />}

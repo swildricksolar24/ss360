@@ -195,7 +195,6 @@ function ProposalsTab({ detail, siteLabel }: AccountTableProps) {
         allRows={proposals}
         getRowId={(p) => p.proposalNumber}
         searchText={(p) => `${p.proposalNumber} ${p.proposalName} ${p.panel ?? ''} ${p.battery ?? ''}`}
-        searchPlaceholder="Name, # or equipment"
         shortSearch
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
@@ -287,7 +286,6 @@ function OrdersTab({ detail, siteLabel }: AccountTableProps) {
         allRows={orders}
         getRowId={(o) => o.proposalNumber}
         searchText={(o) => `${o.proposalNumber} ${o.planName} ${o.orderStatus}`}
-        searchPlaceholder="Plan, # or status"
         shortSearch
         rowLines={2}
         initialSort={{ columnId: 'submitted', direction: 'desc' }}
@@ -341,7 +339,6 @@ function FilesTab({ detail, siteLabel, onAdd }: AccountTableProps) {
         getRowId={(f) => f.id}
         rowLabel={(f) => f.name}
         searchText={(f) => f.name}
-        searchPlaceholder="Search file names"
         shortSearch
         initialSort={{ columnId: 'date', direction: 'desc' }}
         emptyText={whenEmpty(files, 'No files yet.')}
@@ -427,7 +424,6 @@ function NotesTab({ detail, siteLabel, onAdd }: AccountTableProps) {
         getRowId={(n) => n.id}
         rowLabel={(n) => `note from ${formatDateTime(n.modifiedOn)}`}
         searchText={(n) => `${n.note} ${n.proposalNumber ?? ''} ${n.createdBy} ${n.type}`}
-        searchPlaceholder="Search notes"
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(notes, 'No notes yet.')}
@@ -472,7 +468,6 @@ function ActivityTab({ detail, siteLabel }: AccountTableProps) {
         getRowId={(a) => a.id}
         rowLabel={(a) => a.activity}
         searchText={(a) => `${a.activity} ${a.modifiedBy}`}
-        searchPlaceholder="Search activity"
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(activity, 'No activity yet.')}
       />
@@ -516,7 +511,6 @@ function ContactsTab({ detail, siteLabel, onAdd }: AccountTableProps) {
         getRowId={(c) => c.id}
         rowLabel={(c) => c.name}
         searchText={(c) => `${c.name} ${c.email} ${c.phone}`}
-        searchPlaceholder="Search name, email or phone"
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(contacts, 'No contacts yet.')}
       />
@@ -568,7 +562,6 @@ function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true }: Accou
         getRowId={(r) => r.id}
         rowLabel={(r) => r.name}
         searchText={(r) => `${r.name} ${r.email} ${r.phone}`}
-        searchPlaceholder="Search name, email or phone"
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(referrals, 'No referrals yet.')}
       />

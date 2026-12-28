@@ -209,7 +209,6 @@ export function SalesView({ data, forOffice = false, forDrm = false }: SalesView
           tableId={forDrm ? 'drm-sales-summary' : forOffice ? 'office-sales-summary' : 'sales-summary'}
           getRowId={(c) => c.agreementNumber}
           searchText={(c) => `${c.agreementNumber} ${c.name} ${c.accountRep}`}
-          searchPlaceholder="Search name or agreement #"
           shortSearch
           rowLines={2}
           initialSort={{ columnId: 'agreement', direction: 'desc' }}
@@ -228,7 +227,6 @@ export function SalesView({ data, forOffice = false, forDrm = false }: SalesView
           getRowId={(e) => e.id}
           rowLabel={(e) => `${e.agreementNumber}, ${e.name}`}
           searchText={(e) => `${e.agreementNumber} ${e.name}`}
-          searchPlaceholder="Search name or agreement #"
           shortSearch
           rowLines={2}
           initialSort={{ columnId: 'posted', direction: 'desc' }}

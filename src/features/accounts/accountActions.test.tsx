@@ -18,7 +18,10 @@ const active = accounts.filter((a) => a.status === 'Active')
 const inactive = accounts.filter((a) => a.status === 'Inactive')
 
 const search = () => screen.getByRole('searchbox', { name: 'Search accounts' })
-const actionsButton = () => screen.getByRole('button', { name: /^Actions/ })
+const actionsButton = () => screen.getByRole('button', { name: 'Actions' })
+const selectAll = () => screen.getByRole('checkbox', { name: 'Select all accounts' })
+/** What can be done to the checked rows: buttons in the bar over them. */
+const barButton = (name: string) => screen.getByRole('button', { name })
 const rowOf = (accountNumber: string) =>
   within(screen.getByRole('table', { name: 'Accounts' }))
     .getByRole('link', { name: accountNumber })
@@ -41,29 +44,39 @@ async function openWithChecked(...accountNumbers: string[]) {
   await userEvent.clear(search())
 }
 
+/** An action from the bar over the checked rows, or Download all and Manage Columns from Actions. */
 async function choose(action: string) {
-  await userEvent.click(actionsButton())
-  await userEvent.click(await screen.findByRole('menuitem', { name: action }))
+  if (['Download all', 'Manage Columns'].includes(action)) {
+    await userEvent.click(actionsButton())
+    await userEvent.click(await screen.findByRole('menuitem', { name: action }))
+  } else await userEvent.click(barButton(action))
 }
 
-describe('Actions menu', () => {
-  it('needs a checked row for everything but Download and Manage Columns', async () => {
+/** Picks a chip in the Filter box, e.g. Status: Inactive, and closes it. */
+async function pickFilter(chip: RegExp) {
+  await userEvent.click(screen.getByRole('button', { name: /^Filter/ }))
+  await userEvent.click(
+    within(await screen.findByRole('dialog', { name: 'Filter accounts' })).getByRole('button', {
+      name: chip,
+    }),
+  )
+  await userEvent.keyboard('{Escape}')
+}
+
+describe('the bar over checked rows', () => {
+  it('shows once a row is checked; Actions keeps Download all and Manage Columns', async () => {
     await openWithChecked()
+    expect(screen.queryByRole('button', { name: 'Transfer' })).not.toBeInTheDocument()
     await userEvent.click(actionsButton())
-    for (const name of ['Activate', 'Deactivate', 'Transfer'])
-      expect(await screen.findByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true')
-    for (const name of ['Download', 'Manage Columns'])
-      expect(screen.getByRole('menuitem', { name })).not.toHaveAttribute('aria-disabled')
+    const items = within(await screen.findByRole('menu')).getAllByRole('menuitem')
+    expect(items.map((i) => i.textContent)).toEqual(['Download all', 'Manage Columns'])
   })
 
   it('turns off Deactivate when every checked account is already inactive', async () => {
     await openWithChecked(inactive[0].accountNumber)
-    await userEvent.click(actionsButton())
-    expect(await screen.findByRole('menuitem', { name: 'Deactivate' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    )
-    expect(screen.getByRole('menuitem', { name: 'Activate' })).not.toHaveAttribute('aria-disabled')
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    expect(barButton('Deactivate')).toBeDisabled()
+    expect(barButton('Activate')).toBeEnabled()
   })
 })
 
@@ -91,8 +104,9 @@ describe('Activate and Deactivate', () => {
       status: 'Inactive',
       notes: 'Moved away',
     })
-    expect(actionsButton()).toHaveTextContent(/^Actions$/)
-    await waitFor(() => expect(actionsButton()).toHaveFocus())
+    // The bar leaves with the checks, so focus comes back to "select all".
+    expect(screen.queryByText(/ selected$/)).not.toBeInTheDocument()
+    await waitFor(() => expect(selectAll()).toHaveFocus())
     await find(active[0].accountNumber)
     expect(within(rowOf(active[0].accountNumber)).getByText('Inactive')).toBeInTheDocument()
     server.events.removeAllListeners()
@@ -100,8 +114,7 @@ describe('Activate and Deactivate', () => {
 
   it('activates an account that a filter is hiding', async () => {
     await openWithChecked(inactive[0].accountNumber)
-    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
-    await userEvent.click(screen.getByRole('option', { name: 'Active' }))
+    await pickFilter(/^Active \d+$/)
     await choose('Activate')
     const dialog = await screen.findByRole('dialog', { name: 'Activate 1 account?' })
     expect(within(dialog).getByText(inactive[0].name)).toBeInTheDocument()
@@ -186,9 +199,8 @@ describe('Download', () => {
 
   it('saves every matching row when none are checked', async () => {
     await openWithChecked()
-    await userEvent.click(screen.getByRole('combobox', { name: 'Status' }))
-    await userEvent.click(screen.getByRole('option', { name: 'Inactive' }))
-    await choose('Download')
+    await pickFilter(/^Inactive \d+$/)
+    await choose('Download all')
     await waitFor(() => expect(downloadCsv).toHaveBeenCalled())
     expect(lines()).toHaveLength(inactive.length + 1)
   })

@@ -1,7 +1,6 @@
 import BlockIcon from '@mui/icons-material/Block'
 import CheckCircleIcon from '@mui/icons-material/CheckCircleOutlined'
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz'
-import Box from '@mui/material/Box'
 import Snackbar from '@mui/material/Snackbar'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
@@ -10,11 +9,12 @@ import type { Account, AccountStatus } from '../../api/types'
 import {
   ActionsMenu,
   DataTable,
-  PageHeader,
-  SelectFilter,
+  ListPage,
   StatusChip,
   TableLink,
+  dateChoices,
   type Column,
+  type TableFilter,
 } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { accountPath } from '../../lib/paths'
@@ -142,18 +142,19 @@ const columns: Column<Account>[] = [
 /** The office's list starts without the number of sites. */
 const officeColumns = columns.map((c) => (c.id === 'sites' ? { ...c, defaultHidden: true } : c))
 
-type StatusFilter = 'all' | AccountStatus
-const statusOptions = [
-  { value: 'all', label: 'All' },
-  { value: 'Active', label: 'Active' },
-  { value: 'Inactive', label: 'Inactive' },
-] as const
+/** The Filter box's groups, as in House Cue. */
+const filterGroups: TableFilter<Account>[] = [
+  { id: 'status', label: 'Status', value: (a) => a.status },
+  { id: 'source', label: 'Source', value: (a) => a.source },
+  { id: 'rep', label: 'Account Rep', value: (a) => a.accountRep },
+  { id: 'modified', label: 'Last Modified', choices: dateChoices((a) => a.lastModified) },
+]
 
 export interface AccountsViewProps {
   accounts: Account[]
   /** Who accounts can be transferred to. */
   users: UserList
-  /** Buttons beside the title. */
+  /** At the end of the tools over the list, e.g. Add Account. */
   actions?: ReactNode
   /** Live's columns and row menu for the office. */
   forOffice?: boolean
@@ -174,12 +175,10 @@ export function AccountsView({
   onTransfer,
 }: AccountsViewProps) {
   const navigate = useNavigate()
-  const [status, setStatus] = useState<StatusFilter>('all')
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   // The accounts are kept as they were when the window opened, so it doesn't change as it saves.
   const [asking, setAsking] = useState<{ to: AccountStatus | 'transfer'; accounts: Account[] } | null>(null)
   const [done, setDone] = useState<string | null>(null)
-  const rows = accounts.filter((a) => status === 'all' || a.status === status)
   // From every account, not just the ones showing, so checked rows hidden by a filter still count.
   const checked = accounts.filter((a) => selected.has(a.accountNumber))
 
@@ -190,10 +189,12 @@ export function AccountsView({
   }
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <PageHeader title="Accounts" actions={actions} />
+    <ListPage title="Accounts">
       <DataTable
-        wideSearch
+        tools="above"
+        fillHeight
+        toolbarEnd={actions}
+        filterGroups={filterGroups}
         rowOpensLink
         selectAll
         label="Accounts"
@@ -233,8 +234,7 @@ export function AccountsView({
               }
             : undefined
         }
-        rows={rows}
-        allRows={accounts}
+        rows={accounts}
         tableId={forOffice ? 'office-accounts' : 'accounts'}
         selected={selected}
         onSelectedChange={setSelected}
@@ -260,12 +260,8 @@ export function AccountsView({
         ]}
         getRowId={(a) => a.accountNumber}
         searchText={(a) => `${a.accountNumber} ${a.name} ${a.phone} ${a.accountRep}`}
-        searchPlaceholder="Search name, phone or #"
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
-        filters={<SelectFilter label="Status" value={status} options={statusOptions} onChange={setStatus} />}
-        filtersActive={status !== 'all'}
-        onClearFilters={() => setStatus('all')}
       />
       {asking && asking.to !== 'transfer' && (
         <AccountStatusDialog
@@ -294,6 +290,6 @@ export function AccountsView({
         />
       )}
       <Snackbar open={done !== null} autoHideDuration={4000} onClose={() => setDone(null)} message={done} />
-    </Box>
+    </ListPage>
   )
 }

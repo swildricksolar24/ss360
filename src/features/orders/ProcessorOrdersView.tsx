@@ -116,7 +116,6 @@ export function ProcessorOrdersView({ orders, ...actions }: ProcessorOrdersViewP
 const shared = {
   getRowId: (o: Order) => o.proposalNumber,
   searchText: (o: Order) => `${o.name} ${o.proposalNumber} ${o.accountRep} ${o.dealer} ${o.processor ?? ''}`,
-  searchPlaceholder: 'Search name, rep or #',
   rowLines: 2,
 } as const
 

@@ -1,23 +1,16 @@
-import Box from '@mui/material/Box'
-import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Proposal } from '../../api/types'
 import {
   ActionsMenu,
   DataTable,
-  DateRangeFilter,
-  emptyRange,
-  inRange,
-  PageHeader,
-  SelectFilter,
+  ListPage,
   useNotYetBuilt,
-  useSelectFilters,
   type Column,
-  type DateRange,
+  type TableFilter,
 } from '../../components/data'
 import { proposalPath } from '../../lib/paths'
 import type { OrderOffice } from '../orders/useOrderOffice'
-import { proposalColumns } from './proposalColumns'
+import { proposalColumns, proposalFilters } from './proposalColumns'
 import type { ProposalOffice } from './useProposalOffice'
 
 /** Live's columns for the office, in its order. */
@@ -41,13 +34,6 @@ const columns: Column<Proposal>[] = (
   defaultFrozen: id === 'number',
 }))
 
-const accountOptions = [
-  { value: 'active', label: 'Active Accounts' },
-  { value: 'inactive', label: 'Inactive Accounts' },
-  { value: 'all', label: 'All Accounts' },
-] as const
-type AccountsShown = (typeof accountOptions)[number]['value']
-
 export interface OfficeProposalsViewProps {
   proposals: Proposal[]
   /** The numbers of accounts that aren't active. */
@@ -68,44 +54,36 @@ export function OfficeProposalsView({
 }: OfficeProposalsViewProps) {
   const navigate = useNavigate()
   const { show, notice } = useNotYetBuilt()
-  const [accounts, setAccounts] = useState<AccountsShown>('active')
-  const [range, setRange] = useState<DateRange>(emptyRange)
-  const picks = useSelectFilters(proposals, [{ label: 'Status', value: (p) => p.status }])
-  const rows = picks.rows.filter(
-    (p) =>
-      inRange(p.lastModified, range) &&
-      (accounts === 'all' || inactiveAccounts.has(p.accountNumber) === (accounts === 'inactive')),
-  )
+  // Live starts on the active accounts' proposals.
+  const filterGroups: TableFilter<Proposal>[] = [
+    ...proposalFilters.slice(0, 3),
+    {
+      id: 'accounts',
+      label: 'Accounts',
+      choices: [
+        { label: 'Active Accounts', test: (p) => !inactiveAccounts.has(p.accountNumber) },
+        { label: 'Inactive Accounts', test: (p) => inactiveAccounts.has(p.accountNumber) },
+        { label: 'All Accounts', test: () => true },
+      ],
+    },
+    ...proposalFilters.slice(3),
+  ]
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <PageHeader title="Proposals" />
+    <ListPage title="Proposals">
       <DataTable
-        wideSearch
+        tools="above"
+        fillHeight
+        filterGroups={filterGroups}
         rowOpensLink
         selectAll
         label="Proposals"
         columns={columns}
-        rows={rows}
-        allRows={proposals}
+        rows={proposals}
         tableId="office-proposals"
         getRowId={(p) => p.proposalNumber}
         searchText={(p) => `${p.proposalNumber} ${p.name} ${p.proposalName} ${p.accountRep}`}
-        searchPlaceholder="Name or #"
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
-        filters={
-          <>
-            {picks.filters}
-            <SelectFilter label="Accounts" value={accounts} options={accountOptions} onChange={setAccounts} />
-            <DateRangeFilter label="Modified" value={range} onChange={setRange} />
-          </>
-        }
-        filtersActive={picks.active || accounts !== 'active' || range.from !== '' || range.to !== ''}
-        onClearFilters={() => {
-          picks.clear()
-          setAccounts('active')
-          setRange(emptyRange)
-        }}
         rowActions={{
           width: 56,
           render: (p) => {
@@ -148,6 +126,6 @@ export function OfficeProposalsView({
         }}
       />
       {notice}
-    </Box>
+    </ListPage>
   )
 }

@@ -31,7 +31,6 @@ export function RolesTable({ roles }: { roles: PortalRole[] }) {
       getRowId={(r) => r.id}
       rowLabel={(r) => r.name}
       searchText={(r) => r.name}
-      searchPlaceholder="Search roles"
       initialSort={{ columnId: 'name', direction: 'asc' }}
     />
   )

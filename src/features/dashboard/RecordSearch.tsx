@@ -50,7 +50,7 @@ export function RecordSearch() {
       renderInput={(params) => (
         <TextField
           {...params}
-          placeholder="Search accounts, sites and proposals"
+          placeholder="Search"
           slotProps={{
             ...params.slotProps,
             htmlInput: {

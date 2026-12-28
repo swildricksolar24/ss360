@@ -1,5 +1,5 @@
 import type { Proposal } from '../../api/types'
-import { StatusChip, TableLink, type Column } from '../../components/data'
+import { dateChoices, StatusChip, TableLink, type Column, type TableFilter } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { proposalPath } from '../../lib/paths'
 
@@ -82,4 +82,12 @@ export const proposalColumns: Column<Proposal>[] = [
     render: (p) => <StatusChip label={p.status} />,
     sortValue: (p) => p.status,
   },
+]
+
+/** The Filter box's groups over a list of proposals, as in House Cue. */
+export const proposalFilters: TableFilter<Proposal>[] = [
+  { id: 'status', label: 'Status', value: (p) => p.status },
+  { id: 'order', label: 'Order Status', value: (p) => p.orderStatus, none: 'No order' },
+  { id: 'rep', label: 'Account Rep', value: (p) => p.accountRep },
+  { id: 'modified', label: 'Last Modified', choices: dateChoices((p) => p.lastModified) },
 ]

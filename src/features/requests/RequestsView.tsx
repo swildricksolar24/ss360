@@ -137,7 +137,6 @@ export function RequestsView({ requests, me, onView, onStart, onAssign, onCancel
         rows={inTab(tab)}
         getRowId={(r) => r.requestNumber}
         searchText={(r) => `${r.requestNumber} ${r.proposalNumber ?? ''} ${r.accountRep} ${r.designer ?? ''}`}
-        searchPlaceholder="Search rep or #"
         initialSort={{ columnId: 'requested', direction: 'desc' }}
         pageSizes={[50, 100]}
         emptyText="No records available"

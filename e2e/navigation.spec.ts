@@ -152,10 +152,8 @@ test('checked accounts can be deactivated, activated, transferred and downloaded
   const table = page.getByRole('table', { name: 'Accounts' })
   const search = page.getByRole('searchbox', { name: 'Search accounts' })
   const row = table.getByRole('row').nth(1)
-  const act = async (name: string) => {
-    await page.getByRole('button', { name: /^Actions/ }).click()
-    await page.getByRole('menuitem', { name, exact: true }).click()
-  }
+  // What can be done to checked rows is in the bar over them.
+  const act = (name: string) => page.getByRole('button', { name, exact: true }).click()
 
   await search.fill('Avery Ashford')
   await row.getByRole('checkbox').check()
