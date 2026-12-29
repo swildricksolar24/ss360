@@ -11,12 +11,15 @@ export interface MainServiceFieldsProps {
   allRequired?: boolean
 }
 
-/** A panel's three ratings, for a <FieldGrid>. Picking the service rating picks the other two to match. */
+/**
+ * A main service panel's (MSP's) three ratings, for a <FieldGrid>. Picking the MSP rating picks the
+ * other two to match.
+ */
 export function MainServiceFields({ value, onChange, allRequired = false }: MainServiceFieldsProps) {
   return (
     <>
       <SelectField
-        label="Service Rating"
+        label="MSP Rating"
         required
         options={amps(serviceRatings)}
         value={String(value.serviceRating)}

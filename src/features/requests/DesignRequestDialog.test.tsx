@@ -79,11 +79,11 @@ describe('Design Request', () => {
       await userEvent.click(screen.getByRole('combobox', { name: field }))
       await userEvent.click(await screen.findByRole('option', { name: option }))
     }
-    await pick(/^Service Rating/, '600 AMP')
+    await pick(/^MSP Rating/, '600 AMP')
     expect(screen.getByRole('combobox', { name: /^Main Breaker/ })).toHaveTextContent('600 AMP')
     expect(screen.getByRole('combobox', { name: /^Busbar Rating/ })).toHaveTextContent('600 AMP')
     await pick(/^Main Breaker/, '175 AMP')
-    expect(screen.getByRole('combobox', { name: /^Service Rating/ })).toHaveTextContent('600 AMP')
+    expect(screen.getByRole('combobox', { name: /^MSP Rating/ })).toHaveTextContent('600 AMP')
   })
 
   it('shows what to fix, and goes to the first field with a problem', async () => {

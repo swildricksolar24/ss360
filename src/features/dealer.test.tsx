@@ -272,8 +272,8 @@ describe('Account page', () => {
     expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/details`)
     expect(screen.getByText(new RegExp(account.email))).toBeInTheDocument()
     const menu = screen.getByRole('navigation', { name: 'Account' })
-    // Back to the accounts list, the six Details cards, then the seven tables (one site, so no List).
-    expect(within(menu).getAllByRole('link')).toHaveLength(14)
+    // Back to the accounts list, the five Details cards, then the seven tables (one site, so no List).
+    expect(within(menu).getAllByRole('link')).toHaveLength(13)
     expect(within(menu).getByRole('link', { name: 'Back to Accounts' })).toHaveAttribute('href', '/accounts')
     expect(within(menu).queryByRole('link', { name: /^(Details|Chats|List)/ })).not.toBeInTheDocument()
     expect(await screen.findByRole('form', { name: 'Project Details' })).toBeInTheDocument()
@@ -367,10 +367,9 @@ describe('Account page', () => {
     expect(cards).toEqual([
       'Site Address6042 Agave Trl',
       'Utility',
-      'MSP + Install Type',
-      'HOA Details',
-      'Installation Agreement',
-      'Utility Packet Agreement',
+      'MSP Details',
+      'Install Agreement',
+      'Utility Packet',
     ])
     await pickSite(/3318 Cholla St/)
     await waitFor(() =>

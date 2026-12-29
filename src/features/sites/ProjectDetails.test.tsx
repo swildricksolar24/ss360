@@ -50,11 +50,16 @@ describe('Project Details', () => {
     expect(cards).toEqual([
       'Site Address6042 Agave Trl',
       'Utility',
-      'MSP + Install Type',
-      'HOA Details',
-      'Installation Agreement',
-      'Utility Packet Agreement',
+      'MSP Details',
+      'Install Agreement',
+      'Utility Packet',
     ])
+    // A red asterisk alone marks what's needed: no "(optional)", and no note about the asterisk.
+    expect(form.queryByText('(optional)')).not.toBeInTheDocument()
+    expect(form.queryByText(/Indicates required field/)).not.toBeInTheDocument()
+    expect(form.queryByRole('combobox', { name: /^Install Type/ })).not.toBeInTheDocument()
+    expect(form.queryByText(/HOA/)).not.toBeInTheDocument()
+    expect(list(/^MSP Rating/)).toBeRequired()
     expect(form.queryByRole('link', { name: /^Edit/ })).not.toBeInTheDocument()
     expect(box(/^Address/)).toHaveValue('6042 Agave Trl')
     expect(box(/^City/)).toHaveValue('Mesa')
@@ -80,12 +85,8 @@ describe('Project Details', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }))
     await retype(/^Usage/, '1,000')
     expect(box(/^Usage/)).toHaveAccessibleDescription('12,000 kWh a year')
-    await pick(/^Service Rating/, '400 AMP')
-    await pick(/^Install Type/, 'Flat Roof')
-    await userEvent.click(screen.getByRole('radio', { name: 'Yes' }))
-    await userEvent.type(await screen.findByRole('combobox', { name: /^Community Name/ }), 'juni')
-    await userEvent.click(await screen.findByRole('option', { name: 'Juniper Flats (sample)' }))
-    const agreement = within(screen.getByRole('region', { name: 'Installation Agreement' }))
+    await pick(/^MSP Rating/, '400 AMP')
+    const agreement = within(screen.getByRole('region', { name: 'Install Agreement' }))
     await userEvent.click(agreement.getByRole('combobox', { name: /^Authorized Signee/ }))
     await userEvent.click(await screen.findByRole('option', { name: 'Marlow Finch' }))
     expect(agreement.getByText('marlow.finch@example.com')).toBeInTheDocument()
@@ -104,16 +105,13 @@ describe('Project Details', () => {
       usagePeriod: 'Monthly',
       usageKwh: 1000,
       mainService: { serviceRating: 400, mainBreaker: 400, busbarRating: 400 },
-      installType: 'Flat Roof',
-      hasHoa: true,
-      hoaCommunity: 'Juniper Flats (sample)',
       installationAgreement: { signeeEmail: 'marlow.finch@example.com', autoSend: false },
       utilityPacket: { signeeEmail: '', autoSend: true },
     })
     expect(box(/^Address/)).toHaveValue('77 Copper Ridge Ave')
-    expect(list(/^Install Type/)).toHaveTextContent('Flat Roof')
-    // The account menu says the HOA card is filled in now.
-    expect(accountLink('HOA Details')).toHaveAccessibleName('HOA Details, complete')
+    expect(list(/^MSP Rating/)).toHaveTextContent('400 AMP')
+    // The account menu says the agreement card is filled in now.
+    expect(accountLink('Install Agreement')).toHaveAccessibleName('Install Agreement, complete')
     await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(
       `Project details updated for site ${siteNumber}`,
@@ -123,7 +121,7 @@ describe('Project Details', () => {
     await pickSite(/3318 Cholla St/)
     await pickSite(/77 Copper Ridge Ave/)
     await waitFor(() => expect(box(/^Address/)).toHaveValue('77 Copper Ridge Ave'))
-    expect(list(/^Community Name/)).toHaveValue('Juniper Flats (sample)')
+    expect(list(/^MSP Rating/)).toHaveTextContent('400 AMP')
   })
 
   it('changes the site between Residential and Commercial', async () => {
@@ -186,16 +184,47 @@ describe('Project Details', () => {
     expect(saved).toHaveLength(0)
   })
 
-  it('picks the permit office again when the city changes', async () => {
+  it('picks the permit office from the address with Auto Select, or by hand without it', async () => {
+    const saved = watchSaves()
     await open()
+    const auto = screen.getByRole('switch', { name: 'Auto Select AHJ' })
+    expect(auto).toBeChecked()
     expect(list(/^AHJ/)).toHaveTextContent('City of Mesa')
+    expect(list(/^AHJ/)).toHaveAttribute('aria-disabled', 'true')
     await retype(/^City/, 'Tempe')
     await waitFor(() => expect(list(/^AHJ/)).toHaveTextContent('City of Tempe'))
+    // Off, it keeps the office on screen, and another can be picked that stays when the city changes.
+    await userEvent.click(auto)
+    expect(list(/^AHJ/)).toHaveTextContent('City of Tempe')
     await pick(/^AHJ/, 'Maricopa County')
     await retype(/^City/, 'Gilbert')
     await userEvent.click(list(/^AHJ/))
     expect(await screen.findByRole('option', { name: 'City of Gilbert' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'Maricopa County' })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(button('Save changes'))
+    await screen.findByText('Project details saved.', undefined, { timeout: 5000 })
+    expect(saved[0]).toMatchObject({ ahj: 'Maricopa County', autoSelectAhj: false })
+  })
+
+  it('picks the utility from the address with Auto Select, or by hand without it', async () => {
+    const saved = watchSaves()
+    await open()
+    const auto = screen.getByRole('switch', { name: 'Auto Select Utility' })
+    expect(auto).toBeChecked()
+    expect(list(/^Utility/)).toHaveAttribute('aria-disabled', 'true')
+    expect(list(/^Utility/)).toHaveAccessibleDescription('Picked from the address.')
+    await userEvent.click(auto)
+    expect(list(/^Utility/)).toHaveTextContent('Salt River Project')
+    await pick(/^Utility/, 'Arizona Public Service Co')
+    await userEvent.click(list(/^Rate Plan/))
+    await userEvent.click((await screen.findAllByRole('option'))[0])
+    await userEvent.click(button('Save changes'))
+    await screen.findByText('Project details saved.', undefined, { timeout: 5000 })
+    expect(saved[0]).toMatchObject({ utility: 'Arizona Public Service Co', autoSelectUtility: false })
+    // Back on, it's the address's best match again.
+    await userEvent.click(auto)
+    expect(list(/^Utility/)).toHaveTextContent('Salt River Project')
   })
 
   it('adds up a year of bills month by month', async () => {

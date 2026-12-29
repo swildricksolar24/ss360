@@ -236,7 +236,11 @@ export interface ProjectDetails {
   county: string
   /** The office that issues permits (authority having jurisdiction). */
   ahj: string
+  /** Live's "Auto" on AHJ: the best match for the address, kept up as the address changes. */
+  autoSelectAhj: boolean
   utility: string
+  /** Live's "Auto Select" on Utility: the best match for the address, kept up as the address changes. */
+  autoSelectUtility: boolean
   ratePlan: string
   /** What the bill and usage cover. "Detail" uses monthlyUsage instead. */
   usagePeriod: 'Monthly' | 'Annual' | 'Detail'
@@ -249,8 +253,9 @@ export interface ProjectDetails {
   utilityAccount: string
   meterNumber: string
   mainService: MainService
+  /** No longer asked on the account page (kept for sites that have it). */
   installType: string
-  /** null until answered. */
+  /** null until answered. No longer asked on the account page (kept for sites that have it). */
   hasHoa: boolean | null
   hoaCommunity: string
   installationAgreement: AgreementSigner

@@ -1,13 +1,12 @@
 import type { ProjectDetails, Site } from '../../api/types'
 
-/** The cards on the Details tab, in order. Each can be edited on its own (&edit=<id>). */
+/** The Details cards at the top of the account page, in order. The account menu uses the same names. */
 export const detailSections = [
   { id: 'address', title: 'Site Address' },
   { id: 'utility', title: 'Utility' },
-  { id: 'service', title: 'MSP + Install Type' },
-  { id: 'hoa', title: 'HOA Details' },
-  { id: 'installationAgreement', title: 'Installation Agreement' },
-  { id: 'utilityPacket', title: 'Utility Packet Agreement' },
+  { id: 'service', title: 'MSP Details' },
+  { id: 'installationAgreement', title: 'Install Agreement' },
+  { id: 'utilityPacket', title: 'Utility Packet' },
 ] as const
 export type DetailSectionId = (typeof detailSections)[number]['id']
 
@@ -55,14 +54,7 @@ function answers(id: DetailSectionId, d: ProjectDetails, site: Site): unknown[] 
       ]
     }
     case 'service':
-      return [
-        d.mainService.serviceRating,
-        d.mainService.mainBreaker,
-        d.mainService.busbarRating,
-        d.installType,
-      ]
-    case 'hoa':
-      return [d.hasHoa, ...(d.hasHoa ? [d.hoaCommunity] : [])]
+      return [d.mainService.serviceRating, d.mainService.mainBreaker, d.mainService.busbarRating]
     case 'installationAgreement':
       return [d.installationAgreement.signeeEmail]
     case 'utilityPacket':

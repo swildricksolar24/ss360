@@ -4,7 +4,6 @@ import DrawOutlined from '@mui/icons-material/DrawOutlined'
 import ElectricalServicesOutlined from '@mui/icons-material/ElectricalServicesOutlined'
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted'
 import HistoryEduOutlined from '@mui/icons-material/HistoryEduOutlined'
-import HolidayVillageOutlined from '@mui/icons-material/HolidayVillageOutlined'
 import HomeOutlined from '@mui/icons-material/HomeOutlined'
 import { useMatch, useSearchParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
@@ -29,14 +28,13 @@ import {
   type SectionFill,
 } from './detailSections'
 
-/** The Details cards in the menu: shorter names than the cards' own titles, so they fit on one line. */
-const cardItems: Record<DetailSectionId, { label: string; icon: SvgIconComponent }> = {
-  address: { label: 'Site Address', icon: HomeOutlined },
-  utility: { label: 'Utility', icon: BoltOutlined },
-  service: { label: 'MSP Details', icon: ElectricalServicesOutlined },
-  hoa: { label: 'HOA Details', icon: HolidayVillageOutlined },
-  installationAgreement: { label: 'Install Agreement', icon: DrawOutlined },
-  utilityPacket: { label: 'Utility Packet', icon: HistoryEduOutlined },
+/** The Details cards' icons in the menu. */
+const cardIcons: Record<DetailSectionId, SvgIconComponent> = {
+  address: HomeOutlined,
+  utility: BoltOutlined,
+  service: ElectricalServicesOutlined,
+  installationAgreement: DrawOutlined,
+  utilityPacket: HistoryEduOutlined,
 }
 
 export interface AccountMenuItem {
@@ -132,11 +130,12 @@ export function accountMenuItems(
   const cards: AccountMenuItem[] =
     whole && !shown
       ? []
-      : detailSections.map(({ id }) => {
+      : detailSections.map(({ id, title }) => {
           const fill = details && shown ? sectionFill(id, details, shown) : undefined
           return {
             id,
-            ...cardItems[id],
+            label: title,
+            icon: cardIcons[id],
             section: 'site',
             to: `${accountPath(accountNumber, 'details', keep)}#${detailSectionAnchor(id)}`,
             anchor: detailSectionAnchor(id),

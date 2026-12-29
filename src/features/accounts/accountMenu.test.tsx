@@ -18,8 +18,8 @@ describe('Account menu', () => {
     expect(accountLink('Proposals')).toHaveAccessibleName(`Proposals (${at(second.siteNumber)})`)
     // On the single page, everything but List is a part of it.
     const links = within(menu()!).getAllByRole('link').slice(1)
-    expect(links).toHaveLength(14)
-    expect(links.filter((link) => link.getAttribute('href')?.startsWith('#'))).toHaveLength(13)
+    expect(links).toHaveLength(13)
+    expect(links.filter((link) => link.getAttribute('href')?.startsWith('#'))).toHaveLength(12)
     expect(accountLink('List')).toHaveAttribute('href', expect.stringMatching(keepsSite(second.siteNumber)))
 
     // From List, every link opens the single page at its part, for the same site.
@@ -52,16 +52,14 @@ describe('Account menu', () => {
     expect(accountLink('Files')).toHaveAttribute('href', `/accounts/${single.accountNumber}/files`)
   })
 
-  it('shows how filled in each Details card is, under short names, and counts the contacts', async () => {
+  it('shows how filled in each Details card is, and counts the contacts', async () => {
     renderRoute(`/accounts/${several.accountNumber}/details?site=${second.siteNumber}`)
     await screen.findByRole('form', { name: 'Project Details' })
     expect(accountLink('Site Address')).toHaveAccessibleName(
       /^Site Address, (complete|partly filled, \d+ of \d+)$/,
     )
-    expect(accountLink('HOA Details')).toHaveAccessibleName('HOA Details, not started')
-    // The menu's names are shorter than the cards' titles.
-    for (const name of ['MSP Details', 'Install Agreement', 'Utility Packet'])
-      expect(accountLink(name)).toHaveAccessibleName(new RegExp(`^${name}, `))
+    expect(accountLink('Utility Packet')).toHaveAccessibleName('Utility Packet, not started')
+    expect(accountLink('MSP Details')).toHaveAccessibleName(/^MSP Details, /)
     // Contacts and referrals are counted, with no circle.
     const contacts = accountDetail(several.accountNumber)!.contacts.length
     expect(accountLink('Contacts')).toHaveAccessibleName(`Contacts (${contacts})`)

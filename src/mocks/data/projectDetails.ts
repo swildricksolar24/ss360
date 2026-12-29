@@ -1,5 +1,6 @@
 import type { AreaChoices, NewSite, ProjectDetails, Site } from '../../api/types'
 import { stateCode, usStates } from '../../lib/usStates'
+import { utilitiesFor } from './utilities'
 
 /** Made-up community names. The real portal looks up the ones near the address. */
 const hoaCommunities = [
@@ -24,6 +25,9 @@ export function areaChoices(state: string, city: string): AreaChoices {
 const noAgreement = { signeeEmail: '', autoSend: true }
 const unanswered = {
   ahj: '',
+  // The live form starts with both on.
+  autoSelectAhj: true,
+  autoSelectUtility: true,
   monthlyUsage: [],
   desiredOffset: null,
   demandKw: null,
@@ -40,6 +44,7 @@ const unanswered = {
 export function detailsFromSite(site: Site): ProjectDetails {
   const [address = '', city = '', stateAndZip = ''] = site.address.split(', ')
   const [code = '', zip = ''] = stateAndZip.split(' ')
+  const state = usStates.find((name) => stateCode(name) === code) ?? ''
   return {
     ...unanswered,
     type: site.type,
@@ -48,11 +53,13 @@ export function detailsFromSite(site: Site): ProjectDetails {
     address,
     unit: '',
     city,
-    state: usStates.find((name) => stateCode(name) === code) ?? '',
+    state,
     zip,
     county: '',
     ahj: `City of ${city}`,
     utility: site.utility,
+    // On while the site's utility is still the address's best match.
+    autoSelectUtility: utilitiesFor(state, zip)[0]?.name === site.utility,
     ratePlan: site.ratePlan ?? '',
     usagePeriod: 'Annual',
     energyBill: null,

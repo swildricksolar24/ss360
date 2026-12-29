@@ -1,6 +1,7 @@
 import InputAdornment from '@mui/material/InputAdornment'
 import type { Utility } from '../../api/types'
 import { SelectField, TextField } from '../../components/form'
+import { AutoSelect } from './AutoSelect'
 import { usageOrEstimate, type UtilityChoice } from './useUtilityChoice'
 
 const toOptions = (names: readonly string[]) => names.map((name) => ({ value: name, label: name }))
@@ -12,6 +13,8 @@ export interface UtilityFieldsProps {
   ratePlanError?: string
   /** Neither is required (Add Account, where only the address is). */
   optional?: boolean
+  /** Live's Auto Select beside Utility. On, the utility follows the address and can't be picked. */
+  autoSelect?: { on: boolean; onChange: (on: boolean) => void }
 }
 
 /** Utility and rate plan, for a <FieldGrid>. */
@@ -21,20 +24,31 @@ export function UtilityFields({
   onRatePlan,
   ratePlanError,
   optional = false,
+  autoSelect,
 }: UtilityFieldsProps) {
   const { utilities, utility, ratePlan, hint, error } = choice
+  const auto = autoSelect?.on ?? false
+  const field = (
+    <SelectField
+      label="Utility"
+      required={!optional}
+      options={toOptions(utilities.map((u) => u.name))}
+      value={utility?.name ?? ''}
+      onChange={onUtility}
+      disabled={!utilities.length || auto}
+      error={error}
+      helperText={auto && utility ? 'Picked from the address.' : hint}
+    />
+  )
   return (
     <>
-      <SelectField
-        label="Utility"
-        required={!optional}
-        options={toOptions(utilities.map((u) => u.name))}
-        value={utility?.name ?? ''}
-        onChange={onUtility}
-        disabled={!utilities.length}
-        error={error}
-        helperText={hint}
-      />
+      {autoSelect ? (
+        <AutoSelect field="Utility" on={auto} onChange={autoSelect.onChange}>
+          {field}
+        </AutoSelect>
+      ) : (
+        field
+      )}
       <SelectField
         label="Rate Plan"
         required={!optional}

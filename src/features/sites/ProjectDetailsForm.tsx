@@ -12,9 +12,8 @@ import {
   FieldGrid,
   FormActions,
   goToFirstError,
+  NoOptionalMarks,
   RadioCards,
-  RequiredNote,
-  SearchSelectField,
   SelectField,
   TextField,
   useFormSending,
@@ -26,7 +25,7 @@ import { usStates } from '../../lib/usStates'
 import { useDebounced } from '../../lib/useDebounced'
 import { AccountSection } from '../accounts/AccountSection'
 import { detailSectionAnchor, detailSections, type DetailSectionId } from '../accounts/detailSections'
-import { installTypes } from './installTypes'
+import { AutoSelect } from './AutoSelect'
 import { MainServiceFields } from './MainServiceFields'
 import { fromEntries, hasBadEntry, toEntries } from './monthlyUsage'
 import { MonthlyUsageTable } from './MonthlyUsageTable'
@@ -37,7 +36,6 @@ import { usageOrEstimate, useUtilityChoice, type UtilityChoice } from './useUtil
 
 const toOptions = (names: readonly string[]) => names.map((name) => ({ value: name, label: name }))
 const stateOptions = toOptions(usStates)
-const yesNo = toOptions(['Yes', 'No'])
 const siteTypes = toOptions(['Residential', 'Commercial'] satisfies SiteType[])
 const usagePeriods = [
   { value: 'Monthly', label: 'Monthly', description: 'An average month' },
@@ -59,7 +57,6 @@ const toValues = (d: ProjectDetails) => ({
   months: toEntries(d.monthlyUsage),
   desiredOffset: asText(d.desiredOffset),
   demandKw: asText(d.demandKw),
-  hoa: d.hasHoa === null ? '' : d.hasHoa ? 'Yes' : 'No',
 })
 type Values = ReturnType<typeof toValues>
 type Field = keyof Values
@@ -127,7 +124,11 @@ export function ProjectDetailsForm({
   const dirty = JSON.stringify(values) !== JSON.stringify(start)
   const unsaved = useUnsavedChanges({ dirty, saving: sending === 'sending', save, form: root })
 
-  const choice = useUtilityChoice(findUtilities, values, values)
+  // With Auto Select on, the utility is the best match for the address, whatever was picked before.
+  const choice = useUtilityChoice(findUtilities, values, {
+    utility: values.autoSelectUtility ? '' : values.utility,
+    ratePlan: values.ratePlan,
+  })
   const usage = usageOrEstimate(values.usageKwh, values.energyBill, choice.utility)
   const yearly = values.usagePeriod === 'Monthly' ? parseNumber(usage) : null
 
@@ -139,11 +140,8 @@ export function ProjectDetailsForm({
   })
   // What was picked before shows until the choices for the address are in.
   const ahjs = nearby.data?.ahjs ?? [values.ahj].filter(Boolean)
-  const ahjByHand = ahjs.includes(values.ahj)
-  const ahj = ahjByHand ? values.ahj : (ahjs[0] ?? '')
-  const communities = [...new Set([values.hoaCommunity, ...(nearby.data?.hoaCommunities ?? [])])].filter(
-    Boolean,
-  )
+  // With Auto Select on, or what was picked isn't on offer here, it's the best match for the address.
+  const ahj = !values.autoSelectAhj && ahjs.includes(values.ahj) ? values.ahj : (ahjs[0] ?? '')
 
   const set = <K extends Field>(field: K, value: Values[K]) => {
     setValues((v) => ({ ...v, [field]: value }))
@@ -174,7 +172,7 @@ export function ProjectDetailsForm({
     // A missing utility is explained by its own field.
     if (Object.keys(found).length || !choice.utility) return false
     const utility = choice.utility.name
-    const { hoa, months, ...same } = values
+    const { months, ...same } = values
     const detail = values.usagePeriod === 'Detail'
     return send(() =>
       onSave({
@@ -195,8 +193,6 @@ export function ProjectDetailsForm({
         demandKw: parseNumber(values.demandKw),
         utilityAccount: values.utilityAccount.trim(),
         meterNumber: values.meterNumber.trim(),
-        hasHoa: hoa === '' ? null : hoa === 'Yes',
-        hoaCommunity: hoa === 'Yes' ? values.hoaCommunity : '',
       }),
     )
   }
@@ -245,160 +241,145 @@ export function ProjectDetailsForm({
         '& input, & [role="combobox"]': { scrollMarginBottom: (theme) => theme.spacing(14) },
       }}
     >
-      {/* Autofill is off: it would offer the dealer's own address, not the customer's. */}
-      <AccountSection
-        id={detailSectionAnchor('address')}
-        title={titleOf('address')}
-        aside={siteLabel}
-        action={<RequiredNote />}
-      >
-        <FieldGrid>
-          <TextField {...text('siteName')} label="Site Name" span={2} />
-          <SelectField
-            label="Site Type"
-            options={siteTypes}
-            value={values.type}
-            onChange={(value) => set('type', value as SiteType)}
-            helperText={commercial ? 'Commercial sites need a company name.' : undefined}
-          />
-          {commercial && (
-            <TextField {...text('companyName')} label="Site Company Name" required span="full" />
-          )}
-          <TextField {...text('address')} label="Address" required span={2} autoComplete="off" />
-          <TextField {...text('unit')} label="Unit #" autoComplete="off" />
-          <TextField {...text('city')} label="City" required autoComplete="off" />
-          <SelectField
-            label="State"
-            required
-            options={stateOptions}
-            value={values.state}
-            onChange={(value) => set('state', value)}
-            error={errors.state}
-          />
-          <TextField
-            {...text('zip')}
-            label="Zip"
-            required
-            autoComplete="off"
-            slotProps={{ htmlInput: { maxLength: siteLimits.zip, inputMode: 'numeric' } }}
-          />
-          <TextField {...text('county')} label="County" autoComplete="off" />
-          <SelectField
-            label="AHJ"
-            options={toOptions(ahjs)}
-            value={ahj}
-            onChange={(value) => set('ahj', value)}
-            disabled={!ahjs.length}
-            span={2}
-            helperText={
-              nearby.isError
-                ? "Couldn't look up permit offices for this address."
-                : ahj && !ahjByHand
-                  ? "The office that issues permits. Picked from the address. Change it if it's wrong."
-                  : 'The office that issues permits for this address.'
+      {/* No "(optional)": a red asterisk alone marks what's needed. */}
+      <NoOptionalMarks>
+        {/* Autofill is off: it would offer the dealer's own address, not the customer's. */}
+        <AccountSection id={detailSectionAnchor('address')} title={titleOf('address')} aside={siteLabel}>
+          <FieldGrid>
+            <TextField {...text('siteName')} label="Site Name" span={2} />
+            <SelectField
+              label="Site Type"
+              options={siteTypes}
+              value={values.type}
+              onChange={(value) => set('type', value as SiteType)}
+              helperText={commercial ? 'Commercial sites need a company name.' : undefined}
+            />
+            {commercial && (
+              <TextField {...text('companyName')} label="Site Company Name" required span="full" />
+            )}
+            <TextField {...text('address')} label="Address" required span={2} autoComplete="off" />
+            <TextField {...text('unit')} label="Unit #" autoComplete="off" />
+            <TextField {...text('city')} label="City" required autoComplete="off" />
+            <SelectField
+              label="State"
+              required
+              options={stateOptions}
+              value={values.state}
+              onChange={(value) => set('state', value)}
+              error={errors.state}
+            />
+            <TextField
+              {...text('zip')}
+              label="Zip"
+              required
+              autoComplete="off"
+              slotProps={{ htmlInput: { maxLength: siteLimits.zip, inputMode: 'numeric' } }}
+            />
+            <TextField {...text('county')} label="County" autoComplete="off" />
+            <AutoSelect
+              field="AHJ"
+              span={2}
+              on={values.autoSelectAhj}
+              // Turned off, it keeps the office on screen until another is picked.
+              onChange={(on) => setValues((v) => ({ ...v, autoSelectAhj: on, ahj }))}
+            >
+              <SelectField
+                label="AHJ"
+                options={toOptions(ahjs)}
+                value={ahj}
+                onChange={(value) => set('ahj', value)}
+                disabled={!ahjs.length || values.autoSelectAhj}
+                helperText={
+                  nearby.isError
+                    ? "Couldn't look up permit offices for this address."
+                    : values.autoSelectAhj && ahj
+                      ? 'The office that issues permits. Picked from the address.'
+                      : 'The office that issues permits for this address.'
+                }
+              />
+            </AutoSelect>
+          </FieldGrid>
+        </AccountSection>
+
+        <AccountSection id={detailSectionAnchor('utility')} title={titleOf('utility')}>
+          <FieldGrid columns={2}>
+            <UtilityFields
+              choice={choice}
+              autoSelect={{
+                on: values.autoSelectUtility,
+                // Turned off, it keeps the utility on screen until another is picked.
+                onChange: (on) =>
+                  setValues((v) => ({ ...v, autoSelectUtility: on, utility: choice.utility?.name ?? '' })),
+              }}
+              onUtility={(value) => set('utility', value)}
+              onRatePlan={(value) => set('ratePlan', value)}
+              ratePlanError={errors.ratePlan}
+            />
+            <TextField {...text('utilityAccount')} label="Account #" autoComplete="off" />
+            <TextField {...text('meterNumber')} label="Meter #" autoComplete="off" />
+            <RadioCards
+              label="Current Usage"
+              name="usagePeriod"
+              options={usagePeriods}
+              value={values.usagePeriod}
+              onChange={(value) => set('usagePeriod', value as Values['usagePeriod'])}
+            />
+            {values.usagePeriod !== 'Detail' && (
+              <UsageFields
+                utility={choice.utility}
+                energyBill={values.energyBill}
+                usageKwh={values.usageKwh}
+                onEnergyBill={(value) => set('energyBill', value)}
+                onUsageKwh={(value) => set('usageKwh', value)}
+                errors={errors}
+                usageHint={yearly ? `${formatNumber(yearly * 12)} kWh a year` : undefined}
+              />
+            )}
+            <ConditionalField value={values.usagePeriod} showWhen="Detail" title="Utility Usage">
+              <MonthlyUsageTable
+                value={values.months}
+                onChange={(value) => set('months', value)}
+                showErrors={Boolean(errors.months)}
+                onFileAction={show}
+              />
+            </ConditionalField>
+            {number('desiredOffset', 'Desired Offset (%)')}
+            {number('demandKw', 'Demand kW')}
+          </FieldGrid>
+        </AccountSection>
+
+        <AccountSection id={detailSectionAnchor('service')} title={titleOf('service')}>
+          {/* MSP Rating, Main Breaker and Busbar Rating on one line. */}
+          <FieldGrid columns={3}>
+            <MainServiceFields value={values.mainService} onChange={(value) => set('mainService', value)} />
+          </FieldGrid>
+        </AccountSection>
+
+        {/* One under the other, so the account menu can tell which is being read. */}
+        {agreement('installationAgreement')}
+        {agreement('utilityPacket')}
+        {(dirty || sending !== 'ready') && (
+          <FormActions
+            primaryLabel={sending === 'failed' ? 'Try again' : 'Save changes'}
+            busy={sending === 'sending'}
+            error={
+              sending === 'failed'
+                ? "Couldn't save the project details. Check your connection and try again."
+                : undefined
             }
+            cancelLabel="Cancel"
+            onCancel={cancel}
           />
-        </FieldGrid>
-      </AccountSection>
-
-      <AccountSection id={detailSectionAnchor('utility')} title={titleOf('utility')}>
-        <FieldGrid columns={2}>
-          <UtilityFields
-            choice={choice}
-            onUtility={(value) => set('utility', value)}
-            onRatePlan={(value) => set('ratePlan', value)}
-            ratePlanError={errors.ratePlan}
-          />
-          <TextField {...text('utilityAccount')} label="Account #" autoComplete="off" />
-          <TextField {...text('meterNumber')} label="Meter #" autoComplete="off" />
-          <RadioCards
-            label="Current Usage"
-            name="usagePeriod"
-            options={usagePeriods}
-            value={values.usagePeriod}
-            onChange={(value) => set('usagePeriod', value as Values['usagePeriod'])}
-          />
-          {values.usagePeriod !== 'Detail' && (
-            <UsageFields
-              utility={choice.utility}
-              energyBill={values.energyBill}
-              usageKwh={values.usageKwh}
-              onEnergyBill={(value) => set('energyBill', value)}
-              onUsageKwh={(value) => set('usageKwh', value)}
-              errors={errors}
-              usageHint={yearly ? `${formatNumber(yearly * 12)} kWh a year` : undefined}
-            />
-          )}
-          <ConditionalField value={values.usagePeriod} showWhen="Detail" title="Utility Usage">
-            <MonthlyUsageTable
-              value={values.months}
-              onChange={(value) => set('months', value)}
-              showErrors={Boolean(errors.months)}
-              onFileAction={show}
-            />
-          </ConditionalField>
-          {number('desiredOffset', 'Desired Offset (%)')}
-          {number('demandKw', 'Demand kW')}
-        </FieldGrid>
-      </AccountSection>
-
-      <AccountSection id={detailSectionAnchor('service')} title={titleOf('service')}>
-        <FieldGrid columns={2}>
-          <MainServiceFields value={values.mainService} onChange={(value) => set('mainService', value)} />
-          <SelectField
-            label="Install Type"
-            options={toOptions(installTypes)}
-            value={values.installType}
-            onChange={(value) => set('installType', value)}
-          />
-        </FieldGrid>
-      </AccountSection>
-
-      <AccountSection id={detailSectionAnchor('hoa')} title={titleOf('hoa')}>
-        <FieldGrid columns={2}>
-          <RadioCards
-            label="Is There an HOA?"
-            name="hoa"
-            options={yesNo}
-            value={values.hoa}
-            onChange={(value) => set('hoa', value)}
-          />
-          <ConditionalField value={values.hoa} showWhen="Yes">
-            <SearchSelectField
-              label="Community Name"
-              options={communities}
-              value={values.hoaCommunity}
-              onChange={(value) => set('hoaCommunity', value)}
-              helperText="Type to search."
-            />
-          </ConditionalField>
-        </FieldGrid>
-      </AccountSection>
-
-      {/* One under the other, so the account menu can tell which is being read. */}
-      {agreement('installationAgreement')}
-      {agreement('utilityPacket')}
-      {(dirty || sending !== 'ready') && (
-        <FormActions
-          primaryLabel={sending === 'failed' ? 'Try again' : 'Save changes'}
-          busy={sending === 'sending'}
-          error={
-            sending === 'failed'
-              ? "Couldn't save the project details. Check your connection and try again."
-              : undefined
-          }
-          cancelLabel="Cancel"
-          onCancel={cancel}
+        )}
+        {unsaved.dialog}
+        {notice}
+        <Snackbar
+          open={saved}
+          autoHideDuration={4000}
+          onClose={() => setSaved(false)}
+          message="Project details saved."
         />
-      )}
-      {unsaved.dialog}
-      {notice}
-      <Snackbar
-        open={saved}
-        autoHideDuration={4000}
-        onClose={() => setSaved(false)}
-        message="Project details saved."
-      />
+      </NoOptionalMarks>
     </Box>
   )
 }
