@@ -18,7 +18,7 @@ export type AccountMenuSection = 'site' | 'account'
  * the rest to their tables. Contacts and referrals are the account's; everything else is the site's.
  */
 export const accountTabs = [
-  { id: 'sites', label: 'List', icon: FormatListBulleted, section: 'site' },
+  { id: 'sites', label: 'Site List', icon: FormatListBulleted, section: 'site' },
   { id: 'details', label: 'Details', icon: InfoOutlined, section: 'site' },
   { id: 'proposals', label: 'Proposals', icon: RequestQuoteOutlined, section: 'site' },
   { id: 'orders', label: 'Orders', icon: ReceiptLongOutlined, section: 'site' },

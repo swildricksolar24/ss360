@@ -456,7 +456,7 @@ test('a dealer can add an account and its first site', async ({ page }) => {
   await expect(page.getByText('Pat Sample was added.')).toBeAttached()
   await expect(page.getByText('pat.sample@example.com · (480) 555-0199')).toBeVisible()
   await expect(
-    page.getByRole('region', { name: /^Site/ }).getByRole('textbox', { name: /^Address/ }),
+    page.getByRole('region', { name: 'Address' }).getByRole('textbox', { name: /^Address/ }),
   ).toHaveValue('410 Palo Verde Ln')
 })
 

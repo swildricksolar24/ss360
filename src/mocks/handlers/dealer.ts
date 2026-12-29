@@ -1,8 +1,9 @@
 import { http, HttpResponse } from 'msw'
-import type { AccountContact, AccountStatusChange, AccountTransfer } from '../../api/accounts'
+import type { AccountEdit, AccountStatusChange, AccountTransfer } from '../../api/accounts'
 import type {
   Account,
   AccountDetail,
+  AccountRepInfo,
   Dealer,
   DealerDetail,
   NewAccount,
@@ -23,6 +24,7 @@ import type {
 } from '../../api/types'
 import type { SiteStatusChange } from '../../api/sites'
 import type { UserStatusChange } from '../../api/users'
+import { siteInText } from '../../features/accounts/accountSites'
 import { signedInUser } from '../../features/auth/signedInUser'
 import { accountDetail, dashboardFor, resources } from '../data/dealer'
 import {
@@ -138,8 +140,10 @@ function add<K extends keyof Additions>(
   additions.set(accountNumber, { ...earlier, [tab]: [...earlier[tab], added] })
 }
 
-export function addActivity(account: Account, activity: string) {
+/** A line in the account's activity log, on the site it names, if it names one. */
+export function addActivity(account: Account, activity: string, siteNumber = siteInText(activity)) {
   add(account.accountNumber, 'activity', {
+    siteNumber,
     activity,
     modifiedBy: signedInUser().role === 'Dealer' ? current(account).accountRep : author(),
     modifiedOn: new Date().toISOString(),
@@ -153,6 +157,7 @@ export const author = () => signedInUser().name ?? signedInUser().email
 export function addNote({ accountNumber }: Account, note: string, proposalNumber: string) {
   if (!note) return
   add(accountNumber, 'notes', {
+    siteNumber: siteInText(proposalNumber),
     type: 'Proposal',
     proposalNumber,
     note,
@@ -204,8 +209,9 @@ const addition = <T>(path: string, save: (accountNumber: string, added: T, now: 
   http.post(`/api/accounts/:accountNumber/${path}`, async ({ params, request }) => {
     const account = findAccount(params.accountNumber)
     if (!account) return new HttpResponse(null, { status: 404 })
-    const added = (await request.json()) as T
-    addActivity(account, save(account.accountNumber, added, new Date().toISOString()))
+    const added = (await request.json()) as T & { siteNumber?: string | null }
+    const said = save(account.accountNumber, added, new Date().toISOString())
+    addActivity(account, said, added.siteNumber ?? siteInText(said))
     return new HttpResponse(null, { status: 204 })
   })
 
@@ -227,24 +233,32 @@ function nextAccountNumber() {
   return `C${Math.max(start - 1, ...used) + 1}`
 }
 
+/** What Add Account and Edit Account both keep about the customer. */
+const customerFields = (sent: NewAccount) => ({
+  name: sent.name,
+  email: sent.email,
+  cc: sent.cc,
+  bcc: sent.bcc,
+  phones: sent.phones,
+  phone: sent.phones.find((p) => p.primary)?.number ?? '',
+  source: sent.source,
+  company: sent.company,
+  title: sent.title,
+  referralName: sent.referredBy,
+  customerRole: sent.role,
+})
+
 /** The account's rep is whoever is signed in. */
 function makeAccount(added: NewAccount): Account {
-  const { name, email, phones, source, company, title, referredBy } = added
   const now = new Date().toISOString()
   return {
     accountNumber: nextAccountNumber(),
-    name,
-    email,
-    phone: phones.find((p) => p.primary)?.number ?? '',
+    ...customerFields(added),
     accountRep: added.accountRep || author(),
-    source,
     siteCount: 0,
-    company,
-    title,
     proposalCount: 0,
     orderCount: 0,
     role: 'Dealer Manager',
-    referralName: referredBy,
     createdOn: now,
     lastModified: now,
     status: 'Active',
@@ -293,11 +307,42 @@ export const dealerHandlers = [
     const { accountNumbers, status } = (await request.json()) as AccountStatusChange
     return changeAccounts(accountNumbers, { status })
   }),
-  http.post('/api/accounts/:accountNumber/contact', async ({ params, request }) => {
-    const accountNumber = String(params.accountNumber)
-    if (!isMine(accountNumber)) return new HttpResponse(null, { status: 404 })
-    const { name, email, phone } = (await request.json()) as AccountContact
-    return changeAccounts([accountNumber], { name, email, phone, lastModified: new Date().toISOString() })
+  http.get('/api/accounts/:accountNumber/rep', ({ params }) => {
+    const account = findAccount(params.accountNumber)
+    if (!account) return new HttpResponse(null, { status: 404 })
+    const dealership = dealershipOf(account.accountNumber)
+    const team = allUsers().filter((u) => dealershipOfUser(u.id).id === dealership.id)
+    const owner = team.find((u) => u.role === 'Dealer') ?? team.find(isDealer) ?? team[0]
+    const rep = team.find((u) => u.name === current(account).accountRep)
+    const contact = ({ name, role, phone, email }: PortalUser) => ({ name, role, phone, email })
+    return HttpResponse.json({
+      // The dealer looking after the account themselves has just the one card.
+      rep:
+        rep?.id === owner?.id
+          ? null
+          : rep
+            ? contact(rep)
+            : // A rep who isn't on the team any more: just their name.
+              { name: current(account).accountRep, role: current(account).role, phone: '', email: '' },
+      dealer: { ...contact(owner), company: dealership.company },
+    } satisfies AccountRepInfo)
+  }),
+  http.post('/api/accounts/:accountNumber/edit', async ({ params, request }) => {
+    const account = findAccount(params.accountNumber)
+    if (!account || signedInUser().role === 'DRM') return new HttpResponse(null, { status: 404 })
+    const sent = (await request.json()) as AccountEdit
+    addActivity(account, 'Account details changed')
+    return changeAccounts([account.accountNumber], {
+      ...customerFields(sent),
+      // A new rep brings their role, as a transfer does.
+      ...(sent.accountRep
+        ? {
+            accountRep: sent.accountRep,
+            role: allUsers().find((u) => u.name === sent.accountRep)?.role ?? current(account).role,
+          }
+        : {}),
+      lastModified: new Date().toISOString(),
+    })
   }),
   http.post('/api/accounts/transfer', async ({ request }) => {
     const { accountNumbers, userId } = (await request.json()) as AccountTransfer
@@ -317,7 +362,7 @@ export const dealerHandlers = [
           sites: sitesOf(detail.account.accountNumber),
           proposals: proposalsOf(detail.account.accountNumber),
           orders: ordersOf(detail.account.accountNumber),
-          files: [...detail.files, ...more.files],
+          files: [...detail.files, ...more.files].filter(isKept),
           notes: [...detail.notes, ...more.notes].filter(isKept),
           activity: [...detail.activity, ...more.activity],
           contacts: [...detail.contacts, ...more.contacts],
@@ -330,13 +375,14 @@ export const dealerHandlers = [
   ),
   siteRequest('survey-requests', 'Site survey request sent'),
   siteRequest('survey-complete', 'Site survey marked complete'),
-  addition<NewFiles>('files', (accountNumber, { names, utility }, now) => {
+  addition<NewFiles>('files', (accountNumber, { names, utility, siteNumber = null }, now) => {
     for (const name of names)
-      add(accountNumber, 'files', { name, date: now, type: utility ? 'Utility' : 'Other' })
+      add(accountNumber, 'files', { siteNumber, name, date: now, type: utility ? 'Utility' : 'Other' })
     return names.length > 1 ? `${names.length} files added` : `File ${names[0]} added`
   }),
-  addition<NewNote>('notes', (accountNumber, { note, pinned, notify }, now) => {
+  addition<NewNote>('notes', (accountNumber, { note, pinned, notify, siteNumber = null }, now) => {
     add(accountNumber, 'notes', {
+      siteNumber,
       type: 'General',
       proposalNumber: null,
       note,

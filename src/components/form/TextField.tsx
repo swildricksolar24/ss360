@@ -9,7 +9,7 @@ export interface TextFieldProps extends Omit<
   'label' | 'error' | 'helperText' | 'required' | 'variant' | 'select'
 > {
   label: string
-  /** Required shows a red *, optional shows "(optional)". */
+  /** Required shows a red *. Without it, the field is optional. */
   required?: boolean
   /** Hint under the field. Hidden while there is an error. */
   helperText?: ReactNode

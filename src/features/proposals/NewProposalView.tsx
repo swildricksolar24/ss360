@@ -303,7 +303,7 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
           </FieldGrid>
         </FormSection>
 
-        <FormSection title="Notes" optional>
+        <FormSection title="Notes">
           <TextField
             label="Internal Note"
             required={false}

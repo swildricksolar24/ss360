@@ -7,7 +7,7 @@ import {
   useAddFiles,
   useAddNote,
   useAddReferral,
-  useUpdateContact,
+  useUpdateAccount,
 } from '../../api/accounts'
 import { useSendDesignRequest, useSendSurveyRequest, useSurveyComplete } from '../../api/requests'
 import {
@@ -22,7 +22,8 @@ import type { AccountDetail, Site } from '../../api/types'
 import { QueryState } from '../../components/data'
 import { accountPath } from '../../lib/paths'
 import { processesOrders } from '../auth/sampleAccounts'
-import { useRole } from '../auth/signedInUser'
+import { useRole, useSignedInUser } from '../auth/signedInUser'
+import { useUsers } from '../../api/users'
 import { ProjectDetailsForm } from '../sites/ProjectDetailsForm'
 import { signeesOf } from '../sites/signees'
 import { recordSite, siteOnScreen } from './accountSites'
@@ -59,7 +60,9 @@ export function AccountScreen({
   const note = useAddNote(accountNumber).mutateAsync
   const contact = useAddContact(accountNumber).mutateAsync
   const referral = useAddReferral(accountNumber).mutateAsync
-  const updateContact = useUpdateContact(accountNumber)
+  const updateAccount = useUpdateAccount(accountNumber)
+  const users = useUsers().data ?? []
+  const me = useSignedInUser().name ?? 'Me'
   const siteActions = useSiteActions()
   const customers = useAccounts().data ?? []
   // The site on screen's details give the top card its AHJ; the Details tab asks for the same ones.
@@ -85,7 +88,10 @@ export function AccountScreen({
             onSurveyComplete={processesOrders(role) ? surveyComplete.mutateAsync : undefined}
             findUtilities={findUtilities}
             onAddSite={addSite.mutateAsync}
-            onUpdateContact={role === 'DRM' ? undefined : updateContact.mutateAsync}
+            onUpdateAccount={role === 'DRM' ? undefined : updateAccount.mutateAsync}
+            accounts={customers}
+            reps={users.map((u) => u.name)}
+            me={me}
             onLeadStatus={
               role === 'DRM'
                 ? undefined
@@ -97,13 +103,8 @@ export function AccountScreen({
             siteNumber={siteNumber}
             record={record?.content}
             card={record?.card}
-            projectDetails={(shown, siteLabel) => (
-              <SiteProjectDetails
-                key={shown.siteNumber}
-                account={detail}
-                site={shown}
-                siteLabel={siteLabel}
-              />
+            projectDetails={(shown) => (
+              <SiteProjectDetails key={shown.siteNumber} account={detail} site={shown} />
             )}
           />
         )
@@ -115,11 +116,10 @@ export function AccountScreen({
 interface SiteProjectDetailsProps {
   account: AccountDetail
   site: Site
-  siteLabel?: string
 }
 
 /** A site's Details cards, always open to edit, once what is on file for it has loaded. */
-function SiteProjectDetails({ account: whole, site, siteLabel }: SiteProjectDetailsProps) {
+function SiteProjectDetails({ account: whole, site }: SiteProjectDetailsProps) {
   const { account } = whole
   const query = useProjectDetails(account.accountNumber, site.siteNumber)
   const save = useSaveProjectDetails(account.accountNumber, site.siteNumber)
@@ -127,7 +127,6 @@ function SiteProjectDetails({ account: whole, site, siteLabel }: SiteProjectDeta
     <QueryState query={query} label="this site's details">
       {(details) => (
         <ProjectDetailsForm
-          siteLabel={siteLabel}
           details={details}
           signees={signeesOf(whole)}
           findUtilities={findUtilities}

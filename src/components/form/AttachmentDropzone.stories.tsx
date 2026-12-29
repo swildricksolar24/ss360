@@ -48,7 +48,7 @@ export const Upload: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const file = new File(['sample'], 'site-plan.pdf', { type: 'application/pdf' })
-    await userEvent.upload(canvas.getByLabelText('Files (optional)', { selector: 'input' }), file)
+    await userEvent.upload(canvas.getByLabelText('Files', { selector: 'input' }), file)
     await expect(canvas.getByText('site-plan.pdf')).toBeInTheDocument()
   },
 }

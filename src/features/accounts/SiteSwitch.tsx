@@ -17,7 +17,7 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import type { Site } from '../../api/types'
 import { StatusChip } from '../../components/data'
 import { navIconButtonSx } from '../../layout/navItemSx'
-import { layout, radius, size, textStyle } from '../../theme'
+import { layout, radius, textStyle } from '../../theme'
 import { rememberSite, recentSites } from './recentSites'
 import type { AccountSiteSwitch } from './useAccountMenu'
 
@@ -26,11 +26,6 @@ export const addSiteRequest = 'add-site'
 
 const street = (address: string) => address.split(',')[0]
 const town = (address: string) => address.split(',').slice(1).join(',').trim()
-
-/** How many other sites have an order sent back, said in a few words. */
-function othersText(n: number) {
-  return n ? `${n} other ${n === 1 ? 'site needs' : 'sites need'} you` : undefined
-}
 
 export interface SiteSwitchProps {
   site: AccountSiteSwitch
@@ -53,8 +48,8 @@ export function SiteSwitch({ site, icon = false }: SiteSwitchProps) {
   useEffect(() => rememberSite(accountNumber, current), [accountNumber, current])
 
   if (!shown) return null
-  const others = sites.filter((s) => s.siteNumber !== current && needsYou(s.siteNumber)).length
-  const name = `Site: ${shown.address}, Site # ${shown.siteNumber}${shown.siteName ? `, ${shown.siteName}` : ''}, ${shown.siteStatus}${needsYou(current) ? ', needs you' : ''}. Switch or add sites${others ? `. ${othersText(others)}` : ''}`
+  // Which other sites need the dealer shows in the menu it opens, not on the button.
+  const name = `Site: ${shown.address}, Site # ${shown.siteNumber}${shown.siteName ? `, ${shown.siteName}` : ''}, ${shown.siteStatus}${needsYou(current) ? ', needs you' : ''}. Switch or add sites`
   const open = (event: MouseEvent<HTMLElement>) => setAnchor(event.currentTarget)
   const close = () => setAnchor(null)
   const trigger = {
@@ -68,27 +63,9 @@ export function SiteSwitch({ site, icon = false }: SiteSwitchProps) {
   return (
     <>
       {icon ? (
-        <Tooltip
-          title={`${street(shown.address)}${others ? `, ${othersText(others)}` : ''}`}
-          placement="right"
-        >
+        <Tooltip title={street(shown.address)} placement="right">
           <IconButton {...trigger} sx={{ ...navIconButtonSx, alignSelf: 'center' }}>
             <HomeWorkOutlined fontSize="small" />
-            {others > 0 && (
-              <Box
-                component="span"
-                aria-hidden
-                sx={{
-                  position: 'absolute',
-                  top: 6,
-                  right: 6,
-                  width: size.dot,
-                  height: size.dot,
-                  borderRadius: '50%',
-                  bgcolor: 'warning.main',
-                }}
-              />
-            )}
           </IconButton>
         </Tooltip>
       ) : (
@@ -162,11 +139,6 @@ export function SiteSwitch({ site, icon = false }: SiteSwitchProps) {
             </Box>
             <ExpandMore fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
           </ButtonBase>
-          {others > 0 && (
-            <Box sx={{ ...textStyle.tiny, color: 'warning.main', px: 0.5, pt: 0.5 }}>
-              {othersText(others)}
-            </Box>
-          )}
         </Box>
       )}
       <Menu

@@ -766,15 +766,20 @@ export function accountDetail(
     ? Math.floor((today.getTime() - new Date(account.lastModified).getTime()) / 86_400_000)
     : 0
   const accountProposals = from.proposals.filter((p) => p.accountNumber === accountNumber)
+  const accountSites = from.sites.filter((s) => s.accountNumber === accountNumber)
+  /** Spreads the files and notes over the account's sites. */
+  const siteAt = (i: number) => accountSites[i % Math.max(accountSites.length, 1)]?.siteNumber ?? null
 
   const files: AccountFile[] = Array.from({ length: n(3) }, (_, i) => ({
     id: `F${i + 1}`,
+    siteNumber: siteAt(i),
     name: ['utility-bill-october.pdf', 'roof-photos.zip', 'signed-agreement.pdf', 'site-survey.pdf'][i],
     date: daysAgo(age + 10 + i * 7),
     type: (['Utility', 'Other', 'Archive', 'Other'] as const)[i],
   }))
   const notes: AccountNote[] = Array.from({ length: n(3) }, (_, i) => ({
     id: `N${i + 1}`,
+    siteNumber: accountProposals[i]?.siteNumber ?? siteAt(i),
     type: accountProposals[i] ? 'Proposal' : 'Site Status',
     proposalNumber: accountProposals[i]?.proposalNumber ?? null,
     note: noteTexts[(i + n(4)) % noteTexts.length],
@@ -785,6 +790,7 @@ export function accountDetail(
     { id: 'A0', activity: 'Account created', modifiedBy: account.accountRep, modifiedOn: daysAgo(age + 120) },
     ...accountProposals.map((p, i) => ({
       id: `A${i + 1}`,
+      siteNumber: p.siteNumber,
       activity: `Proposal ${p.proposalNumber} ${p.status === 'Accepted' ? 'accepted' : 'created'}`,
       modifiedBy: account.accountRep,
       modifiedOn: daysAgo(age + 60 - i * 5),
@@ -795,6 +801,7 @@ export function accountDetail(
       .flatMap((site, i) => [
         {
           id: `S${i}a`,
+          siteNumber: site.siteNumber,
           activity: `Site ${site.siteNumber} status changed to Contacted. Notes: First call made`,
           modifiedBy: account.accountRep,
           modifiedOn: daysAgo(age + 100 - i * 3),
@@ -804,6 +811,7 @@ export function accountDetail(
           : [
               {
                 id: `S${i}b`,
+                siteNumber: site.siteNumber,
                 activity: `Site ${site.siteNumber} status changed to ${site.siteStatus}`,
                 modifiedBy: account.accountRep,
                 modifiedOn: daysAgo(age + 40 - i * 3),

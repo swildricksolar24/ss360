@@ -28,9 +28,7 @@ export const Required: Story = {
 export const Optional: Story = {
   args: { label: 'Company' },
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByRole('textbox', { name: 'Company (optional)' }),
-    ).toBeInTheDocument()
+    await expect(within(canvasElement).getByRole('textbox', { name: 'Company' })).toBeInTheDocument()
   },
 }
 export const WithHelp: Story = { args: { label: 'Desired offset %', helperText: 'Leave blank to use 100%.' } }

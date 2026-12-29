@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { FieldLabel } from './FieldLabel'
 
-/** The label text every form control uses. Required asterisks come from the control itself. */
+/** The label text every form control uses. Required asterisks come from the control itself; optional fields aren't marked. */
 const meta = {
   title: 'Form/FieldLabel',
   component: FieldLabel,

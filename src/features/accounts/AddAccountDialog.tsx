@@ -1,32 +1,23 @@
-import Add from '@mui/icons-material/Add'
-import DeleteIcon from '@mui/icons-material/DeleteOutlined'
-import EditOutlined from '@mui/icons-material/EditOutlined'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import IconButton from '@mui/material/IconButton'
 import Link from '@mui/material/Link'
-import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
-import { Link as RouterLink } from 'react-router'
 import type { NewCustomer } from '../../api/accounts'
 import type { FindUtilities } from '../../api/sites'
-import type { Account, AccountSource, NewAccount, NewSite, SiteType } from '../../api/types'
+import type { Account, NewSite, SiteType } from '../../api/types'
 import {
   ConditionalField,
   FieldGrid,
   FormDialog,
   FormSection,
-  NoOptionalMarks,
   RadioCards,
-  SearchSelectField,
   SegmentedField,
   SelectField,
   TextField,
   useFormSending,
 } from '../../components/form'
-import { accountPath } from '../../lib/paths'
 import { formatPhone } from '../../lib/phone'
 import { usStates } from '../../lib/usStates'
 import { radius } from '../../theme'
@@ -34,22 +25,12 @@ import { MapPreview } from '../sites/MapPreview'
 import { useSiteForm } from '../sites/siteForm'
 import { siteLimits } from '../sites/siteLimits'
 import { UsageFields, UtilityFields } from '../sites/UtilityFields'
-import {
-  accountErrors,
-  accountFromForm,
-  emptyAccount,
-  findDuplicate,
-  maxReferredBy,
-  sources,
-} from './newAccount'
+import { accountErrors, accountFromForm, emptyAccount } from './newAccount'
 import { personLimits } from './person'
-import { BusinessFields } from './PersonFields'
-import { PhoneFields } from './PhoneFields'
+import { CustomerFields } from './CustomerFields'
 import { usePersonForm } from './usePersonForm'
 
 const toOptions = (names: readonly string[]) => names.map((name) => ({ value: name, label: name }))
-const sourceOptions = toOptions(sources)
-const roles = toOptions(['Homeowner', 'Agent'])
 const stateOptions = toOptions(usStates)
 const siteTypes = toOptions(['Residential', 'Commercial'])
 const periods = [
@@ -88,8 +69,6 @@ export function AddAccountDialog({
   const site = useSiteForm(findUtilities, { addressOnly: true })
   const [step, setStep] = useState(0)
   const [reached, setReached] = useState(0)
-  const [copies, setCopies] = useState({ cc: false, bcc: false })
-  const [changingRep, setChangingRep] = useState(false)
   const { state, send } = useFormSending()
 
   function customerOk() {
@@ -120,7 +99,6 @@ export function AddAccountDialog({
     create()
   }
 
-  const duplicate = findDuplicate(accounts, values)
   const firstPhone = values.phones.find((p) => p.number.trim())
   const { address, city, state: usState, zip } = site.values
   const started = !site.blank
@@ -131,14 +109,6 @@ export function AddAccountDialog({
     address.trim() && city.trim()
       ? `${address.trim()}, ${city.trim()}${usState ? `, ${usState}` : ''} ${zip}`.trim()
       : ''
-  const text = (field: 'name' | 'email' | 'cc' | 'bcc') => ({
-    value: values[field],
-    onChange: (event: { target: { value: string } }) => set({ [field]: event.target.value }),
-    error: errors[field],
-    // Autofill would offer the dealer's own details, not the customer's.
-    autoComplete: 'off',
-    slotProps: { htmlInput: { maxLength: personLimits[field] } },
-  })
   const siteText = (field: 'address' | 'unit' | 'city' | 'zip' | 'companyName' | 'siteName') => ({
     value: site.values[field],
     onChange: (event: { target: { value: string } }) => site.set(field, event.target.value),
@@ -165,146 +135,7 @@ export function AddAccountDialog({
     >
       {step === 0 ? (
         <>
-          <FormSection title="Customer" headingLevel={3}>
-            <FieldGrid columns={2}>
-              <TextField {...text('name')} label="Legal Name" required autoFocus span="full" />
-              <TextField {...text('email')} label="Email" type="email" required span="full" />
-            </FieldGrid>
-            {(['cc', 'bcc'] as const).map(
-              (field) =>
-                copies[field] && (
-                  <Box
-                    key={field}
-                    sx={{
-                      display: 'grid',
-                      gap: 1,
-                      gridTemplateColumns: 'minmax(0, 1fr) auto',
-                      alignItems: 'start',
-                    }}
-                  >
-                    <TextField
-                      {...text(field)}
-                      label={field.toUpperCase()}
-                      autoFocus
-                      helperText="Put a comma between emails."
-                    />
-                    <IconButton
-                      aria-label={`Remove ${field.toUpperCase()}`}
-                      onClick={() => {
-                        set({ [field]: '' })
-                        setCopies((c) => ({ ...c, [field]: false }))
-                      }}
-                      // Level with the input, under its label.
-                      sx={{ mt: 3.5 }}
-                    >
-                      <DeleteIcon fontSize="small" />
-                    </IconButton>
-                  </Box>
-                ),
-            )}
-            <PhoneFields
-              inline
-              phones={values.phones}
-              primary={values.primaryPhone}
-              onChange={(phones, primaryPhone) => set({ phones, primaryPhone })}
-              errors={errors.phones}
-              actions={(['cc', 'bcc'] as const).map(
-                (field) =>
-                  !copies[field] && (
-                    <Button
-                      key={field}
-                      size="small"
-                      variant="outlined"
-                      startIcon={<Add />}
-                      onClick={() => setCopies((c) => ({ ...c, [field]: true }))}
-                    >
-                      Add {field.toUpperCase()}
-                    </Button>
-                  ),
-              )}
-            />
-            {duplicate && (
-              <Alert
-                severity="warning"
-                action={
-                  <Button
-                    color="inherit"
-                    size="small"
-                    component={RouterLink}
-                    to={accountPath(duplicate.accountNumber, 'details')}
-                  >
-                    Open Account
-                  </Button>
-                }
-              >
-                {duplicate.name} (account {duplicate.accountNumber}) has this email or phone. They may already
-                be a customer.
-              </Alert>
-            )}
-          </FormSection>
-
-          <FormSection title="Lead" headingLevel={3}>
-            <FieldGrid columns={2}>
-              <SelectField
-                label="Role"
-                required
-                options={roles}
-                value={values.role}
-                onChange={(role) => set({ role: role as NewAccount['role'] })}
-              />
-              <SelectField
-                label="Source"
-                required
-                options={sourceOptions}
-                value={values.source}
-                onChange={(source) => set({ source: source as AccountSource })}
-              />
-              <ConditionalField value={values.source} showWhen="Referral">
-                <SearchSelectField
-                  label="Referred By"
-                  options={[...new Set(accounts.map((a) => a.name))].sort()}
-                  value={values.referredBy}
-                  onChange={(referredBy) => set({ referredBy })}
-                  allowNew
-                  maxLength={maxReferredBy}
-                  helperText="Pick someone you know, or type a new name."
-                />
-              </ConditionalField>
-              {changingRep ? (
-                <SelectField
-                  label="Account Rep"
-                  required
-                  options={toOptions([...new Set([me, ...reps])].sort())}
-                  value={values.accountRep || me}
-                  onChange={(rep) => set({ accountRep: rep === me ? '' : rep })}
-                />
-              ) : (
-                <Box
-                  sx={{
-                    gridColumn: '1 / -1',
-                    display: 'flex',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    // The icon sits close to the name, as the edit icon does beside an account's status.
-                    gap: 0.5,
-                  }}
-                >
-                  <Typography variant="body2" color="textSecondary">
-                    Account Rep:
-                  </Typography>
-                  <Typography variant="body2" component="strong">
-                    {me} (You)
-                  </Typography>
-                  <Tooltip title="Change Rep">
-                    <IconButton aria-label="Change Rep" size="small" onClick={() => setChangingRep(true)}>
-                      <EditOutlined fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-              )}
-            </FieldGrid>
-            <BusinessFields values={values} onChange={set} />
-          </FormSection>
+          <CustomerFields values={values} errors={errors} set={set} accounts={accounts} reps={reps} me={me} />
 
           <FormSection title="Notes" headingLevel={3}>
             <TextField
@@ -319,8 +150,7 @@ export function AddAccountDialog({
           </FormSection>
         </>
       ) : (
-        // The step is optional as a whole; inside it, a red asterisk alone marks what's needed.
-        <NoOptionalMarks>
+        <>
           <Box
             sx={{
               display: 'flex',
@@ -371,7 +201,7 @@ export function AddAccountDialog({
               <ConditionalField value={site.values.type} showWhen="Commercial">
                 <TextField {...siteText('companyName')} label="Site Company Name" required span="full" />
               </ConditionalField>
-              {/* The dealer's own name for it, e.g. "Lake House". It can be changed on the Site Address card later. */}
+              {/* The dealer's own name for it, e.g. "Lake House". It can be changed on the Address card later. */}
               <TextField {...siteText('siteName')} label="Site Name" span="full" />
               <TextField {...siteText('address')} label="Address" required={started} autoFocus span={2} />
               <TextField {...siteText('unit')} label="Unit #" />
@@ -426,7 +256,7 @@ export function AddAccountDialog({
               />
             </FieldGrid>
           </FormSection>
-        </NoOptionalMarks>
+        </>
       )}
     </FormDialog>
   )

@@ -23,10 +23,9 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
-export const OptionalSection: Story = {
+export const WithDescription: Story = {
   args: {
     title: 'Notes',
-    optional: true,
     description: 'Anything the designer should know.',
     children: <TextField label="Notes" multiline minRows={3} />,
   },

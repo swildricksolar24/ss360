@@ -155,7 +155,7 @@ describe('Add New Site', () => {
     expect(await openSiteSwitch()).toHaveLength(4)
     await userEvent.keyboard('{Escape}')
     expect(siteSwitch()).toHaveAccessibleName(new RegExp(added))
-    const card = within(await screen.findByRole('region', { name: /^Site Address 410 Palo Verde Ln/ }))
+    const card = within(await screen.findByRole('region', { name: 'Address' }))
     await waitFor(() =>
       expect(card.getByRole('textbox', { name: /^Address/ })).toHaveValue('410 Palo Verde Ln'),
     )

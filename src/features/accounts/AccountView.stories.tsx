@@ -20,10 +20,9 @@ const brandNew = details.find((d) => d.proposals.length === 0)!
 const severalSites = details.find((d) => d.sites.length > 2)!
 
 /** The Details cards about a site, open to edit, as the page shows them once they have loaded. */
-const siteCards = (site: Site, siteLabel?: string, answers?: Partial<ProjectDetails>) => (
+const siteCards = (site: Site, answers?: Partial<ProjectDetails>) => (
   <ProjectDetailsForm
     key={site.siteNumber}
-    siteLabel={siteLabel}
     details={{ ...detailsFromSite(site), ...answers }}
     signees={signeesOf(busiest)}
     findUtilities={async ({ state, zip }) => utilitiesFor(state, zip)}
@@ -49,7 +48,7 @@ const meta = {
     onSurveyRequest: async () => {},
     findUtilities: async ({ state, zip }) => utilitiesFor(state, zip),
     onAddSite: async () => busiest.sites[0],
-    onUpdateContact: async () => {},
+    onUpdateAccount: async () => {},
     ahj: 'City of Tempe (sample)',
     onAdd: {
       file: async () => {},
@@ -58,7 +57,7 @@ const meta = {
       referral: async () => {},
     },
     takenEmails: [busiest.account.email],
-    projectDetails: (site, siteLabel) => siteCards(site, siteLabel),
+    projectDetails: (site) => siteCards(site),
   },
   decorators: [withRouter(`/accounts/${busiest.account.accountNumber}/details`)],
 } satisfies Meta<typeof AccountView>
@@ -70,8 +69,8 @@ export const Details: Story = {}
 /** Every question on Project Details answered. */
 export const DetailsFilledIn: Story = {
   args: {
-    projectDetails: (site, siteLabel) =>
-      siteCards(site, siteLabel, {
+    projectDetails: (site) =>
+      siteCards(site, {
         siteName: 'Main house',
         unit: '4',
         county: 'Maricopa',

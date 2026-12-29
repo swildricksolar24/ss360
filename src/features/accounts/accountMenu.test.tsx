@@ -20,10 +20,13 @@ describe('Account menu', () => {
     const links = within(menu()!).getAllByRole('link').slice(1)
     expect(links).toHaveLength(13)
     expect(links.filter((link) => link.getAttribute('href')?.startsWith('#'))).toHaveLength(12)
-    expect(accountLink('List')).toHaveAttribute('href', expect.stringMatching(keepsSite(second.siteNumber)))
+    expect(accountLink('Site List')).toHaveAttribute(
+      'href',
+      expect.stringMatching(keepsSite(second.siteNumber)),
+    )
 
     // From List, every link opens the single page at its part, for the same site.
-    await userEvent.click(accountLink('List'))
+    await userEvent.click(accountLink('Site List'))
     await screen.findByRole('table', { name: 'Sites' })
     for (const link of within(menu()!).getAllByRole('link').slice(1))
       expect(link).toHaveAttribute('href', expect.stringMatching(keepsSite(second.siteNumber)))
@@ -55,11 +58,9 @@ describe('Account menu', () => {
   it('shows how filled in each Details card is, and counts the contacts', async () => {
     renderRoute(`/accounts/${several.accountNumber}/details?site=${second.siteNumber}`)
     await screen.findByRole('form', { name: 'Project Details' })
-    expect(accountLink('Site Address')).toHaveAccessibleName(
-      /^Site Address, (complete|partly filled, \d+ of \d+)$/,
-    )
+    expect(accountLink('Address')).toHaveAccessibleName(/^Address, (complete|partly filled, \d+ of \d+)$/)
     expect(accountLink('Utility Packet')).toHaveAccessibleName('Utility Packet, not started')
-    expect(accountLink('MSP Details')).toHaveAccessibleName(/^MSP Details, /)
+    expect(accountLink('Main Service')).toHaveAccessibleName(/^Main Service, /)
     // Contacts and referrals are counted, with no circle.
     const contacts = accountDetail(several.accountNumber)!.contacts.length
     expect(accountLink('Contacts')).toHaveAccessibleName(`Contacts (${contacts})`)

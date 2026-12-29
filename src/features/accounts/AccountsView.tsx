@@ -234,7 +234,8 @@ export function AccountsView({
                     actions={[
                       {
                         label: 'Edit',
-                        onSelect: () => void navigate(`${accountPath(a.accountNumber, 'details')}?edit=true`),
+                        onSelect: () =>
+                          void navigate(`${accountPath(a.accountNumber, 'details')}?edit=account`),
                       },
                       {
                         label: 'View',

@@ -1,7 +1,9 @@
 import PushPin from '@mui/icons-material/PushPin'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import { useState, type ReactElement, type ReactNode } from 'react'
+import Typography from '@mui/material/Typography'
+import type { ReactElement, ReactNode } from 'react'
+import { Link as RouterLink } from 'react-router'
 import type {
   AccountDetail,
   AccountFile,
@@ -16,22 +18,22 @@ import type {
 import {
   DataTable,
   SectionTitle,
-  SelectFilter,
   StatusChip,
   TableLink,
+  dateChoices,
   type Column,
+  type TableFilter,
 } from '../../components/data'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
-import { accountPath, orderLinkPath, proposalPath } from '../../lib/paths'
+import { accountPath, newProposalPath, orderLinkPath, proposalPath } from '../../lib/paths'
 import type { AccountAddition } from './AccountAddDialog'
-import { accountCard } from './accountCard'
 import { siteNeedsYou } from './accountSites'
 import type { AccountTab } from './accountTabs'
 
 export interface AccountTableProps {
   /** The account with only the picked site's proposals and orders. */
   detail: AccountDetail
-  /** The picked site's address, for accounts with several sites. */
+  /** Set on accounts with several sites, where Contacts and Referrals say they cover all of them. */
   siteLabel?: string
   /** Opens the form behind a tab's "Add" button. */
   onAdd: (what: AccountAddition) => void
@@ -40,35 +42,14 @@ export interface AccountTableProps {
   onAddSite?: () => void
 }
 
-/** One card: a tab's heading, what it covers, the button that adds to it and the table. */
-function TableTab({ title, covers, add, children }: TableTabProps) {
+/**
+ * One part of the account page, laid out like the Accounts page: the heading over the table, then the
+ * table's search, Filter, Sort, Actions and Add button on one line, outside its card.
+ */
+function TableTab({ title, covers, children }: TableTabProps) {
   return (
-    <Box
-      sx={{
-        ...accountCard,
-        minWidth: 0,
-        overflow: 'hidden',
-        '& > .MuiCard-root': { border: 0, borderRadius: 0 },
-      }}
-    >
-      <Box
-        sx={{
-          px: 2,
-          pt: 2,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 1.5,
-        }}
-      >
-        <SectionTitle title={title} aside={covers} />
-        {add && (
-          <Button variant="outlined" onClick={add.onClick}>
-            {add.label}
-          </Button>
-        )}
-      </Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+      <SectionTitle title={title} aside={covers} />
       {children}
     </Box>
   )
@@ -78,9 +59,28 @@ interface TableTabProps {
   title: string
   /** The site's address or "All sites", when the account has several. */
   covers?: string
-  add?: { label: string; onClick: () => void }
   children: ReactNode
 }
+
+/** The button at the end of a table's tools that adds to it: the main thing to do there. */
+function AddButton({
+  label,
+  onClick,
+  variant = 'contained',
+}: {
+  label: string
+  onClick: () => void
+  variant?: 'contained' | 'outlined'
+}) {
+  return (
+    <Button variant={variant} onClick={onClick}>
+      {label}
+    </Button>
+  )
+}
+
+/** What the tables on the account page share: the tools over them, as on the Accounts page. */
+const above = { tools: 'above' } as const
 
 const allSites = (siteLabel?: string) => (siteLabel ? 'All sites' : undefined)
 
@@ -176,43 +176,52 @@ const proposalColumns: Column<Proposal>[] = [
   },
 ]
 
-/** Live also has Expired and Hidden, which proposals here don't have. */
-type ProposalFilter = 'all' | 'active' | 'canceled'
-const proposalFilters = [
-  { value: 'all', label: 'All' },
-  { value: 'active', label: 'Active' },
-  { value: 'canceled', label: 'Canceled' },
-] as const
+/** Live also has Expired and Hidden, which proposals here don't have. Opens on the active ones. */
+const proposalFilters: TableFilter<Proposal>[] = [
+  {
+    id: 'status',
+    label: 'Status',
+    choices: [
+      { label: 'All', test: () => true },
+      { label: 'Active', test: (p) => p.status !== 'Canceled' },
+      { label: 'Canceled', test: (p) => p.status === 'Canceled' },
+    ],
+    initial: 1,
+  },
+  { id: 'design', label: 'Design Status', value: (p) => p.designStatus },
+  { id: 'modified', label: 'Last Modified', choices: dateChoices((p) => p.lastModified) },
+]
 
-function ProposalsTab({ detail, siteLabel }: AccountTableProps) {
-  const [filter, setFilter] = useState<ProposalFilter>('active')
+function ProposalsTab({ detail }: AccountTableProps) {
   const { proposals } = detail
   return (
-    <TableTab title="Proposals" covers={siteLabel}>
+    <TableTab title="Proposals">
       <DataTable
+        {...above}
+        rowOpensLink
+        filterGroups={proposalFilters}
+        toolbarEnd={
+          // For the site on screen. An account with no site can't have a proposal yet.
+          detail.sites[0] && (
+            <Button
+              variant="contained"
+              component={RouterLink}
+              to={newProposalPath(detail.account.accountNumber, detail.sites[0].siteNumber)}
+            >
+              Add Proposal
+            </Button>
+          )
+        }
         label="Proposals"
         tableId="account-proposals"
         columns={proposalColumns}
-        rows={proposals.filter(
-          (p) => filter === 'all' || (p.status === 'Canceled') === (filter === 'canceled'),
-        )}
-        allRows={proposals}
+        rows={proposals}
         getRowId={(p) => p.proposalNumber}
         searchText={(p) => `${p.proposalNumber} ${p.proposalName} ${p.panel ?? ''} ${p.battery ?? ''}`}
         shortSearch
         rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
-        emptyText={
-          whenEmpty(proposals, 'No proposals yet.') ??
-          (filter === 'active' && proposals.every((p) => p.status === 'Canceled')
-            ? 'No active proposals. Pick "All" to see the canceled ones.'
-            : undefined)
-        }
-        filters={
-          <SelectFilter label="Status" value={filter} options={proposalFilters} onChange={setFilter} />
-        }
-        filtersActive={filter !== 'active'}
-        onClearFilters={() => setFilter('active')}
+        emptyText={whenEmpty(proposals, 'No proposals yet.')}
       />
     </TableTab>
   )
@@ -265,29 +274,34 @@ const orderColumns: Column<Order>[] = [
   },
 ]
 
-/** As on live. Active is everything that isn't canceled or on hold. */
-type OrderFilter = 'all' | 'active' | 'canceled' | 'hold'
-const orderFilters = [
-  { value: 'all', label: 'All' },
-  { value: 'active', label: 'Active' },
-  { value: 'canceled', label: 'Canceled' },
-  { value: 'hold', label: 'Hold' },
-] as const
+/** As on live. Active is everything that isn't canceled or on hold. Opens on the active ones. */
+const orderFilters: TableFilter<Order>[] = [
+  {
+    id: 'status',
+    label: 'Status',
+    choices: [
+      { label: 'All', test: () => true },
+      { label: 'Active', test: (o) => o.orderStatus !== 'Canceled' && o.orderStatus !== 'Hold' },
+      { label: 'Canceled', test: (o) => o.orderStatus === 'Canceled' },
+      { label: 'Hold', test: (o) => o.orderStatus === 'Hold' },
+    ],
+    initial: 1,
+  },
+  { id: 'submitted', label: 'Submitted On', choices: dateChoices((o) => o.submittedOn) },
+]
 
-const filterOf = ({ orderStatus }: Order): OrderFilter =>
-  orderStatus === 'Canceled' ? 'canceled' : orderStatus === 'Hold' ? 'hold' : 'active'
-
-function OrdersTab({ detail, siteLabel }: AccountTableProps) {
-  const [filter, setFilter] = useState<OrderFilter>('active')
+function OrdersTab({ detail }: AccountTableProps) {
   const { orders } = detail
   return (
-    <TableTab title="Orders" covers={siteLabel}>
+    <TableTab title="Orders">
       <DataTable
+        {...above}
+        rowOpensLink
+        filterGroups={orderFilters}
         label="Orders"
         tableId="account-orders"
         columns={orderColumns}
-        rows={orders.filter((o) => filter === 'all' || filterOf(o) === filter)}
-        allRows={orders}
+        rows={orders}
         getRowId={(o) => o.proposalNumber}
         searchText={(o) => `${o.proposalNumber} ${o.planName} ${o.orderStatus}`}
         shortSearch
@@ -297,9 +311,6 @@ function OrdersTab({ detail, siteLabel }: AccountTableProps) {
           orders,
           'No orders yet. An order starts when an accepted proposal is submitted.',
         )}
-        filters={<SelectFilter label="Status" value={filter} options={orderFilters} onChange={setFilter} />}
-        filtersActive={filter !== 'active'}
-        onClearFilters={() => setFilter('active')}
       />
     </TableTab>
   )
@@ -318,37 +329,29 @@ const fileColumns: Column<AccountFile>[] = [
   { id: 'type', label: 'Type', width: 120, render: (f) => f.type, sortValue: (f) => f.type },
 ]
 
-type FileFilter = 'all' | 'Utility' | 'Archive'
-const fileFilters = [
-  { value: 'all', label: 'All' },
-  { value: 'Utility', label: 'Utility' },
-  { value: 'Archive', label: 'Archive' },
-] as const
+const fileFilters: TableFilter<AccountFile>[] = [
+  { id: 'type', label: 'Type', value: (f) => f.type },
+  { id: 'date', label: 'Date', choices: dateChoices((f) => f.date) },
+]
 
-function FilesTab({ detail, siteLabel, onAdd }: AccountTableProps) {
-  const [filter, setFilter] = useState<FileFilter>('all')
+function FilesTab({ detail, onAdd }: AccountTableProps) {
   const { files } = detail
   return (
-    <TableTab
-      title="Files"
-      covers={allSites(siteLabel)}
-      add={{ label: 'Add File', onClick: () => onAdd('file') }}
-    >
+    <TableTab title="Files">
       <DataTable
+        {...above}
+        filterGroups={fileFilters}
+        toolbarEnd={<AddButton label="Add File" onClick={() => onAdd('file')} />}
         label="Files"
         tableId="account-files"
         columns={fileColumns}
-        rows={files.filter((f) => filter === 'all' || f.type === filter)}
-        allRows={files}
+        rows={files}
         getRowId={(f) => f.id}
         rowLabel={(f) => f.name}
         searchText={(f) => f.name}
         shortSearch
         initialSort={{ columnId: 'date', direction: 'desc' }}
         emptyText={whenEmpty(files, 'No files yet.')}
-        filters={<SelectFilter label="Type" value={filter} options={fileFilters} onChange={setFilter} />}
-        filtersActive={filter !== 'all'}
-        onClearFilters={() => setFilter('all')}
       />
     </TableTab>
   )
@@ -411,15 +414,20 @@ const noteColumns = (accountNumber: string): Column<AccountNote>[] => [
   },
 ]
 
-function NotesTab({ detail, siteLabel, onAdd }: AccountTableProps) {
+const noteFilters: TableFilter<AccountNote>[] = [
+  { id: 'type', label: 'Type', value: (n) => n.type },
+  { id: 'createdBy', label: 'Created by', value: (n) => n.createdBy },
+  { id: 'modified', label: 'Modified On', choices: dateChoices((n) => n.modifiedOn) },
+]
+
+function NotesTab({ detail, onAdd }: AccountTableProps) {
   const { notes, account } = detail
   return (
-    <TableTab
-      title="Notes"
-      covers={allSites(siteLabel)}
-      add={{ label: 'Add Note', onClick: () => onAdd('note') }}
-    >
+    <TableTab title="Notes">
       <DataTable
+        {...above}
+        filterGroups={noteFilters}
+        toolbarEnd={<AddButton label="Add Note" onClick={() => onAdd('note')} />}
         label="Notes"
         tableId="account-notes"
         columns={noteColumns(account.accountNumber)}
@@ -460,11 +468,18 @@ const activityColumns: Column<ActivityEntry>[] = [
   },
 ]
 
-function ActivityTab({ detail, siteLabel }: AccountTableProps) {
+const activityFilters: TableFilter<ActivityEntry>[] = [
+  { id: 'modifiedBy', label: 'Modified By', value: (a) => a.modifiedBy },
+  { id: 'modified', label: 'Modified On', choices: dateChoices((a) => a.modifiedOn) },
+]
+
+function ActivityTab({ detail }: AccountTableProps) {
   const { activity } = detail
   return (
-    <TableTab title="Activity Log" covers={allSites(siteLabel)}>
+    <TableTab title="Activity Log">
       <DataTable
+        {...above}
+        filterGroups={activityFilters}
         label="Activity Log"
         tableId="account-activity"
         columns={activityColumns}
@@ -502,12 +517,10 @@ const contactColumns: Column<Contact>[] = [
 function ContactsTab({ detail, siteLabel, onAdd }: AccountTableProps) {
   const { contacts } = detail
   return (
-    <TableTab
-      title="Contacts"
-      covers={allSites(siteLabel)}
-      add={{ label: 'Add Contact', onClick: () => onAdd('contact') }}
-    >
+    <TableTab title="Contacts" covers={allSites(siteLabel)}>
       <DataTable
+        {...above}
+        toolbarEnd={<AddButton label="Add Contact" onClick={() => onAdd('contact')} />}
         label="Contacts"
         tableId="account-contacts"
         columns={contactColumns}
@@ -550,15 +563,19 @@ const referralColumns: Column<Referral>[] = [
   },
 ]
 
+const referralFilters: TableFilter<Referral>[] = [
+  { id: 'type', label: 'Type', value: (r) => r.type ?? null, none: 'No type' },
+  { id: 'relation', label: 'Relation', value: (r) => r.relation ?? null, none: 'No relation' },
+]
+
 function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true }: AccountTableProps) {
   const { referrals } = detail
   return (
-    <TableTab
-      title="Referrals"
-      covers={allSites(siteLabel)}
-      add={canAddReferral ? { label: 'Add Referral', onClick: () => onAdd('referral') } : undefined}
-    >
+    <TableTab title="Referrals" covers={allSites(siteLabel)}>
       <DataTable
+        {...above}
+        filterGroups={referralFilters}
+        toolbarEnd={canAddReferral && <AddButton label="Add Referral" onClick={() => onAdd('referral')} />}
         label="Referrals"
         tableId="account-referrals"
         columns={referralColumns}
@@ -594,8 +611,8 @@ const siteColumns: Column<SiteRow>[] = [
   { id: 'number', label: 'Site #', width: 130, render: (s) => s.siteNumber, sortValue: (s) => s.siteNumber },
   {
     id: 'status',
-    label: 'Site Status',
-    width: 130,
+    label: 'Site Lead Status',
+    width: 150,
     render: (s) => <StatusChip label={s.siteStatus} />,
     sortValue: (s) => s.siteStatus,
   },
@@ -632,7 +649,25 @@ const siteColumns: Column<SiteRow>[] = [
   },
 ]
 
-/** Every site on the account, each opening on its Details. */
+/** The Filter box's groups for the account's sites, as on the Sites page. */
+const siteFilters: TableFilter<SiteRow>[] = [
+  { id: 'status', label: 'Site Lead Status', value: (s) => s.siteStatus },
+  { id: 'type', label: 'Type', value: (s) => s.type },
+  {
+    id: 'needsYou',
+    label: 'Needs You',
+    choices: [
+      { label: 'All', test: () => true },
+      { label: 'Needs you', test: (s) => s.needsYou },
+    ],
+  },
+  { id: 'modified', label: 'Last Modified', choices: dateChoices((s) => s.lastModified) },
+]
+
+/**
+ * Every site on the account, each opening on its Details. Laid out like the Accounts page: the heading
+ * and the tools sit over the table, which fills the window, so only its rows scroll.
+ */
 function SitesTab({ detail, onAddSite }: AccountTableProps) {
   const rows: SiteRow[] = detail.sites.map((s) => ({
     ...s,
@@ -641,19 +676,28 @@ function SitesTab({ detail, onAddSite }: AccountTableProps) {
     needsYou: siteNeedsYou(detail, s.siteNumber),
   }))
   return (
-    <TableTab title="Sites" add={onAddSite ? { label: 'Add Site', onClick: onAddSite } : undefined}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
+      {/* The account's name is the page's h1. */}
+      <Typography variant="h2">Site List</Typography>
       <DataTable
+        tools="above"
+        fillHeight
+        filterGroups={siteFilters}
+        // The header's Add Proposal is the main button on this page.
+        toolbarEnd={onAddSite && <AddButton label="Add Site" variant="outlined" onClick={onAddSite} />}
+        rowOpensLink
         label="Sites"
         tableId="account-sites"
         columns={siteColumns}
         rows={rows}
         getRowId={(s) => s.siteNumber}
         rowLabel={(s) => s.address}
-        searchText={(s) => `${s.address} ${s.siteNumber} ${s.siteStatus}`}
+        searchText={(s) => `${s.address} ${s.siteNumber} ${s.siteStatus} ${s.siteName ?? ''}`}
+        rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(rows, 'No sites yet.')}
       />
-    </TableTab>
+    </Box>
   )
 }
 

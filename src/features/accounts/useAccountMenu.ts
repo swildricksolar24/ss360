@@ -101,7 +101,6 @@ export function accountMenuItems(
   whole?: AccountDetail,
   site?: string | null,
   details?: ProjectDetails,
-  record = false,
 ): AccountMenuItem[] {
   const siteNumber = whole && siteOnScreen(whole, site)
   const detail = whole && siteDetail(whole, siteNumber ?? '')
@@ -109,19 +108,16 @@ export function accountMenuItems(
   const several = (whole?.sites.length ?? 0) > 1
   const keep = several ? siteNumber : undefined
   const needChanges = detail?.orders.some((o) => o.orderStatus === 'Attention Required')
-  const othersNeedYou = whole?.sites.some(
-    (s) => s.siteNumber !== siteNumber && siteNeedsYou(whole, s.siteNumber),
-  )
   const list: AccountMenuItem[] = several
     ? [
         {
           id: 'sites',
-          label: 'List',
+          label: 'Site List',
           icon: FormatListBulleted,
           section: 'site',
           to: accountPath(accountNumber, 'sites', keep),
+          // Which other sites need the dealer shows in the site switch, not here.
           count: whole?.sites.length,
-          warning: othersNeedYou ? 'another site needs you' : undefined,
           current: tab === 'sites',
         },
       ]
@@ -206,7 +202,7 @@ export function useAccountMenu(): AccountMenuData | undefined {
   const details = useProjectDetails(accountNumber, shownSite?.siteNumber ?? '').data
   if (!accountNumber || !tab || (isError && !data)) return undefined
   return {
-    items: accountMenuItems(accountNumber, tab, data, site, details, Boolean(record)),
+    items: accountMenuItems(accountNumber, tab, data, site, details),
     site: accountSiteSwitch(accountNumber, tab, data, site, role),
     onePage: !record && tab === 'details',
   }
