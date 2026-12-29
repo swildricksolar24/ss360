@@ -246,7 +246,7 @@ export function ChatMessageItem(props: ChatMessageItemProps) {
             Not sent
           </Typography>
           <Button size="small" onClick={() => props.onRetry(message.id)} color="secondary">
-            Try again
+            Try Again
           </Button>
           <Button size="small" onClick={() => props.onDiscard(message.id)} color="secondary">
             Remove

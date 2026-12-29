@@ -11,7 +11,7 @@ const meta = {
     title: 'Cancel this proposal?',
     children: <Typography>It stays on the account but can't be used again.</Typography>,
     confirmLabel: 'Cancel Proposal',
-    closeLabel: 'Keep it',
+    closeLabel: 'Keep It',
     failedMessage: "Couldn't cancel the proposal. Check your connection and try again.",
     onConfirm: async () => {},
     onClose: () => {},
@@ -26,6 +26,6 @@ export const Failed: Story = {
   args: { onConfirm: () => Promise.reject<void>(new Error('offline')) },
   play: async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Cancel Proposal' }))
-    await expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    await expect(await screen.findByRole('button', { name: 'Try Again' })).toBeInTheDocument()
   },
 }

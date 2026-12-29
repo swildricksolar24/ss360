@@ -155,7 +155,7 @@ export function BackToSignIn({ email }: { email?: string }) {
       underline="hover"
       variant="subtitle2"
     >
-      Back to sign in
+      Back to Sign In
     </Link>
   )
 }

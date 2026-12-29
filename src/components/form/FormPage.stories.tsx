@@ -14,7 +14,7 @@ const meta = {
   args: {
     overline: 'Design request',
     title: 'New design request',
-    actions: <FormActions primaryLabel="Submit request" cancelLabel="Cancel" />,
+    actions: <FormActions primaryLabel="Submit Request" cancelLabel="Cancel" />,
     children: (
       <FormSection title="Customer" description="Who the system is for.">
         <FieldGrid>
@@ -42,7 +42,7 @@ export const ShowsErrors: Story = {
   render: () => <FormStandardExample onSubmit={fn()} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(canvas.getByRole('button', { name: 'Submit request' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Submit Request' }))
     await expect(canvas.getByText('Enter a first name')).toBeInTheDocument()
     await expect(canvas.getByText('Choose a proposal type')).toBeInTheDocument()
   },

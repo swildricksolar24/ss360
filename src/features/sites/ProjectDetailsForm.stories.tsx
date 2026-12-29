@@ -25,6 +25,7 @@ const meta = {
     findUtilities: async ({ state, zip }) => utilitiesFor(state, zip),
     findAreaChoices: async ({ state, city }) => areaChoices(state, city),
     onSave: async () => {},
+    onAddContact: async () => {},
   },
   decorators: [withLeaveRouter],
 } satisfies Meta<typeof ProjectDetailsForm>
@@ -45,8 +46,8 @@ export const FilledIn: Story = {
       installType: 'Concrete Tile',
       hasHoa: true,
       hoaCommunity: 'Juniper Flats (sample)',
-      installationAgreement: { signeeEmail: account.email, autoSend: true },
-      utilityPacket: { signeeEmail: account.email, autoSend: false },
+      installationAgreement: { signeeEmails: [account.email], autoSend: true },
+      utilityPacket: { signeeEmails: [account.email], autoSend: false },
     },
   },
 }
@@ -70,7 +71,7 @@ export const MonthlyDetail: Story = {
 export const WithErrors: Story = {
   play: async () => {
     await userEvent.clear(await screen.findByRole('textbox', { name: /^Address/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
     await expect(await screen.findByText('Enter the street address')).toBeInTheDocument()
   },
 }
@@ -78,7 +79,21 @@ export const SavingFailed: Story = {
   args: { onSave: () => Promise.reject(new Error('offline')) },
   play: async () => {
     await userEvent.type(await screen.findByRole('textbox', { name: /^Meter #/ }), 'M-000123')
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
     await expect(await screen.findByText(/Couldn't save the project details/)).toBeInTheDocument()
+  },
+}
+
+/** A commercial site: its company comes before its name. */
+export const Commercial: Story = {
+  args: { details: { ...details, type: 'Commercial', companyName: 'Sample Bakery LLC' } },
+}
+
+/** The agreement takes the primary contact and one more. */
+export const TwoSignees: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Signee' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /^Hollis Ashford/ }))
+    await expect(screen.getByRole('button', { name: 'Remove Hollis Ashford' })).toBeInTheDocument()
   },
 }

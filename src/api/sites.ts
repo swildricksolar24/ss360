@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { apiCreate, apiGet, apiPost, apiPut } from './client'
+import { apiCreate, apiDelete, apiGet, apiPost, apiPut } from './client'
 import type { AreaChoices, NewSite, ProjectDetails, Site, SiteStatus, Utility } from './types'
 
 export function useSites() {
@@ -47,6 +47,19 @@ export function useAddSite(accountNumber: string) {
       void queryClient.invalidateQueries({ queryKey: ['sites'] })
       return queryClient.invalidateQueries({ queryKey: ['accounts'] })
     },
+  })
+}
+
+/**
+ * Deletes one site from its account page, with its proposals and its own files and notes. Refused
+ * (409) for a site with an order or an accepted proposal. Finishes once every list has caught up.
+ */
+export function useDeleteSite(accountNumber: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (siteNumber: string) => apiDelete(`/accounts/${accountNumber}/sites/${siteNumber}`),
+    // Its proposals and records are on most pages.
+    onSuccess: () => queryClient.invalidateQueries(),
   })
 }
 

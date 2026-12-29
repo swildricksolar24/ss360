@@ -215,6 +215,11 @@ export interface NewSite {
   usagePeriod: 'Monthly' | 'Annual'
   energyBill: number | null
   usageKwh: number | null
+  /** As on the Details cards: Auto Select on the utility, Auto Calculate on the usage. */
+  autoSelectUtility: boolean
+  autoCalculate: boolean
+  desiredOffset: number | null
+  demandKw: number | null
 }
 
 /** One month of a utility bill. Either on-peak and off-peak, or standard, kWh. */
@@ -227,9 +232,14 @@ export interface MonthUsage {
 }
 
 /** Who signs a document, by the email they have on the account. */
+/**
+ * Who signs one of a site's documents. As on live: the installation agreement has the primary contact
+ * and at most one more; the utility packet has one, the utility account holder.
+ */
 export interface AgreementSigner {
-  signeeEmail: string
-  /** Send the document without being asked, once it's ready. */
+  /** The signees' emails, the account's primary contact first. Empty: nobody picked yet. */
+  signeeEmails: string[]
+  /** Send the document to the signees once the customer accepts the proposal. */
   autoSend: boolean
 }
 
@@ -255,6 +265,8 @@ export interface ProjectDetails {
   /** Live's "Auto Select" on Utility: the best match for the address, kept up as the address changes. */
   autoSelectUtility: boolean
   ratePlan: string
+  /** Live's "Auto Calculate": typing the bill works out the kWh, and typing the kWh works out the bill. */
+  autoCalculate: boolean
   /** What the bill and usage cover. "Detail" uses monthlyUsage instead. */
   usagePeriod: 'Monthly' | 'Annual' | 'Detail'
   energyBill: number | null
@@ -657,6 +669,8 @@ export interface Contact {
   name: string
   email: string
   phone: string
+  /** Their job title, shown when they sign a document. */
+  title?: string | null
   modified: string
 }
 
@@ -1028,7 +1042,7 @@ export interface SavedProposal {
   submittedOn: string | null
 }
 
-/** A saved settings form, and the portal's standard values for "Reset to default". */
+/** A saved settings form, and the portal's standard values for "Reset to Default". */
 export interface WithStandard<T> {
   saved: T
   standard: T

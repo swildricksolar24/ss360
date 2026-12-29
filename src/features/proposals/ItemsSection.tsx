@@ -69,8 +69,8 @@ export function ItemsSection({
         <Typography color="textSecondary">None added.</Typography>
       )}
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-        <Button variant="outlined" onClick={onPick} aria-label={`Add or change: ${title}`}>
-          Add or change
+        <Button variant="outlined" onClick={onPick} aria-label={`Add or Change: ${title}`}>
+          Add or Change
         </Button>
         {!hideCosts && rows.length > 0 && (
           <Typography variant="subtitle2" sx={{ ml: 'auto' }}>

@@ -47,7 +47,7 @@ export const WithPanels: Story = {
 /** Ticking items and how many of each. */
 export const Catalog: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Add or change: Adders' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
     await expect(await screen.findByRole('dialog', { name: 'Adders' })).toBeInTheDocument()
   },
 }
@@ -55,7 +55,7 @@ export const Errors: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole('radio', { name: /^Service/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Add Array' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Save proposal' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save Proposal' }))
     await expect(await screen.findByText('Enter how many panels')).toBeInTheDocument()
   },
 }
@@ -80,7 +80,7 @@ export const CostsHidden: Story = {
 export const SaveFailed: Story = {
   args: { onSave: () => Promise.reject(new Error('offline')) },
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Save proposal' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Save Proposal' }))
     await expect(await screen.findByText(/Couldn't save the proposal/)).toBeInTheDocument()
   },
 }

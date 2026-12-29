@@ -156,7 +156,7 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
         onSubmit={() => void submit()}
         actions={
           <FormActions
-            primaryLabel={sending === 'failed' ? 'Try again' : 'Save proposal'}
+            primaryLabel={sending === 'failed' ? 'Try Again' : 'Save Proposal'}
             busy={sending === 'sending'}
             error={
               sending === 'failed'
@@ -224,7 +224,7 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
               onClick={() => setCostsHidden(!costsHidden)}
               sx={{ alignSelf: 'flex-start' }}
             >
-              {costsHidden ? 'Show costs' : 'Hide costs'}
+              {costsHidden ? 'Show Costs' : 'Hide Costs'}
             </Button>
           )}
         </FormSection>

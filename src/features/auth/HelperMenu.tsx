@@ -87,7 +87,7 @@ export function HelperMenu() {
           <ListItemIcon>
             <Logout fontSize="small" />
           </ListItemIcon>
-          <ListItemText primary="Back to login" />
+          <ListItemText primary="Back to Login" />
         </MenuItem>
       </Menu>
     </>

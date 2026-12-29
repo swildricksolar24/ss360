@@ -78,7 +78,7 @@ describe('Add Proposal', () => {
     expect(figure('Panels')).toHaveTextContent('40')
     await userEvent.click(button('Remove Array 2'))
     expect(figure('Panels')).toHaveTextContent('20')
-    await userEvent.click(button('Hide costs'))
+    await userEvent.click(button('Hide Costs'))
     expect(screen.queryByText('Equipment cost')).not.toBeInTheDocument()
     expect(screen.queryByText(/Net cost/)).not.toBeInTheDocument()
   })
@@ -88,10 +88,10 @@ describe('Add Proposal', () => {
     await open()
     await userEvent.click(screen.getByRole('radio', { name: /^Service/ }))
     await userEvent.click(button('Add Array'))
-    await userEvent.click(button('Show commission'))
+    await userEvent.click(button('Show Commission'))
     await fill(box(/^Commission Lump Sum/), 'lots')
-    await userEvent.click(button('Hide commission'))
-    await userEvent.click(button('Save proposal'))
+    await userEvent.click(button('Hide Commission'))
+    await userEvent.click(button('Save Proposal'))
     expect(await screen.findByText('Pick one')).toBeInTheDocument()
     expect(screen.getByText('Enter how many panels')).toBeInTheDocument()
     // The commission opens again, so its problem can be seen.
@@ -102,7 +102,7 @@ describe('Add Proposal', () => {
 
   it('picks adders from the catalog', async () => {
     await open()
-    await userEvent.click(button('Add or change: Adders'))
+    await userEvent.click(button('Add or Change: Adders'))
     const catalogWindow = await screen.findByRole('dialog', { name: 'Adders' })
     const inWindow = within(catalogWindow)
     await userEvent.click(inWindow.getByRole('textbox', { name: 'Search Adders' }))
@@ -116,7 +116,7 @@ describe('Add Proposal', () => {
     await fill(quantity, '2')
     await userEvent.click(inWindow.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(catalogWindow).not.toBeInTheDocument())
-    expect(button('Add or change: Adders')).toHaveFocus()
+    expect(button('Add or Change: Adders')).toHaveFocus()
     expect(box(/^Quantity of Critter guard/)).toHaveValue('2')
     await userEvent.click(button('Remove Critter guard (sample)'))
     expect(screen.queryByText('Critter guard (sample)')).not.toBeInTheDocument()
@@ -130,7 +130,7 @@ describe('Add Proposal', () => {
     await pick(/^Rebate/, 'SAMPLE500 ($500.00)')
     await fill(box(/^Down Payment/), '1,500')
     await fill(box(/^Internal Note/), 'Call before noon')
-    await userEvent.click(button('Save proposal'))
+    await userEvent.click(button('Save Proposal'))
 
     expect(
       await screen.findByText(`Proposal ${siteNumber}-01 saved.`, undefined, { timeout: 5000 }),
@@ -169,7 +169,7 @@ describe('Add Proposal', () => {
     )
     await open()
     await fill(box(/^Proposal Name/), 'Garage')
-    await userEvent.click(button('Save proposal'))
+    await userEvent.click(button('Save Proposal'))
     expect(await screen.findByText(/Couldn't save the proposal/)).toBeInTheDocument()
     await userEvent.click(button('Cancel'))
     expect(await screen.findByRole('dialog', { name: 'Save your changes?' })).toBeInTheDocument()

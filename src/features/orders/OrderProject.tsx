@@ -77,7 +77,7 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
         </Box>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
           <Button variant="outlined" onClick={() => setOpen(everything ? [] : canOpen)}>
-            {everything ? 'Hide all dates' : 'Show all dates'}
+            {everything ? 'Hide All Dates' : 'Show All Dates'}
           </Button>
           <Button
             variant="outlined"

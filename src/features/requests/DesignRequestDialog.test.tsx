@@ -79,11 +79,11 @@ describe('Design Request', () => {
       await userEvent.click(screen.getByRole('combobox', { name: field }))
       await userEvent.click(await screen.findByRole('option', { name: option }))
     }
-    await pick(/^Main Service Panel \(MSP Rating\)/, '600 AMP')
+    await pick(/^Main Service Panel \(MSP\) Rating/, '600 AMP')
     expect(screen.getByRole('combobox', { name: /^Main Breaker/ })).toHaveTextContent('600 AMP')
     expect(screen.getByRole('combobox', { name: /^Busbar Rating/ })).toHaveTextContent('600 AMP')
     await pick(/^Main Breaker/, '175 AMP')
-    expect(screen.getByRole('combobox', { name: /^Main Service Panel \(MSP Rating\)/ })).toHaveTextContent(
+    expect(screen.getByRole('combobox', { name: /^Main Service Panel \(MSP\) Rating/ })).toHaveTextContent(
       '600 AMP',
     )
   })
@@ -132,7 +132,7 @@ describe('Design Request', () => {
     await userEvent.type(screen.getByRole('textbox', { name: /^Panel Qty/ }), '24')
     await submit()
     expect(await screen.findByText(/Couldn't send the request/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled()
     expect(screen.getByRole('textbox', { name: /^Panel Qty/ })).toHaveValue('24')
   })
 

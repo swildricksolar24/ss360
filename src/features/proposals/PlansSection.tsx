@@ -295,7 +295,7 @@ export function PlansSection({
           </Button>
         )}
         <Button size="small" variant="outlined" onClick={() => onShowCommission(!commissionShown)}>
-          {commissionShown ? 'Hide commission' : 'Show commission'}
+          {commissionShown ? 'Hide Commission' : 'Show Commission'}
         </Button>
       </Box>
     </FormSection>

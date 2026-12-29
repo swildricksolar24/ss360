@@ -21,8 +21,8 @@ export type SectionFill = 'empty' | 'partial' | 'full'
 const given = (value: unknown) => value !== '' && value !== null && value !== undefined
 
 /**
- * What a card asks for, answered or not. Site Name and Unit # are left out: many sites have neither.
- * The Auto Send box always has an answer, so an agreement counts only its signee.
+ * What a card requires, answered or not: the fields marked with a star on the card. A card with all of
+ * them is complete, whatever else is left empty. The agreements need one signee.
  */
 function answers(id: DetailSectionId, d: ProjectDetails, site: Site): unknown[] {
   switch (id) {
@@ -32,33 +32,16 @@ function answers(id: DetailSectionId, d: ProjectDetails, site: Site): unknown[] 
         d.address,
         d.city,
         d.state,
-        d.zip,
-        d.county,
-        d.ahj,
+        /^\d{5}$/.test(d.zip) ? d.zip : null,
       ]
-    case 'utility': {
-      const byMonth = d.usagePeriod === 'Detail'
-      const bill = byMonth ? d.monthlyUsage.some((m) => given(m.bill)) || null : d.energyBill
-      const usage = byMonth
-        ? d.monthlyUsage.some((m) => given(m.onPeak) || given(m.offPeak) || given(m.standard)) || null
-        : d.usageKwh
-      return [
-        d.utility,
-        d.ratePlan,
-        d.utilityAccount,
-        d.meterNumber,
-        bill,
-        usage,
-        d.desiredOffset,
-        d.demandKw,
-      ]
-    }
+    case 'utility':
+      return [d.utility, d.ratePlan]
     case 'service':
-      return [d.mainService.serviceRating, d.mainService.mainBreaker, d.mainService.busbarRating]
+      return [d.mainService.serviceRating]
     case 'installationAgreement':
-      return [d.installationAgreement.signeeEmail]
+      return [d.installationAgreement.signeeEmails[0]]
     case 'utilityPacket':
-      return [d.utilityPacket.signeeEmail]
+      return [d.utilityPacket.signeeEmails[0]]
   }
 }
 

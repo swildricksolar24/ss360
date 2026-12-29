@@ -21,7 +21,7 @@ test('login form leads to the dashboard', async ({ page }) => {
   await expect(page).toHaveURL(/\/login$/)
   await page.getByLabel('Email').fill('dealer@example.com')
   await page.getByLabel('Password', { exact: true }).fill('secret')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
   await expect(page.getByRole('heading', { level: 1, name: greeting })).toBeVisible()
   await expect(page.getByRole('button', { name: /Documents not sent/ })).toBeVisible()
@@ -113,7 +113,7 @@ test('the prototype helper sits beside the light/dark button and fills in the lo
   await page.getByRole('menuitem', { name: /Dana Dealer/ }).click()
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.getByLabel('Email')).toHaveValue('dana.dealer@example.com')
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByRole('button', { name: 'Sign In', exact: true }).click()
   await expect(page).toHaveURL(/\/dashboard$/)
   await expect(
     page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Dana$/ }),
@@ -370,13 +370,13 @@ test("a dealer edits a site's details right on the account page", async ({ page 
   await page.goto('/accounts/C1000130/details?site=130-0030-02')
   const address = page.getByRole('textbox', { name: /^Address/ })
   await expect(address).toHaveValue('6042 Agave Trl')
-  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Save Changes' })).toHaveCount(0)
   await address.fill('77 Copper Ridge Ave')
   // Clear of the Save bar.
   const field = (await address.boundingBox())!
   const bar = (await page.getByRole('group', { name: 'Form actions' }).boundingBox())!
   expect(field.y + field.height).toBeLessThan(bar.y)
-  await page.getByRole('button', { name: 'Save changes' }).click()
+  await page.getByRole('button', { name: 'Save Changes' }).click()
   await expect(page.getByText('Project details saved.')).toBeVisible()
   await expect(address).toHaveValue('77 Copper Ridge Ave')
   // The account menu takes you down the same page to a table, and lights it.
@@ -431,7 +431,7 @@ test('a dealer can change their settings', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeInViewport()
   await page.getByRole('tab', { name: 'Proposals' }).click()
   await page.getByRole('radio', { name: 'Template 2' }).check()
-  await page.getByRole('button', { name: 'Save changes' }).click()
+  await page.getByRole('button', { name: 'Save Changes' }).click()
   await expect(page.getByText('Settings saved.')).toBeVisible()
   await expect(profile).toContainText('Robin Sample')
 })
@@ -458,7 +458,7 @@ test('a dealer can add a user with their own permissions, and edit them', async 
   const edit = page.getByRole('dialog', { name: 'Edit User' })
   await expect(edit.getByRole('combobox', { name: /^Role/ })).toHaveText('Night Crew')
   await edit.getByRole('textbox', { name: /^Name/ }).fill('Pat Changed')
-  await edit.getByRole('button', { name: 'Save changes' }).click()
+  await edit.getByRole('button', { name: 'Save Changes' }).click()
   await expect(edit).toHaveCount(0)
   const row = page.getByRole('button', { name: 'Pat Changed', exact: true })
   await expect(row).toBeVisible()
@@ -628,7 +628,7 @@ test('a submitted order opens to its progress and commission, also on a phone', 
   await page.getByRole('tab', { name: 'Project Management' }).click()
   await expect(page).toHaveURL(/\/project$/)
   await page.setViewportSize({ width: 375, height: 812 })
-  await page.getByRole('button', { name: 'Show all dates' }).click()
+  await page.getByRole('button', { name: 'Show All Dates' }).click()
   await expect(page.getByText('Welcome Email Sent')).toBeVisible()
   // Nothing pushes the page wider than the phone.
   expect(await page.locator('main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBe(0)

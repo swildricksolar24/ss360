@@ -10,6 +10,7 @@ import {
 import { usStates } from '../../lib/usStates'
 import type { SiteForm } from './siteForm'
 import { siteLimits } from './siteLimits'
+import { AutoCheck, autoCalculateTip } from './AutoSelect'
 import { UsageFields, UtilityFields } from './UtilityFields'
 
 const toOptions = (names: readonly string[]) => names.map((name) => ({ value: name, label: name }))
@@ -20,6 +21,15 @@ const periods = toOptions(['Monthly', 'Annual'])
 /** The Add Site questions in three cards: the site, its address, and its utility and usage. */
 export function SiteFields({ form }: { form: SiteForm }) {
   const { values, errors, set, choice } = form
+  const number = (field: 'desiredOffset' | 'demandKw', label: string) => (
+    <TextField
+      label={label}
+      value={values[field]}
+      onChange={(event) => set(field, event.target.value)}
+      error={errors[field]}
+      slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 12 } }}
+    />
+  )
   const text = (field: Exclude<keyof typeof siteLimits, 'utilityAccount' | 'meterNumber'>) => ({
     value: values[field],
     onChange: (event: { target: { value: string } }) => set(field, event.target.value),
@@ -74,6 +84,7 @@ export function SiteFields({ form }: { form: SiteForm }) {
         <FieldGrid columns={2}>
           <UtilityFields
             choice={choice}
+            autoSelect={{ on: values.autoSelectUtility, onChange: form.setAutoSelect }}
             onUtility={(value) => set('utility', value)}
             onRatePlan={(value) => set('ratePlan', value)}
             ratePlanError={errors.ratePlan}
@@ -88,11 +99,23 @@ export function SiteFields({ form }: { form: SiteForm }) {
           <UsageFields
             utility={choice.utility}
             energyBill={values.energyBill}
-            usageKwh={values.usageKwh}
-            onEnergyBill={(value) => set('energyBill', value)}
-            onUsageKwh={(value) => set('usageKwh', value)}
+            usageKwh={values.autoCalculate ? values.usageKwh : (values.usageKwh ?? '')}
+            onEnergyBill={form.setBill}
+            onUsageKwh={form.setKwh}
             errors={errors}
+            hints={false}
+            autoCalculate={
+              <AutoCheck
+                text="Auto Calculate"
+                field="usage"
+                tip={autoCalculateTip(choice.utility)}
+                on={values.autoCalculate}
+                onChange={(on) => set('autoCalculate', on)}
+              />
+            }
           />
+          {number('desiredOffset', 'Desired Offset (%)')}
+          {number('demandKw', 'Demand kW')}
         </FieldGrid>
       </FormSection>
     </>

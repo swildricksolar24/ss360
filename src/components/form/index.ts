@@ -1,5 +1,6 @@
 /** The Solar Suite 360 form standard. Rules: docs/design-decisions.md, "Form standard". */
 export { ActionBar, type ActionBarProps } from './ActionBar'
+export { ActionBarSlotProvider, useActionBarSlot } from './ActionBarSlot'
 export { AttachmentDropzone, type AttachedFile, type AttachmentDropzoneProps } from './AttachmentDropzone'
 export { CheckboxGroup, type CheckboxGroupProps, type CheckboxOption } from './CheckboxGroup'
 export { ConditionalField, type ConditionalFieldProps } from './ConditionalField'

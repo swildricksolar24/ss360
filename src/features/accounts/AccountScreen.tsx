@@ -7,6 +7,8 @@ import {
   useAddFiles,
   useAddNote,
   useAddReferral,
+  useChangeRecord,
+  useDeleteRecord,
   useUpdateAccount,
 } from '../../api/accounts'
 import { useSendDesignRequest, useSendSurveyRequest, useSurveyComplete } from '../../api/requests'
@@ -14,6 +16,7 @@ import {
   findAreaChoices,
   findUtilities,
   useAddSite,
+  useDeleteSite,
   useProjectDetails,
   useSaveProjectDetails,
   useSiteActions,
@@ -56,11 +59,14 @@ export function AccountScreen({
   const surveyRequest = useSendSurveyRequest(accountNumber)
   const surveyComplete = useSurveyComplete(accountNumber)
   const addSite = useAddSite(accountNumber)
+  const deleteSite = useDeleteSite(accountNumber)
   const file = useAddFiles(accountNumber).mutateAsync
   const note = useAddNote(accountNumber).mutateAsync
   const contact = useAddContact(accountNumber).mutateAsync
   const referral = useAddReferral(accountNumber).mutateAsync
   const updateAccount = useUpdateAccount(accountNumber)
+  const changeRecord = useChangeRecord(accountNumber).mutateAsync
+  const deleteRecord = useDeleteRecord(accountNumber).mutateAsync
   const users = useUsers().data ?? []
   const me = useSignedInUser().name ?? 'Me'
   const siteActions = useSiteActions()
@@ -88,6 +94,7 @@ export function AccountScreen({
             onSurveyComplete={processesOrders(role) ? surveyComplete.mutateAsync : undefined}
             findUtilities={findUtilities}
             onAddSite={addSite.mutateAsync}
+            onDeleteSite={role === 'DRM' ? undefined : deleteSite.mutateAsync}
             onUpdateAccount={role === 'DRM' ? undefined : updateAccount.mutateAsync}
             accounts={customers}
             reps={users.map((u) => u.name)}
@@ -99,6 +106,14 @@ export function AccountScreen({
             }
             ahj={ahj}
             onAdd={{ file, note, contact, referral }}
+            onRecord={
+              role === 'DRM'
+                ? undefined
+                : {
+                    change: (tab, id, change) => changeRecord({ tab, id, change }),
+                    remove: (tab, id) => deleteRecord({ tab, id }),
+                  }
+            }
             takenEmails={[...customers, ...detail.referrals].map((person) => person.email)}
             siteNumber={siteNumber}
             record={record?.content}
@@ -123,6 +138,7 @@ function SiteProjectDetails({ account: whole, site }: SiteProjectDetailsProps) {
   const { account } = whole
   const query = useProjectDetails(account.accountNumber, site.siteNumber)
   const save = useSaveProjectDetails(account.accountNumber, site.siteNumber)
+  const addContact = useAddContact(account.accountNumber).mutateAsync
   return (
     <QueryState query={query} label="this site's details">
       {(details) => (
@@ -132,6 +148,19 @@ function SiteProjectDetails({ account: whole, site }: SiteProjectDetailsProps) {
           findUtilities={findUtilities}
           findAreaChoices={findAreaChoices}
           onSave={save.mutateAsync}
+          onAddContact={({ name, email, title }) =>
+            addContact({
+              name,
+              email,
+              title,
+              cc: [],
+              bcc: [],
+              phones: [],
+              company: null,
+              role: null,
+              notes: '',
+            })
+          }
         />
       )}
     </QueryState>

@@ -8,7 +8,7 @@ export interface SettingsFormProps<T> {
   /** The tab's name. The page around it shows the h1. */
   title: string
   form: SettingsFormState<T>
-  /** The portal's own values, for tabs with "Reset to default". */
+  /** The portal's own values, for tabs with "Reset to Default". */
   standard?: T
   children: ReactNode
 }
@@ -24,10 +24,10 @@ export function SettingsForm<T>({ title, form, standard, children }: SettingsFor
         onSubmit={() => void form.save()}
         actions={
           <FormActions
-            primaryLabel={failed ? 'Try again' : 'Save changes'}
+            primaryLabel={failed ? 'Try Again' : 'Save Changes'}
             primaryDisabled={!form.dirty}
             busy={form.state === 'sending'}
-            secondaryLabel={standard && 'Reset to default'}
+            secondaryLabel={standard && 'Reset to Default'}
             onSecondary={() => standard && form.fill(standard)}
             cancelLabel={form.dirty ? 'Undo changes' : undefined}
             onCancel={form.undo}

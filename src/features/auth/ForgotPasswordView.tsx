@@ -43,7 +43,7 @@ export function ForgotPasswordView({ initialEmail = '', sending, failed, onSend 
       {failed && sendFailed}
       <EmailField value={email} onChange={setEmail} error={error} />
       <Button type="submit" variant="contained" size="large" fullWidth disabled={!email.trim() || sending}>
-        {sending ? 'Sending…' : 'Send reset link'}
+        {sending ? 'Sending…' : 'Send Reset Link'}
       </Button>
       <AuthLinks>
         <BackToSignIn email={email.trim()} />
@@ -89,7 +89,7 @@ export function CheckEmailView({
           Can't find it? Check your spam folder, or send it again.
         </Typography>
         <Button variant="outlined" size="large" fullWidth disabled={sending} onClick={onResend}>
-          {sending ? 'Sending…' : 'Send it again'}
+          {sending ? 'Sending…' : 'Send It Again'}
         </Button>
         <AuthLinks>
           <Link

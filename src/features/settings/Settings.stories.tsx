@@ -66,7 +66,7 @@ export const SaveFails: Story = {
   ),
   play: async () => {
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name in Proposal/ }), ' LLC')
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
     await expect(await screen.findByText(/Couldn't save the settings/)).toBeInTheDocument()
   },
 }

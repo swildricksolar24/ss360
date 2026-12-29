@@ -106,7 +106,7 @@ function needsFrom(rows: DashboardRow[]): Need[] {
         text: `Proposal accepted ${formatDate(r.acceptedOn)}. The ${missing.join(' and ')} ${
           missing.length > 1 ? 'have' : 'has'
         } not gone out.`,
-        action: 'Send documents',
+        action: 'Send Documents',
         to: proposalPath(r),
         primary: false,
       }

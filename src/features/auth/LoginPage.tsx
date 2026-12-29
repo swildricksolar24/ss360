@@ -72,7 +72,7 @@ function LoginForm({ prefill, passwordChanged }: Partial<LoginPrefill & Password
         autoFocus={Boolean(prefill?.password)}
         disabled={!ready}
       >
-        Sign in
+        Sign In
       </Button>
 
       {/* Account help under the button. */}

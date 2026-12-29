@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 
 export interface FieldGridProps {
   children: ReactNode
-  /** Most columns to use on wide screens. Default 3. */
-  columns?: 1 | 2 | 3
+  /** Most columns to use on wide screens. Default 3. 4 is for short fields only, e.g. numbers. */
+  columns?: 1 | 2 | 3 | 4
 }
 
 /** The 0 keeps wide content, like a table, from stretching its column past the screen. */

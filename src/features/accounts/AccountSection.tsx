@@ -12,6 +12,8 @@ export interface AccountSectionProps {
   aside?: ReactNode
   /** A button across from the title. */
   action?: ReactNode
+  /** A small button right after the title, e.g. an info icon. */
+  info?: ReactNode
   /** For linking to the card, e.g. from the account menu. */
   id?: string
   /** Puts the heading and its button over the card instead of inside it, as on the site page. */
@@ -20,11 +22,21 @@ export interface AccountSectionProps {
 }
 
 /** One white card on the account page, named by its heading. */
-export function AccountSection({ title, aside, action, id, titleOutside, children }: AccountSectionProps) {
+export function AccountSection({
+  title,
+  aside,
+  action,
+  info,
+  id,
+  titleOutside,
+  children,
+}: AccountSectionProps) {
   const titleId = useId()
   const heading = (
     <Box
       sx={{
+        // Over the card, in line with what's inside it.
+        px: titleOutside ? accountCardPadding : undefined,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -32,7 +44,10 @@ export function AccountSection({ title, aside, action, id, titleOutside, childre
         gap: 1,
       }}
     >
-      <SectionTitle id={titleId} title={title} aside={aside} />
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <SectionTitle id={titleId} title={title} aside={aside} />
+        {info}
+      </Box>
       {action}
     </Box>
   )

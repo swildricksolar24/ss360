@@ -218,6 +218,10 @@ How the Accounts actions work:
 
 **Installation Agreement** and **Utility Packet Agreement:** each a table of Authorized Signee (select from the account's contacts), Email, Title, plus an "Auto Send Document" checkbox.
 
+- **Info note** (the ⓘ beside each heading, "Auto Send Documents Info"): the Installation Agreement takes at most 2 signees, one of them the primary contact; once a second is added, no more until it's removed. The Utility Packet takes 1 signee, the utility account holder: the primary contact by default, replaceable by another contact. With Auto Send Document checked, the documents go to the signees once the customer accepts the proposal, and the proposal locks: only the contact details or signees can change without copying it, and then the documents are sent again. Unchecked, the consultant accepts the proposal and sends the documents by hand.
+- **Search box** over each table: "Search from existing or add new additional contact".
+- **Upload Utility Information** (link over the Utility card) opens "Upload Utility Bill(s)": a drop zone taking CSV, DOC, DOCX, JPG, PDF, PNG, PPT, PPTX, XLS, XLSX up to 200 MB, with Cancel and Save.
+
 ## Proposal builder (`/manageSalesProposal/account/:acct/site/:site/proposal/:id`)
 
 One long page, top to bottom:

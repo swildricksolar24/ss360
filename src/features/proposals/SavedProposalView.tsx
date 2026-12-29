@@ -53,7 +53,7 @@ const documents: ProposalDocument[] = ['agreement', 'utilityPacket']
 const places = {
   plans: ['proposal-plans', 'See the plans'],
   documents: ['proposal-documents', 'See the documents'],
-  checklist: ['proposal-checklist', 'Go to the checklist'],
+  checklist: ['proposal-checklist', 'Go to the Checklist'],
 } as const
 
 type Asking =
@@ -331,10 +331,10 @@ export function SavedProposalView({
                             <Button
                               size="small"
                               variant={status === 'Not Sent' ? 'contained' : 'outlined'}
-                              aria-label={`${status === 'Sent' ? 'Send again' : 'Send'}: ${documentNames[document]}`}
+                              aria-label={`${status === 'Sent' ? 'Send Again' : 'Send'}: ${documentNames[document]}`}
                               onClick={() => setAsking({ what: 'document', document })}
                             >
-                              {status === 'Sent' ? 'Send again' : 'Send'}
+                              {status === 'Sent' ? 'Send Again' : 'Send'}
                             </Button>
                           )}
                         </>
@@ -482,7 +482,7 @@ export function SavedProposalView({
                   />
                 )}
                 <Button variant="outlined" onClick={() => setHideCosts(!hideCosts)}>
-                  {hideCosts ? 'Show costs' : 'Hide costs'}
+                  {hideCosts ? 'Show Costs' : 'Hide Costs'}
                 </Button>
                 {open && (
                   <Button variant="outlined" component={RouterLink} to={`${proposalPath(proposal)}/edit`}>
@@ -777,7 +777,7 @@ export function SavedProposalView({
         <ConfirmDialog
           title="Cancel this proposal?"
           confirmLabel="Cancel Proposal"
-          closeLabel="Keep it"
+          closeLabel="Keep It"
           failedMessage="Couldn't cancel the proposal. Check your connection and try again."
           onConfirm={() => finish(actions.cancel(), `Proposal ${number} canceled.`)}
           onClose={close}

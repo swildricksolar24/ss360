@@ -57,7 +57,7 @@ export function ResetPasswordView({ saving, failed, onSave }: ResetPasswordViewP
         fullWidth
         disabled={!password || !again || saving}
       >
-        {saving ? 'Saving…' : 'Save new password'}
+        {saving ? 'Saving…' : 'Save New Password'}
       </Button>
       <AuthLinks>
         <BackToSignIn />
@@ -75,7 +75,7 @@ export function LinkExpiredView() {
       text="Reset links work once and only for a short time. Send yourself a new one."
     >
       <Button component={RouterLink} to="/forgotpassword" variant="contained" size="large" fullWidth>
-        Get a new link
+        Get a New Link
       </Button>
       <AuthLinks>
         <BackToSignIn />

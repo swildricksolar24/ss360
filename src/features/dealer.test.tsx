@@ -66,7 +66,7 @@ describe('Dealer dashboard', () => {
       'href',
       `/accounts/${first.accountNumber}/proposals/${first.proposalNumber}`,
     )
-    expect(screen.getAllByRole('link', { name: 'Send documents' }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole('link', { name: 'Send Documents' }).length).toBeGreaterThan(0)
   })
 
   it('says when a form is not rebuilt yet', async () => {
@@ -79,7 +79,7 @@ describe('Dealer dashboard', () => {
     server.use(http.get('/api/dashboard', () => new HttpResponse(null, { status: 500 })))
     renderRoute('/dashboard')
     expect(await screen.findByText(/Couldn't load the dashboard/, {}, { timeout: 3000 })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument()
   })
 })
 
@@ -132,9 +132,9 @@ describe('Accounts', () => {
     expect(screen.getByRole('button', { name: 'Filter, 1 in use' })).toBeInTheDocument()
     // No chips under the tools: the Filter box shows what is picked.
     expect(screen.queryByText('Status: Inactive')).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear Filters' }))
     expect(screen.getByRole('button', { name: 'Filter' })).toHaveFocus()
-    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear Filters' })).not.toBeInTheDocument()
     expect(bodyRows(table)).toHaveLength(10)
   })
 })
@@ -159,7 +159,7 @@ describe('Table checkboxes', () => {
     await userEvent.clear(search)
     expect(screen.getByRole('checkbox', { name })).toBeChecked()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Clear Selection' }))
     expect(screen.getByRole('checkbox', { name })).not.toBeChecked()
     expect(screen.queryByText(/selected$/)).not.toBeInTheDocument()
   })
@@ -183,7 +183,7 @@ describe('Table checkboxes', () => {
     renderRoute('/sites')
     const table = await screen.findByRole('table', { name: 'Sites' })
     // Starts in its own order, newest first, so Sort isn't marked.
-    expect(screen.queryByRole('button', { name: 'Reset sort' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset Sort' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /^Sort/ }))
     const box = await screen.findByRole('dialog', { name: 'Sort sites' })
     await userEvent.click(
@@ -195,9 +195,9 @@ describe('Table checkboxes', () => {
     const names = () => bodyRows(table).map((r) => within(r).getAllByRole('cell')[2].textContent)
     expect(names()).toEqual([...names()].sort().reverse())
     expect(screen.getByRole('button', { name: 'Sort, by Name, Z–A, high to low' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Reset sort' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reset Sort' }))
     expect(screen.getByRole('button', { name: 'Sort, by Last Modified, Newest first' })).toHaveFocus()
-    expect(screen.queryByRole('button', { name: 'Reset sort' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reset Sort' })).not.toBeInTheDocument()
   })
 
   it('offers cards once the table no longer fits, and remembers the choice', async () => {
@@ -399,7 +399,7 @@ describe('Account page', () => {
     expect(within(form).getByRole('textbox', { name: /^County/ })).not.toBeRequired()
     // No Edit buttons: every field is open, and Save shows once something changes.
     expect(within(form).queryByRole('link', { name: /^Edit/ })).not.toBeInTheDocument()
-    expect(within(form).queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+    expect(within(form).queryByRole('button', { name: 'Save Changes' })).not.toBeInTheDocument()
     const cards = within(form)
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent)
@@ -440,7 +440,7 @@ describe('Account page', () => {
       ['files', 'Files', 'Name, Date, Type'],
       ['notes', 'Notes', 'Type, Proposal #, Note, Created by, Modified On'],
       ['activity', 'Activity Log', 'Activity, Modified By, Modified On'],
-      ['contacts', 'Contacts', 'Name, Email, Phone, Modified'],
+      ['contacts', 'Contacts', 'Name, Email, Title, Phone, Modified'],
       ['referrals', 'Referrals', 'Name, Phone, Email, Relation, Type, Modified'],
     ] as const
     expect(screen.getAllByRole('table').map((t) => t.getAttribute('aria-label'))).toEqual(
@@ -462,6 +462,56 @@ describe('Account page', () => {
           .join(', '),
       ).toBe(columns)
     }
+  })
+
+  it('opens a row at the side to see it, change it or delete it, and shows five rows until asked', async () => {
+    const whole = accountDetail('C1000130')!
+    const site = siteDetail(whole, siteToOpen(whole))
+    renderRoute('/accounts/C1000130/details')
+    const activity = within(await screen.findByRole('table', { name: 'Activity Log' }))
+    // A click anywhere on the row opens it, not just on the name.
+    const contact = whole.contacts[0]
+    const contacts = within(screen.getByRole('table', { name: 'Contacts' }))
+    await userEvent.click(contacts.getByText(contact.email))
+    let panel = within(await screen.findByRole('dialog', { name: contact.name }))
+    expect(panel.getByRole('link', { name: contact.email })).toHaveAttribute(
+      'href',
+      `mailto:${contact.email}`,
+    )
+    await userEvent.click(panel.getByRole('button', { name: 'Edit' }))
+    await userEvent.clear(panel.getByRole('textbox', { name: /^Title/ }))
+    await userEvent.type(panel.getByRole('textbox', { name: /^Title/ }), 'Property Manager')
+    await userEvent.click(panel.getByRole('button', { name: 'Save' }))
+    expect(await panel.findByText('Property Manager')).toBeInTheDocument()
+    expect(await contacts.findByText('Property Manager')).toBeInTheDocument()
+    await userEvent.click(panel.getByRole('button', { name: 'Delete' }))
+    const ask = within(await screen.findByRole('dialog', { name: 'Delete this contact?' }))
+    await userEvent.click(ask.getByRole('button', { name: 'Delete contact' }))
+    await waitFor(() => expect(contacts.queryByText(contact.email)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Five of the site's activity, then the rest on asking. The contact's change and deletion are on it now.
+    const logged = site.activity.length + 2
+    expect(activity.getAllByRole('row')).toHaveLength(1 + 5)
+    await userEvent.click(screen.getByRole('button', { name: `Show All (${logged})` }))
+    expect(activity.getAllByRole('row')).toHaveLength(1 + logged)
+    await userEvent.click(screen.getByRole('button', { name: 'Show Fewer' }))
+    expect(activity.getAllByRole('row')).toHaveLength(1 + 5)
+
+    // A file can be downloaded or deleted; activity can only be read.
+    const files = within(screen.getByRole('table', { name: 'Files' }))
+    const file = site.files[0]
+    await userEvent.click(
+      files.getAllByRole('row').find((r) => r.textContent?.includes(file.name))!.lastElementChild!,
+    )
+    panel = within(await screen.findByRole('dialog', { name: file.name }))
+    expect(panel.getByRole('button', { name: 'Download' })).toBeInTheDocument()
+    expect(panel.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await userEvent.click(activity.getAllByRole('row')[1].querySelector('td:last-child')!)
+    panel = within(await screen.findByRole('dialog'))
+    expect(panel.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
   })
 
   it.each([

@@ -119,11 +119,11 @@ export function OfficeOrderView({
             disabled={!canAssign(orderStatus)}
             onClick={() => office.assign([order])}
           >
-            Assign to
+            Assign To
           </Button>
         }
         facts={[
-          ['Assign to', assigned?.to ?? 'Unassigned'],
+          ['Assign To', assigned?.to ?? 'Unassigned'],
           ['Assign Date', formatDate(assigned?.on)],
           ['Assign By', assigned?.by ?? '--'],
         ]}

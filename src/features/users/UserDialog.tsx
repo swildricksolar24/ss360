@@ -178,7 +178,7 @@ export function UserDialog(props: UserDialogProps) {
         )
       }
       actions={actions}
-      submitLabel={existing ? 'Save changes' : 'Add User'}
+      submitLabel={existing ? 'Save Changes' : 'Add User'}
       onSubmit={submit}
       onClose={onClose}
       dirty={JSON.stringify(values) !== JSON.stringify(start)}

@@ -2,7 +2,7 @@ import PushPin from '@mui/icons-material/PushPin'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
-import type { ReactElement, ReactNode } from 'react'
+import { useState, type ReactElement, type ReactNode } from 'react'
 import { Link as RouterLink } from 'react-router'
 import type {
   AccountDetail,
@@ -19,14 +19,25 @@ import {
   DataTable,
   SectionTitle,
   StatusChip,
+  TableButton,
   TableLink,
   dateChoices,
+  useNotYetBuilt,
   type Column,
   type TableFilter,
 } from '../../components/data'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { accountPath, newProposalPath, orderLinkPath, proposalPath } from '../../lib/paths'
 import type { AccountAddition } from './AccountAddDialog'
+import { accountCardPadding } from './accountCard'
+import {
+  ActivityPanel,
+  ContactPanel,
+  FilePanel,
+  NotePanel,
+  ReferralPanel,
+  type RecordActions,
+} from './AccountRecordPanel'
 import { siteNeedsYou } from './accountSites'
 import type { AccountTab } from './accountTabs'
 
@@ -40,6 +51,8 @@ export interface AccountTableProps {
   canAddReferral?: boolean
   /** Opens the Add Site form, on the list of sites. Left out for someone who can't add sites. */
   onAddSite?: () => void
+  /** Changes and deletes records from their side panels. Left out, the panels only show them. */
+  records?: RecordActions
 }
 
 /**
@@ -49,7 +62,10 @@ export interface AccountTableProps {
 function TableTab({ title, covers, children }: TableTabProps) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
-      <SectionTitle title={title} aside={covers} />
+      {/* In line with what's inside the cards, as the Details cards' headings are. */}
+      <Box sx={{ px: accountCardPadding }}>
+        <SectionTitle title={title} aside={covers} />
+      </Box>
       {children}
     </Box>
   )
@@ -57,7 +73,7 @@ function TableTab({ title, covers, children }: TableTabProps) {
 
 interface TableTabProps {
   title: string
-  /** The site's address or "All sites", when the account has several. */
+  /** "All sites", when the account has several. */
   covers?: string
   children: ReactNode
 }
@@ -79,8 +95,11 @@ function AddButton({
   )
 }
 
-/** What the tables on the account page share: the tools over them, as on the Accounts page. */
-const above = { tools: 'above' } as const
+/**
+ * What the tables on the account page share: the tools over them, as on the Accounts page, rows of the
+ * same height, the five latest with "Show all" under them, and a click anywhere on a row to open it.
+ */
+const above = { tools: 'above', preview: 5, rowLines: 2, rowOpensLink: true } as const
 
 const allSites = (siteLabel?: string) => (siteLabel ? 'All sites' : undefined)
 
@@ -198,7 +217,6 @@ function ProposalsTab({ detail }: AccountTableProps) {
     <TableTab title="Proposals">
       <DataTable
         {...above}
-        rowOpensLink
         filterGroups={proposalFilters}
         toolbarEnd={
           // For the site on screen. An account with no site can't have a proposal yet.
@@ -219,7 +237,6 @@ function ProposalsTab({ detail }: AccountTableProps) {
         getRowId={(p) => p.proposalNumber}
         searchText={(p) => `${p.proposalNumber} ${p.proposalName} ${p.panel ?? ''} ${p.battery ?? ''}`}
         shortSearch
-        rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(proposals, 'No proposals yet.')}
       />
@@ -296,7 +313,6 @@ function OrdersTab({ detail }: AccountTableProps) {
     <TableTab title="Orders">
       <DataTable
         {...above}
-        rowOpensLink
         filterGroups={orderFilters}
         label="Orders"
         tableId="account-orders"
@@ -305,7 +321,6 @@ function OrdersTab({ detail }: AccountTableProps) {
         getRowId={(o) => o.proposalNumber}
         searchText={(o) => `${o.proposalNumber} ${o.planName} ${o.orderStatus}`}
         shortSearch
-        rowLines={2}
         initialSort={{ columnId: 'submitted', direction: 'desc' }}
         emptyText={whenEmpty(
           orders,
@@ -316,12 +331,16 @@ function OrdersTab({ detail }: AccountTableProps) {
   )
 }
 
-const fileColumns: Column<AccountFile>[] = [
+const fileColumns = (open: (f: AccountFile) => void): Column<AccountFile>[] => [
   {
     id: 'name',
     label: 'Name',
     width: 280,
-    render: (f) => f.name,
+    render: (f) => (
+      <TableButton opensRow onClick={() => open(f)}>
+        {f.name}
+      </TableButton>
+    ),
     sortValue: (f) => f.name,
     defaultFrozen: true,
   },
@@ -334,8 +353,10 @@ const fileFilters: TableFilter<AccountFile>[] = [
   { id: 'date', label: 'Date', choices: dateChoices((f) => f.date) },
 ]
 
-function FilesTab({ detail, onAdd }: AccountTableProps) {
+function FilesTab({ detail, onAdd, records }: AccountTableProps) {
   const { files } = detail
+  const [open, setOpen] = useState<string | null>(null)
+  const { show, notice } = useNotYetBuilt()
   return (
     <TableTab title="Files">
       <DataTable
@@ -344,7 +365,7 @@ function FilesTab({ detail, onAdd }: AccountTableProps) {
         toolbarEnd={<AddButton label="Add File" onClick={() => onAdd('file')} />}
         label="Files"
         tableId="account-files"
-        columns={fileColumns}
+        columns={fileColumns((f) => setOpen(f.id))}
         rows={files}
         getRowId={(f) => f.id}
         rowLabel={(f) => f.name}
@@ -353,6 +374,13 @@ function FilesTab({ detail, onAdd }: AccountTableProps) {
         initialSort={{ columnId: 'date', direction: 'desc' }}
         emptyText={whenEmpty(files, 'No files yet.')}
       />
+      <FilePanel
+        record={files.find((f) => f.id === open)}
+        onClose={() => setOpen(null)}
+        actions={records}
+        onDownload={() => show('Download')}
+      />
+      {notice}
     </TableTab>
   )
 }
@@ -361,7 +389,7 @@ function FilesTab({ detail, onAdd }: AccountTableProps) {
 const pinSx = { fontSize: '1.15em', verticalAlign: 'text-bottom', mr: 0.5 }
 const isPinned = (note: AccountNote) => note.pinned === true
 
-const noteColumns = (accountNumber: string): Column<AccountNote>[] => [
+const noteColumns = (accountNumber: string, open: (n: AccountNote) => void): Column<AccountNote>[] => [
   {
     id: 'type',
     label: 'Type',
@@ -387,15 +415,14 @@ const noteColumns = (accountNumber: string): Column<AccountNote>[] => [
     id: 'note',
     label: 'Note',
     width: 280,
-    render: (n) =>
-      n.pinned ? (
-        <>
-          <PushPin titleAccess="Pinned" color="secondary" sx={pinSx} />
+    render: (n) => (
+      <>
+        {n.pinned && <PushPin titleAccess="Pinned" color="secondary" sx={pinSx} />}
+        <TableButton opensRow quiet onClick={() => open(n)}>
           {n.note}
-        </>
-      ) : (
-        n.note
-      ),
+        </TableButton>
+      </>
+    ),
     sortValue: (n) => n.note,
   },
   {
@@ -420,8 +447,9 @@ const noteFilters: TableFilter<AccountNote>[] = [
   { id: 'modified', label: 'Modified On', choices: dateChoices((n) => n.modifiedOn) },
 ]
 
-function NotesTab({ detail, onAdd }: AccountTableProps) {
+function NotesTab({ detail, onAdd, records }: AccountTableProps) {
   const { notes, account } = detail
+  const [open, setOpen] = useState<string | null>(null)
   return (
     <TableTab title="Notes">
       <DataTable
@@ -430,26 +458,35 @@ function NotesTab({ detail, onAdd }: AccountTableProps) {
         toolbarEnd={<AddButton label="Add Note" onClick={() => onAdd('note')} />}
         label="Notes"
         tableId="account-notes"
-        columns={noteColumns(account.accountNumber)}
+        columns={noteColumns(account.accountNumber, (n) => setOpen(n.id))}
         rows={notes}
         pinned={isPinned}
         getRowId={(n) => n.id}
         rowLabel={(n) => `note from ${formatDateTime(n.modifiedOn)}`}
         searchText={(n) => `${n.note} ${n.proposalNumber ?? ''} ${n.createdBy} ${n.type}`}
-        rowLines={2}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(notes, 'No notes yet.')}
+      />
+      <NotePanel
+        record={notes.find((n) => n.id === open)}
+        onClose={() => setOpen(null)}
+        actions={records}
+        accountNumber={account.accountNumber}
       />
     </TableTab>
   )
 }
 
-const activityColumns: Column<ActivityEntry>[] = [
+const activityColumns = (open: (a: ActivityEntry) => void): Column<ActivityEntry>[] => [
   {
     id: 'activity',
     label: 'Activity',
     width: 360,
-    render: (a) => a.activity,
+    render: (a) => (
+      <TableButton opensRow quiet onClick={() => open(a)}>
+        {a.activity}
+      </TableButton>
+    ),
     sortValue: (a) => a.activity,
   },
   {
@@ -475,6 +512,7 @@ const activityFilters: TableFilter<ActivityEntry>[] = [
 
 function ActivityTab({ detail }: AccountTableProps) {
   const { activity } = detail
+  const [open, setOpen] = useState<string | null>(null)
   return (
     <TableTab title="Activity Log">
       <DataTable
@@ -482,7 +520,7 @@ function ActivityTab({ detail }: AccountTableProps) {
         filterGroups={activityFilters}
         label="Activity Log"
         tableId="account-activity"
-        columns={activityColumns}
+        columns={activityColumns((a) => setOpen(a.id))}
         rows={activity}
         getRowId={(a) => a.id}
         rowLabel={(a) => a.activity}
@@ -490,20 +528,32 @@ function ActivityTab({ detail }: AccountTableProps) {
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(activity, 'No activity yet.')}
       />
+      <ActivityPanel record={activity.find((a) => a.id === open)} onClose={() => setOpen(null)} />
     </TableTab>
   )
 }
 
-const contactColumns: Column<Contact>[] = [
+const contactColumns = (open: (c: Contact) => void): Column<Contact>[] => [
   {
     id: 'name',
     label: 'Name',
     width: 160,
-    render: (c) => c.name,
+    render: (c) => (
+      <TableButton opensRow onClick={() => open(c)}>
+        {c.name}
+      </TableButton>
+    ),
     sortValue: (c) => c.name,
     defaultFrozen: true,
   },
   { id: 'email', label: 'Email', width: 250, render: (c) => c.email, sortValue: (c) => c.email },
+  {
+    id: 'title',
+    label: 'Title',
+    width: 140,
+    render: (c) => c.title || '--',
+    sortValue: (c) => c.title ?? null,
+  },
   { id: 'phone', label: 'Phone', width: 140, render: (c) => c.phone || '--' },
   {
     id: 'modified',
@@ -514,8 +564,9 @@ const contactColumns: Column<Contact>[] = [
   },
 ]
 
-function ContactsTab({ detail, siteLabel, onAdd }: AccountTableProps) {
+function ContactsTab({ detail, siteLabel, onAdd, records }: AccountTableProps) {
   const { contacts } = detail
+  const [open, setOpen] = useState<string | null>(null)
   return (
     <TableTab title="Contacts" covers={allSites(siteLabel)}>
       <DataTable
@@ -523,7 +574,7 @@ function ContactsTab({ detail, siteLabel, onAdd }: AccountTableProps) {
         toolbarEnd={<AddButton label="Add Contact" onClick={() => onAdd('contact')} />}
         label="Contacts"
         tableId="account-contacts"
-        columns={contactColumns}
+        columns={contactColumns((c) => setOpen(c.id))}
         rows={contacts}
         getRowId={(c) => c.id}
         rowLabel={(c) => c.name}
@@ -531,16 +582,25 @@ function ContactsTab({ detail, siteLabel, onAdd }: AccountTableProps) {
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(contacts, 'No contacts yet.')}
       />
+      <ContactPanel
+        record={contacts.find((c) => c.id === open)}
+        onClose={() => setOpen(null)}
+        actions={records}
+      />
     </TableTab>
   )
 }
 
-const referralColumns: Column<Referral>[] = [
+const referralColumns = (open: (r: Referral) => void): Column<Referral>[] => [
   {
     id: 'name',
     label: 'Name',
     width: 150,
-    render: (r) => r.name,
+    render: (r) => (
+      <TableButton opensRow onClick={() => open(r)}>
+        {r.name}
+      </TableButton>
+    ),
     sortValue: (r) => r.name,
     defaultFrozen: true,
   },
@@ -568,8 +628,9 @@ const referralFilters: TableFilter<Referral>[] = [
   { id: 'relation', label: 'Relation', value: (r) => r.relation ?? null, none: 'No relation' },
 ]
 
-function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true }: AccountTableProps) {
+function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true, records }: AccountTableProps) {
   const { referrals } = detail
+  const [open, setOpen] = useState<string | null>(null)
   return (
     <TableTab title="Referrals" covers={allSites(siteLabel)}>
       <DataTable
@@ -578,13 +639,18 @@ function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true }: Accou
         toolbarEnd={canAddReferral && <AddButton label="Add Referral" onClick={() => onAdd('referral')} />}
         label="Referrals"
         tableId="account-referrals"
-        columns={referralColumns}
+        columns={referralColumns((r) => setOpen(r.id))}
         rows={referrals}
         getRowId={(r) => r.id}
         rowLabel={(r) => r.name}
         searchText={(r) => `${r.name} ${r.email} ${r.phone}`}
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(referrals, 'No referrals yet.')}
+      />
+      <ReferralPanel
+        record={referrals.find((r) => r.id === open)}
+        onClose={() => setOpen(null)}
+        actions={records}
       />
     </TableTab>
   )
@@ -678,7 +744,9 @@ function SitesTab({ detail, onAddSite }: AccountTableProps) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
       {/* The account's name is the page's h1. */}
-      <Typography variant="h2">Site List</Typography>
+      <Typography variant="h2" sx={{ px: accountCardPadding }}>
+        Site List
+      </Typography>
       <DataTable
         tools="above"
         fillHeight

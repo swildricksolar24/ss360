@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
-import { apiCreate, apiGet, apiPost } from './client'
+import { apiCreate, apiDelete, apiGet, apiPost, apiPut } from './client'
 import type {
   Account,
   AccountRepInfo,
@@ -131,6 +131,29 @@ function useAddToAccount<T>(accountNumber: string, what: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (added: T) => apiPost(`/accounts/${accountNumber}/${what}`, added),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+  })
+}
+
+/** A file, note, contact or referral, by the tab it's on. */
+export type AccountRecordTab = 'files' | 'notes' | 'contacts' | 'referrals'
+
+/** Changes a note or contact from its side panel. */
+export function useChangeRecord(accountNumber: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ tab, id, change }: { tab: AccountRecordTab; id: string; change: object }) =>
+      apiPut(`/accounts/${accountNumber}/${tab}/${id}`, change),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+  })
+}
+
+/** Deletes a file, note, contact or referral from its side panel. */
+export function useDeleteRecord(accountNumber: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ tab, id }: { tab: AccountRecordTab; id: string }) =>
+      apiDelete(`/accounts/${accountNumber}/${tab}/${id}`),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
   })
 }

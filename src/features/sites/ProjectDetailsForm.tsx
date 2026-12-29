@@ -1,9 +1,9 @@
 import Box from '@mui/material/Box'
-import Checkbox from '@mui/material/Checkbox'
-import FormControlLabel from '@mui/material/FormControlLabel'
 import Snackbar from '@mui/material/Snackbar'
+import Typography from '@mui/material/Typography'
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { FindAreaChoices, FindUtilities } from '../../api/sites'
 import type { AgreementSigner, ProjectDetails, SiteType } from '../../api/types'
 import { useNotYetBuilt } from '../../components/data'
@@ -15,19 +15,20 @@ import {
   RadioCards,
   SelectField,
   TextField,
+  useActionBarSlot,
   useFormSending,
   useUnsavedChanges,
 } from '../../components/form'
-import { formatNumber } from '../../lib/format'
 import { parseNumber } from '../../lib/parseNumber'
 import { usStates } from '../../lib/usStates'
 import { useDebounced } from '../../lib/useDebounced'
 import { AccountSection } from '../accounts/AccountSection'
 import { detailSectionAnchor, detailSections, type DetailSectionId } from '../accounts/detailSections'
-import { AutoSelect } from './AutoSelect'
+import { AutoCheck, autoCalculateTip } from './AutoSelect'
 import { MainServiceFields } from './MainServiceFields'
 import { fromEntries, hasBadEntry, toEntries } from './monthlyUsage'
 import { MonthlyUsageTable } from './MonthlyUsageTable'
+import { SigneeSection, type NewSignee } from './SigneeSection'
 import type { Signee } from './signees'
 import { siteLimits } from './siteLimits'
 import { UsageFields, UtilityFields } from './UtilityFields'
@@ -47,14 +48,32 @@ const cardGap = { gap: { xs: 2, lg: 3 } }
 
 const asText = (n: number | null) => (n === null ? '' : String(n))
 
+/**
+ * Who signs: the installation agreement takes up to 2, the utility packet 1. Both start with the
+ * primary contact when nobody has been picked, so neither is ever left without a signee.
+ */
+function signersOf(d: ProjectDetails, primary: string | undefined) {
+  const start = primary ? [primary] : []
+  const picked = (a: AgreementSigner, max: number) => ({
+    ...a,
+    signeeEmails: a.signeeEmails.length ? a.signeeEmails.slice(0, max) : start,
+  })
+  return {
+    installationAgreement: picked(d.installationAgreement, 2),
+    utilityPacket: picked(d.utilityPacket, 1),
+  }
+}
+
 /** The saved details, as the fields hold them. */
-const toValues = (d: ProjectDetails) => ({
+const toValues = (d: ProjectDetails, primary?: string) => ({
   ...d,
+  ...signersOf(d, primary),
   energyBill: asText(d.energyBill),
   /** null until typed. The form estimates it from the bill until then. */
   usageKwh: d.usageKwh === null ? null : String(d.usageKwh),
   months: toEntries(d.monthlyUsage),
-  desiredOffset: asText(d.desiredOffset),
+  // Most systems are sized to cover the whole bill.
+  desiredOffset: d.desiredOffset === null ? '100' : asText(d.desiredOffset),
   demandKw: asText(d.demandKw),
 })
 type Values = ReturnType<typeof toValues>
@@ -93,6 +112,8 @@ export interface ProjectDetailsFormProps {
   findAreaChoices: FindAreaChoices
   /** Saves the details. The form stays open with an error if this fails. */
   onSave: (details: ProjectDetails) => Promise<void>
+  /** Adds someone to the account's contacts, from a document's "Add a New Contact". */
+  onAddContact?: (contact: NewSignee) => Promise<void>
 }
 
 /**
@@ -106,15 +127,20 @@ export function ProjectDetailsForm({
   findUtilities,
   findAreaChoices,
   onSave,
+  onAddContact,
 }: ProjectDetailsFormProps) {
   // What was last saved, so a refresh in the background doesn't undo typing.
-  const [start, setStart] = useState(() => toValues(details))
+  const [start, setStart] = useState(() => toValues(details, signees[0]?.email))
   const [values, setValues] = useState(start)
   const [errors, setErrors] = useState<Errors>({})
   const { state: sending, send, reset } = useFormSending()
   const [saved, setSaved] = useState(false)
   const { show, notice } = useNotYetBuilt()
   const root = useRef<HTMLFormElement>(null)
+  const formId = useId()
+  // The page's slot at its bottom, so the Save bar stays in view past the form, down to the tables.
+  const slot = useActionBarSlot()
+  const inSlot = (bar: ReactNode) => (slot ? createPortal(bar, slot) : bar)
   const commercial = values.type === 'Commercial'
 
   const dirty = JSON.stringify(values) !== JSON.stringify(start)
@@ -126,7 +152,32 @@ export function ProjectDetailsForm({
     ratePlan: values.ratePlan,
   })
   const usage = usageOrEstimate(values.usageKwh, values.energyBill, choice.utility)
-  const yearly = values.usagePeriod === 'Monthly' ? parseNumber(usage) : null
+  // Auto Calculate works from the utility's average price, so it waits for a utility.
+  const price = choice.utility?.pricePerKwh
+  // Only for an average month or a year: month by month, every number is typed in.
+  const byMonth = values.usagePeriod === 'Detail'
+  const calculating = values.autoCalculate && !byMonth && price !== undefined
+
+  /** The bill, and with Auto Calculate on, the kWh it buys. */
+  function setBill(text: string) {
+    const bill = parseNumber(text)
+    setValues((v) => ({
+      ...v,
+      energyBill: text,
+      ...(calculating && !Number.isNaN(bill) && { usageKwh: bill ? String(Math.round(bill / price)) : '' }),
+    }))
+    setErrors((e) => ({ ...e, energyBill: undefined, usageKwh: undefined }))
+  }
+  /** The kWh, and with Auto Calculate on, what they cost. */
+  function setKwh(text: string) {
+    const kwh = parseNumber(text)
+    setValues((v) => ({
+      ...v,
+      usageKwh: text,
+      ...(calculating && !Number.isNaN(kwh) && { energyBill: kwh ? (kwh * price).toFixed(2) : '' }),
+    }))
+    setErrors((e) => ({ ...e, energyBill: undefined, usageKwh: undefined }))
+  }
 
   const area = { state: values.state, city: useDebounced(values.city.trim(), 300) }
   const nearby = useQuery({
@@ -208,18 +259,21 @@ export function ProjectDetailsForm({
   }
 
   const agreement = (field: 'installationAgreement' | 'utilityPacket') => (
-    <AgreementSection
+    <SigneeSection
       id={detailSectionAnchor(field)}
       title={titleOf(field)}
+      kind={field === 'installationAgreement' ? 'agreement' : 'packet'}
       value={values[field]}
-      onChange={(value) => set(field, value)}
+      onChange={(value: AgreementSigner) => set(field, value)}
       signees={signees}
+      onAddContact={onAddContact}
     />
   )
 
   return (
     <Box
       component="form"
+      id={formId}
       ref={root}
       noValidate
       aria-label="Project Details"
@@ -240,16 +294,20 @@ export function ProjectDetailsForm({
       {/* Autofill is off: it would offer the dealer's own address, not the customer's. */}
       <AccountSection titleOutside id={detailSectionAnchor('address')} title={titleOf('address')}>
         <FieldGrid>
-          <TextField {...text('siteName')} label="Site Name" span={2} />
           <SelectField
             label="Site Type"
             options={siteTypes}
             value={values.type}
             onChange={(value) => set('type', value as SiteType)}
-            helperText={commercial ? 'Commercial sites need a company name.' : undefined}
           />
-          {commercial && (
-            <TextField {...text('companyName')} label="Site Company Name" required span="full" />
+          {/* A commercial site's company takes the name's place, and the name moves down a line. */}
+          {commercial ? (
+            <>
+              <TextField {...text('companyName')} label="Site Company Name" required span={2} />
+              <TextField {...text('siteName')} label="Site Name" span="full" />
+            </>
+          ) : (
+            <TextField {...text('siteName')} label="Site Name" span={2} />
           )}
           <TextField {...text('address')} label="Address" required span={2} autoComplete="off" />
           <TextField {...text('unit')} label="Unit #" autoComplete="off" />
@@ -270,28 +328,26 @@ export function ProjectDetailsForm({
             slotProps={{ htmlInput: { maxLength: siteLimits.zip, inputMode: 'numeric' } }}
           />
           <TextField {...text('county')} label="County" autoComplete="off" />
-          <AutoSelect
-            field="AHJ"
+          <SelectField
+            label="Authority Having Jurisdiction (AHJ)"
             span={2}
-            on={values.autoSelectAhj}
-            // Turned off, it keeps the office on screen until another is picked.
-            onChange={(on) => setValues((v) => ({ ...v, autoSelectAhj: on, ahj }))}
-          >
-            <SelectField
-              label="AHJ"
-              options={toOptions(ahjs)}
-              value={ahj}
-              onChange={(value) => set('ahj', value)}
-              disabled={!ahjs.length || values.autoSelectAhj}
-              helperText={
-                nearby.isError
-                  ? "Couldn't look up permit offices for this address."
-                  : values.autoSelectAhj && ahj
-                    ? 'The office that issues permits. Picked from the address.'
-                    : 'The office that issues permits for this address.'
-              }
-            />
-          </AutoSelect>
+            options={toOptions(ahjs)}
+            value={ahj}
+            // Picking one by hand turns Auto off.
+            onChange={(value) => setValues((v) => ({ ...v, ahj: value, autoSelectAhj: false }))}
+            disabled={!ahjs.length}
+            error={nearby.isError ? "Couldn't look up permit offices for this address." : undefined}
+            labelAction={
+              <AutoCheck
+                text="Auto Select"
+                field="AHJ"
+                tip="Picks the permit office from the site's address. Choosing one yourself turns this off."
+                on={values.autoSelectAhj}
+                // Turned off, it keeps the office on screen until another is picked.
+                onChange={(on) => setValues((v) => ({ ...v, autoSelectAhj: on, ahj }))}
+              />
+            }
+          />
         </FieldGrid>
       </AccountSection>
 
@@ -309,41 +365,59 @@ export function ProjectDetailsForm({
             onRatePlan={(value) => set('ratePlan', value)}
             ratePlanError={errors.ratePlan}
           />
-          <TextField {...text('utilityAccount')} label="Account #" autoComplete="off" />
-          <TextField {...text('meterNumber')} label="Meter #" autoComplete="off" />
-          <RadioCards
-            label="Current Usage"
-            name="usagePeriod"
-            options={usagePeriods}
-            value={values.usagePeriod}
-            onChange={(value) => set('usagePeriod', value as Values['usagePeriod'])}
-          />
-          {values.usagePeriod !== 'Detail' && (
-            <UsageFields
-              utility={choice.utility}
-              energyBill={values.energyBill}
-              usageKwh={values.usageKwh}
-              onEnergyBill={(value) => set('energyBill', value)}
-              onUsageKwh={(value) => set('usageKwh', value)}
-              errors={errors}
-              usageHint={yearly ? `${formatNumber(yearly * 12)} kWh a year` : undefined}
-            />
-          )}
-          <ConditionalField value={values.usagePeriod} showWhen="Detail" title="Utility Usage">
-            <MonthlyUsageTable
-              value={values.months}
-              onChange={(value) => set('months', value)}
-              showErrors={Boolean(errors.months)}
-              onFileAction={show}
-            />
-          </ConditionalField>
-          {number('desiredOffset', 'Desired Offset (%)')}
-          {number('demandKw', 'Demand kW')}
         </FieldGrid>
+        <CardPart title="Current Usage">
+          {/* The bill, the usage, the offset and demand side by side: four short numbers. */}
+          <FieldGrid columns={4}>
+            <RadioCards
+              label="Enter Usage As"
+              name="usagePeriod"
+              options={usagePeriods}
+              value={values.usagePeriod}
+              onChange={(value) => set('usagePeriod', value as Values['usagePeriod'])}
+            />
+            {!byMonth && (
+              <UsageFields
+                utility={choice.utility}
+                energyBill={values.energyBill}
+                usageKwh={values.usageKwh}
+                onEnergyBill={setBill}
+                onUsageKwh={setKwh}
+                errors={errors}
+                hints={false}
+                autoCalculate={
+                  <AutoCheck
+                    text="Auto Calculate"
+                    field="usage"
+                    tip={autoCalculateTip(choice.utility)}
+                    on={values.autoCalculate}
+                    onChange={(on) => set('autoCalculate', on)}
+                  />
+                }
+              />
+            )}
+            <ConditionalField value={values.usagePeriod} showWhen="Detail" title="Utility Usage">
+              <MonthlyUsageTable
+                value={values.months}
+                onChange={(value) => set('months', value)}
+                showErrors={Boolean(errors.months)}
+                onFileAction={show}
+              />
+            </ConditionalField>
+            {number('desiredOffset', 'Desired Offset (%)')}
+            {number('demandKw', 'Demand kW')}
+          </FieldGrid>
+        </CardPart>
+        <CardPart title="Utility Account">
+          <FieldGrid columns={2}>
+            <TextField {...text('utilityAccount')} label="Account #" autoComplete="off" />
+            <TextField {...text('meterNumber')} label="Meter #" autoComplete="off" />
+          </FieldGrid>
+        </CardPart>
       </AccountSection>
 
       <AccountSection titleOutside id={detailSectionAnchor('service')} title={titleOf('service')}>
-        {/* Main Service Panel (MSP Rating), Main Breaker and Busbar Rating on one line. */}
+        {/* Main Service Panel (MSP) Rating, Main Breaker and Busbar Rating on one line. */}
         <FieldGrid columns={3}>
           <MainServiceFields value={values.mainService} onChange={(value) => set('mainService', value)} />
         </FieldGrid>
@@ -352,19 +426,22 @@ export function ProjectDetailsForm({
       {/* One under the other, so the account menu can tell which is being read. */}
       {agreement('installationAgreement')}
       {agreement('utilityPacket')}
-      {(dirty || sending !== 'ready') && (
-        <FormActions
-          primaryLabel={sending === 'failed' ? 'Try again' : 'Save changes'}
-          busy={sending === 'sending'}
-          error={
-            sending === 'failed'
-              ? "Couldn't save the project details. Check your connection and try again."
-              : undefined
-          }
-          cancelLabel="Cancel"
-          onCancel={cancel}
-        />
-      )}
+      {(dirty || sending !== 'ready') &&
+        inSlot(
+          <FormActions
+            tone="changes"
+            formId={formId}
+            primaryLabel={sending === 'failed' ? 'Try Again' : 'Save Changes'}
+            busy={sending === 'sending'}
+            error={
+              sending === 'failed'
+                ? "Couldn't save the project details. Check your connection and try again."
+                : undefined
+            }
+            cancelLabel="Cancel"
+            onCancel={cancel}
+          />,
+        )}
       {unsaved.dialog}
       {notice}
       <Snackbar
@@ -377,39 +454,27 @@ export function ProjectDetailsForm({
   )
 }
 
-/** Who signs one of the site's documents, and whether it goes out by itself. */
-function AgreementSection(props: {
-  id: string
-  title: string
-  value: AgreementSigner
-  onChange: (value: AgreementSigner) => void
-  signees: Signee[]
-}) {
-  const { value, onChange } = props
-  const signee = props.signees.find((s) => s.email === value.signeeEmail)
+/** A part of a card under a line, with its own heading. */
+function CardPart({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <AccountSection titleOutside id={props.id} title={props.title}>
-      <SelectField
-        label="Authorized Signee"
-        options={props.signees.map((s) => ({ value: s.email, label: s.name }))}
-        value={signee?.email ?? ''}
-        onChange={(signeeEmail) => onChange({ ...value, signeeEmail })}
-        helperText={
-          signee
-            ? [signee.email, signee.title].filter(Boolean).join(' · ')
-            : "Pick one of the account's contacts."
-        }
-      />
-      <FormControlLabel
-        label="Auto Send Document"
-        control={
-          <Checkbox
-            checked={value.autoSend}
-            onChange={(event) => onChange({ ...value, autoSend: event.target.checked })}
-          />
-        }
-        sx={{ alignSelf: 'flex-start' }}
-      />
-    </AccountSection>
+    <Box
+      component="section"
+      aria-label={title}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5,
+        mt: 1.5,
+        pt: 2.5,
+        borderTop: 1,
+        borderColor: 'divider',
+      }}
+    >
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+        <Typography variant="h3">{title}</Typography>
+        {action}
+      </Box>
+      {children}
+    </Box>
   )
 }

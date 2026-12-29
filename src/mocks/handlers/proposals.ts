@@ -44,8 +44,8 @@ const answer = (record: ProposalRecord, status = 200) => {
   const saved: SavedProposal = {
     ...record,
     signers: {
-      agreement: details.installationAgreement.signeeEmail || email,
-      utilityPacket: details.utilityPacket.signeeEmail || email,
+      agreement: details.installationAgreement.signeeEmails[0] ?? email,
+      utilityPacket: details.utilityPacket.signeeEmails[0] ?? email,
     },
   }
   return HttpResponse.json(saved, { status })

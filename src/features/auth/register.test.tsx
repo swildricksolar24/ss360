@@ -57,7 +57,7 @@ describe('register for an account', () => {
       state: sampleRegistration.state,
       email: sampleRegistration.email,
     })
-    await userEvent.click(screen.getByRole('link', { name: 'Back to sign in' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Back to Sign In' }))
     expect(await screen.findByLabelText('Email')).toHaveValue(sampleRegistration.email)
   }, 20_000)
 

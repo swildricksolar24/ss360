@@ -85,8 +85,8 @@ export const DetailsFilledIn: Story = {
         installType: 'Concrete Tile',
         hasHoa: true,
         hoaCommunity: 'Juniper Flats (sample)',
-        installationAgreement: { signeeEmail: busiest.account.email, autoSend: true },
-        utilityPacket: { signeeEmail: busiest.account.email, autoSend: false },
+        installationAgreement: { signeeEmails: [busiest.account.email], autoSend: true },
+        utilityPacket: { signeeEmails: [busiest.account.email], autoSend: false },
       }),
   },
 }

@@ -88,7 +88,7 @@ export function ToolButton({
   dot?: boolean
   compact: boolean
   onClick: (event: MouseEvent<HTMLElement>) => void
-  /** With a marker: the ×, and what it is called, e.g. "Clear filters". */
+  /** With a marker: the ×, and what it is called, e.g. "Clear Filters". */
   onClear?: () => void
   clearLabel?: string
   id?: string
@@ -262,7 +262,7 @@ export function FilterTool<T>({ label, filters, rows, state, onChange, compact }
         compact={compact}
         onClick={(e) => setAnchor(e.currentTarget)}
         onClear={() => onChange(noFilters)}
-        clearLabel="Clear filters"
+        clearLabel="Clear Filters"
         aria-haspopup="dialog"
         aria-expanded={anchor !== null}
       />
@@ -409,7 +409,7 @@ export function SortTool({ label, columns, sort, initial, onChange, compact }: S
         compact={compact}
         onClick={(e) => setAnchor(e.currentTarget)}
         onClear={() => onChange(initial)}
-        clearLabel="Reset sort"
+        clearLabel="Reset Sort"
         aria-haspopup="dialog"
         aria-expanded={anchor !== null}
       />

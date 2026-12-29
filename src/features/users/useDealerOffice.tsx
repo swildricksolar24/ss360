@@ -55,7 +55,7 @@ export function useDealerOffice(): { office: DealerOffice; windows: ReactNode } 
         {open?.what === 'reset' && dealer && (
           <ConfirmDialog
             title="Send a password reset link?"
-            confirmLabel="Send link"
+            confirmLabel="Send Link"
             failedMessage="Couldn't send the link. Check your connection and try again."
             onConfirm={async () => {
               await reset.mutateAsync(dealer.email)

@@ -48,7 +48,7 @@ describe("a dealer's Requests", () => {
     const inside = within(panel)
     expect(await inside.findByRole('heading', { name: 'Request Form' })).toBeInTheDocument()
     expect(inside.queryByRole('heading', { name: 'Dealer Information' })).not.toBeInTheDocument()
-    expect(inside.getByRole('link', { name: 'Open site' })).toHaveAttribute(
+    expect(inside.getByRole('link', { name: 'Open Site' })).toHaveAttribute(
       'href',
       expect.stringMatching(/^\/accounts\/C\d+\/details\?site=/),
     )

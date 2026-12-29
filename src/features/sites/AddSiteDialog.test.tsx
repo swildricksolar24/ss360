@@ -68,6 +68,10 @@ describe('Add New Site', () => {
       usagePeriod: 'Monthly',
       energyBill: null,
       usageKwh: null,
+      autoSelectUtility: true,
+      autoCalculate: true,
+      desiredOffset: 100,
+      demandKw: null,
     })
   })
 
@@ -103,17 +107,27 @@ describe('Add New Site', () => {
     expect(list(/^Rate Plan/)).not.toHaveTextContent('Fixed (R-1)')
   })
 
-  it('estimates usage from the bill until usage is typed', async () => {
+  it('fills in the bill and the kWh from each other with Auto Calculate, as the Details cards do', async () => {
     open()
     await fillAddress()
     await waitFor(() => expect(list(/^Utility/)).toHaveTextContent('Salt River Project'))
     await fill(/^Energy Bill/, '130')
     expect(box(/^Usage/)).toHaveValue('1000')
-    expect(box(/^Usage/)).toHaveAccessibleDescription(/Estimated from the bill/)
     await userEvent.clear(box(/^Usage/))
-    expect(box(/^Usage/)).toHaveValue('')
     await fill(/^Usage/, '1,240')
+    expect(box(/^Energy Bill/)).toHaveValue('161.20')
+    // Off, each is typed on its own.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Auto Calculate usage' }))
+    await userEvent.clear(box(/^Energy Bill/))
+    await fill(/^Energy Bill/, '90')
     expect(box(/^Usage/)).toHaveValue('1,240')
+    // Auto Select is there too, and picking a utility turns it off.
+    const auto = screen.getByRole('checkbox', { name: 'Auto Select Utility Company' })
+    expect(auto).toBeChecked()
+    await pick(/^Utility/, 'Arizona Public Service Co')
+    expect(auto).not.toBeChecked()
+    await userEvent.click(auto)
+    expect(list(/^Utility/)).toHaveTextContent('Salt River Project')
   })
 
   it('says when utilities cannot be found, and looks again on submit', async () => {
@@ -151,8 +165,8 @@ describe('Add New Site', () => {
     expect(router.state.location.search).toBe(`?site=${added}`)
     expect(screen.getByText('410 Palo Verde Ln Unit 4 added.')).toBeInTheDocument()
     await waitFor(() => expect(siteSwitch()).toHaveAccessibleName(/410 Palo Verde Ln/))
-    // Both sites, See All Sites and Add Site.
-    expect(await openSiteSwitch()).toHaveLength(4)
+    // Both sites, See All Sites, Add Site and Delete Site.
+    expect(await openSiteSwitch()).toHaveLength(5)
     await userEvent.keyboard('{Escape}')
     expect(siteSwitch()).toHaveAccessibleName(new RegExp(added))
     const card = within(await screen.findByRole('region', { name: 'Address' }))
@@ -162,7 +176,6 @@ describe('Add New Site', () => {
     expect(card.getByRole('textbox', { name: /^Unit #/ })).toHaveValue('4')
     expect(card.getByRole('textbox', { name: /^City/ })).toHaveValue('Tempe')
     expect(card.getByRole('textbox', { name: /^Zip/ })).toHaveValue('85282')
-    expect(screen.getByRole('textbox', { name: /^Usage/ })).toHaveAccessibleDescription('12,000 kWh a year')
     await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(`Site ${added} added`)
   })

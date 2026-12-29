@@ -215,7 +215,7 @@ export function RegisteredView({ companyName, email }: Pick<Registration, 'compa
           size="large"
           fullWidth
         >
-          Back to sign in
+          Back to Sign In
         </Button>
       </AuthCard>
       <PrototypeNote>Prototype only: nothing was sent or saved.</PrototypeNote>

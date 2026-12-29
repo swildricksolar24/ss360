@@ -81,7 +81,7 @@ export function TransferDialog({ accounts, users, onConfirm, onClose }: Transfer
             severity="error"
             action={
               <Button color="inherit" onClick={() => void users.refetch()}>
-                Try again
+                Try Again
               </Button>
             }
           >
@@ -174,7 +174,7 @@ export function TransferDialog({ accounts, users, onConfirm, onClose }: Transfer
           Cancel
         </Button>
         <Button variant="contained" onClick={() => void confirm()} loading={saving} disabled={!users.data}>
-          {state === 'failed' ? 'Try again' : 'Transfer'}
+          {state === 'failed' ? 'Try Again' : 'Transfer'}
         </Button>
       </DialogActions>
     </Dialog>

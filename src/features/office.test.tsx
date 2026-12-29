@@ -32,7 +32,7 @@ describe('who is signed in', () => {
       expect(screen.getByRole('menuitem', { name: new RegExp(name) })).toHaveTextContent(role)
     await userEvent.click(screen.getByRole('menuitem', { name: /Olive Porter/ }))
     expect(await screen.findByLabelText('Email')).toHaveValue('olive.porter@example.com')
-    await press('Sign in')
+    await press('Sign In')
     expect(await screen.findByRole('button', { name: /Orders Pending Review/ })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(signedInUser().role).toBe('Order Processor Admin')
@@ -324,7 +324,7 @@ describe('Users, for the office', () => {
     renderRoute('/users')
     await fromMenu('Ivy Calder', 'Reset Password')
     await userEvent.click(
-      within(await dialog(/password reset link/)).getByRole('button', { name: 'Send link' }),
+      within(await dialog(/password reset link/)).getByRole('button', { name: 'Send Link' }),
     )
     expect(await screen.findByText(/Password reset link sent to/)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())

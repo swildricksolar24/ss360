@@ -206,7 +206,7 @@ describe('edit user', () => {
     return {
       ...form,
       path,
-      save: () => userEvent.click(form.getByRole('button', { name: 'Save changes' })),
+      save: () => userEvent.click(form.getByRole('button', { name: 'Save Changes' })),
       retype: async (label: RegExp, text: string) => {
         await userEvent.clear(form.getByRole('textbox', { name: label }))
         await userEvent.click(form.getByRole('textbox', { name: label }))
@@ -298,7 +298,7 @@ describe('edit user', () => {
     renderRoute('/settings/users')
     const form = await openUser(consultant.name)
     await form.act('Reset Password')
-    await userEvent.click(await screen.findByRole('button', { name: 'Send link' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Send Link' }))
     expect(await screen.findByText(`Password reset link sent to ${consultant.email}.`)).toBeInTheDocument()
   })
 

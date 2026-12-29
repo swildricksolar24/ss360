@@ -46,7 +46,7 @@ export function QueryState<T>({ query, label, children }: QueryStateProps<T>) {
         severity="error"
         action={
           <Button color="inherit" onClick={() => void query.refetch()}>
-            Try again
+            Try Again
           </Button>
         }
       >

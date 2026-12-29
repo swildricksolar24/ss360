@@ -82,7 +82,7 @@ export function AccountStatusDialog({ accounts, status, onConfirm, onClose }: Ac
           Cancel
         </Button>
         <Button variant="contained" onClick={() => void confirm()} loading={saving}>
-          {state === 'failed' ? 'Try again' : verb}
+          {state === 'failed' ? 'Try Again' : verb}
         </Button>
       </DialogActions>
     </Dialog>

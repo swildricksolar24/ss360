@@ -45,7 +45,7 @@ export function BrandingForm({ branding, standard, onSave }: BrandingFormProps) 
       <FormSection title="Logo">
         <ImageField
           label="Proposal Logo"
-          uploadLabel="Upload logo"
+          uploadLabel="Upload Logo"
           shape="wide"
           value={values.logo}
           onChange={(logo) => set({ logo })}
@@ -182,7 +182,7 @@ function ColorPicker({ label, value, onChange }: PickerProps) {
           sx={{ maxWidth: size.colorField }}
         />
         <Button variant="outlined" onClick={add} sx={{ mt: { xs: 0, sm: 3.5 } }}>
-          Add color
+          Add Color
         </Button>
       </Box>
     </TilePicker>

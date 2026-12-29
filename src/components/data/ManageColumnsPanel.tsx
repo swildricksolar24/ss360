@@ -237,7 +237,7 @@ function PanelBody({
       </Box>
       <Box sx={{ display: 'flex', gap: 1, p: 2, borderTop: 1, borderColor: 'divider' }}>
         <Button color="info" onClick={() => setDraft(defaults)} sx={{ mr: 'auto', px: 1 }}>
-          Reset to default
+          Reset to Default
         </Button>
         <Button variant="outlined" onClick={onClose}>
           Cancel

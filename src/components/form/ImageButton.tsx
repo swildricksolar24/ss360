@@ -5,7 +5,7 @@ import type { ChangeEvent } from 'react'
 import { focusRing, visuallyHiddenSx } from './fieldLayout'
 
 export interface ImageButtonProps {
-  /** Names the button and its file input, e.g. "Upload logo". */
+  /** Names the button and its file input, e.g. "Upload Logo". */
   label: string
   maxKb: number
   /** Gets the picture as a data URL. Prototype only: it is never uploaded anywhere. */

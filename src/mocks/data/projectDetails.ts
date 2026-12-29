@@ -22,12 +22,13 @@ export function areaChoices(state: string, city: string): AreaChoices {
 }
 
 /** Nobody picked yet. The live form starts with Auto Send on. */
-const noAgreement = { signeeEmail: '', autoSend: true }
+const noAgreement = { signeeEmails: [], autoSend: true }
 const unanswered = {
   ahj: '',
   // The live form starts with both on.
   autoSelectAhj: true,
   autoSelectUtility: true,
+  autoCalculate: true,
   monthlyUsage: [],
   desiredOffset: null,
   demandKw: null,
@@ -72,6 +73,7 @@ export function detailsFromSite(site: Site): ProjectDetails {
 export function detailsFromNewSite(added: NewSite): ProjectDetails {
   const { type, companyName, siteName, address, unit, city, state, zip, county } = added
   const { utility, ratePlan, usagePeriod, energyBill, usageKwh } = added
+  const { autoSelectUtility, autoCalculate, desiredOffset, demandKw } = added
   return {
     ...unanswered,
     type,
@@ -88,6 +90,10 @@ export function detailsFromNewSite(added: NewSite): ProjectDetails {
     usagePeriod,
     energyBill,
     usageKwh,
+    autoSelectUtility,
+    autoCalculate,
+    desiredOffset,
+    demandKw,
     // Add Site doesn't ask, so a new site starts with the most common panel.
     mainService: { serviceRating: 200, mainBreaker: 200, busbarRating: 200 },
   }

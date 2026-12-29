@@ -7,9 +7,9 @@ const meta = {
   component: FormActions,
   parameters: { layout: 'fullscreen' },
   args: {
-    primaryLabel: 'Submit request',
+    primaryLabel: 'Submit Request',
     onPrimary: fn(),
-    secondaryLabel: 'Save draft',
+    secondaryLabel: 'Save Draft',
     onSecondary: fn(),
     cancelLabel: 'Cancel',
     onCancel: fn(),
@@ -22,7 +22,7 @@ type Story = StoryObj<typeof meta>
 
 export const AllActions: Story = {
   play: async ({ args, canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Submit request' }))
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Submit Request' }))
     await expect(args.onPrimary).toHaveBeenCalled()
   },
 }

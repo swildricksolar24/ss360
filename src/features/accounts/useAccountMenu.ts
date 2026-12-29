@@ -77,6 +77,8 @@ export interface AccountSiteSwitch {
   needsYou: (siteNumber: string) => boolean
   /** A DRM can't add sites. */
   canAdd: boolean
+  /** Nor delete them. */
+  canDelete: boolean
 }
 
 export interface AccountMenuData {
@@ -178,6 +180,7 @@ export function accountSiteSwitch(
     listPath: several ? accountPath(accountNumber, 'sites', siteOnScreen(whole, site)) : undefined,
     needsYou: (siteNumber) => siteNeedsYou(whole, siteNumber),
     canAdd: role !== 'DRM',
+    canDelete: role !== 'DRM',
   }
 }
 

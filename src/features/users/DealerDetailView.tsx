@@ -81,7 +81,7 @@ export function DealerDetailView({ detail: { dealer, company }, office }: Dealer
           ['Company', dealer.company],
         ]}
         backTo="/users"
-        backLabel="Back to list"
+        backLabel="Back to List"
       >
         <Button
           variant="contained"

@@ -35,7 +35,7 @@ describe('profile menu', () => {
     const { router } = renderRoute('/login')
     await userEvent.type(screen.getByLabelText('Email'), 'pat@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'secret')
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sign In' }))
     await userEvent.click(await screen.findByRole('link', { name: 'Orders' }))
     // No name to show, so the card and the menu both show the email.
     expect(screen.getByRole('button', { name: 'Your profile' })).toHaveTextContent('pat@example.com')

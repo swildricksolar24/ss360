@@ -89,7 +89,7 @@ export function FormStandardExample({ onSubmit, initialFiles = [] }: FormStandar
       overline="Design request"
       title="New design request"
       onSubmit={handleSubmit}
-      actions={<FormActions primaryLabel="Submit request" secondaryLabel="Save draft" cancelLabel="Cancel" />}
+      actions={<FormActions primaryLabel="Submit Request" secondaryLabel="Save Draft" cancelLabel="Cancel" />}
     >
       <FormSection title="Customer" description="Who the system is for. Use the name on the utility bill.">
         <FieldGrid>

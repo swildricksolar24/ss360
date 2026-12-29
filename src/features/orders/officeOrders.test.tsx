@@ -227,7 +227,7 @@ describe('an order, for the office', () => {
     await userEvent.click(within(await dialog('Cancel Order')).getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByText('This order was canceled')).toBeInTheDocument()
     expect(now(order).orderStatus).toBe('Canceled')
-    for (const name of ['Assign to', 'Cancel', 'Hold'])
+    for (const name of ['Assign To', 'Cancel', 'Hold'])
       expect((await footer()).getByRole('button', { name })).toBeDisabled()
     expect(screen.getAllByRole('radio').every((r) => r.matches(':disabled'))).toBe(true)
   })

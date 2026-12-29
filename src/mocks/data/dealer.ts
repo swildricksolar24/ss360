@@ -826,6 +826,7 @@ export function accountDetail(
       name,
       email: emailFor(name),
       phone: `(602) 555-01${String(50 + i).padStart(2, '0')}`,
+      title: i === 0 ? 'Co-owner' : null,
       modified: daysAgo(age + 20 + i),
     }
   })

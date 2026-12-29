@@ -58,7 +58,7 @@ export function ConfirmDialog({
           {closeLabel}
         </Button>
         <Button variant="contained" onClick={() => void confirm()} loading={busy}>
-          {state === 'failed' ? 'Try again' : confirmLabel}
+          {state === 'failed' ? 'Try Again' : confirmLabel}
         </Button>
       </DialogActions>
     </Dialog>

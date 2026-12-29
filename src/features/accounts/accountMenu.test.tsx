@@ -59,7 +59,8 @@ describe('Account menu', () => {
     renderRoute(`/accounts/${several.accountNumber}/details?site=${second.siteNumber}`)
     await screen.findByRole('form', { name: 'Project Details' })
     expect(accountLink('Address')).toHaveAccessibleName(/^Address, (complete|partly filled, \d+ of \d+)$/)
-    expect(accountLink('Utility Packet')).toHaveAccessibleName('Utility Packet, not started')
+    // The account holder signs until someone else is picked, and one signee is all it needs.
+    expect(accountLink('Utility Packet')).toHaveAccessibleName('Utility Packet, complete')
     expect(accountLink('Main Service')).toHaveAccessibleName(/^Main Service, /)
     // Contacts and referrals are counted, with no circle.
     const contacts = accountDetail(several.accountNumber)!.contacts.length

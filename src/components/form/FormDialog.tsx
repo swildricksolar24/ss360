@@ -34,7 +34,7 @@ export interface FormDialogProps {
   onClose: () => void
   /** Something has been filled in, so closing asks first. */
   dirty?: boolean
-  /** From useFormSending. Shows a spinner while sending, and an error with "Try again" if it fails. */
+  /** From useFormSending. Shows a spinner while sending, and an error with "Try Again" if it fails. */
   state?: SendingState
   /** Shown above the buttons when sending fails. */
   failedMessage?: string
@@ -214,7 +214,7 @@ export function FormDialog({
           </Box>
           <FormActions
             // With two ways to send, "Try again" wouldn't say which one.
-            primaryLabel={state === 'failed' && !secondary ? 'Try again' : submitLabel}
+            primaryLabel={state === 'failed' && !secondary ? 'Try Again' : submitLabel}
             secondaryLabel={secondary?.label}
             onSecondary={secondary && (() => sendWith(secondary.onSubmit))}
             busy={busy}
@@ -240,7 +240,7 @@ export function FormDialog({
         </DialogContent>
         <DialogActions>
           <Button variant="outlined" onClick={() => setDiscarding(false)}>
-            Keep editing
+            Keep Editing
           </Button>
           <Button
             variant="contained"

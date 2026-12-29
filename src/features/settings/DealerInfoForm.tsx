@@ -77,7 +77,7 @@ export function DealerInfoForm({ info, onSave }: DealerInfoFormProps) {
         <FieldGrid columns={2}>
           <ImageField
             label="Profile Image"
-            uploadLabel="Upload image"
+            uploadLabel="Upload Image"
             shape="round"
             value={values.photo}
             onChange={(photo) => set('photo', photo)}

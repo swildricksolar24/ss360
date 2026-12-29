@@ -52,6 +52,32 @@ let newAccounts: Account[] = []
 /** By account number: what was added to its tabs. */
 type Additions = Pick<AccountDetail, 'files' | 'notes' | 'activity' | 'contacts' | 'referrals'>
 const additions = new Map<string, Additions>()
+/** By account, tab and id: a record changed on its side panel, or null once deleted. */
+const recordChanges = new Map<string, Record<string, unknown> | null>()
+const recordKey = (accountNumber: string, tab: string, id: string) => `${accountNumber}/${tab}/${id}`
+/** A tab's records as they are now: changes made, deleted ones left out. */
+function asChanged<T extends { id: string }>(accountNumber: string, tab: keyof Additions, records: T[]) {
+  return records.flatMap((r) => {
+    const key = recordKey(accountNumber, tab, r.id)
+    if (!recordChanges.has(key)) return [r]
+    const change = recordChanges.get(key)
+    return change ? [{ ...r, ...change }] : []
+  })
+}
+/** The tabs whose records can be changed or deleted, and what can be changed on each. */
+const editable: Partial<Record<keyof Additions, string[]>> = {
+  files: [],
+  notes: ['note', 'pinned'],
+  contacts: ['name', 'email', 'phone', 'title'],
+  referrals: [],
+}
+const recordName: Record<keyof Additions, string> = {
+  files: 'File',
+  notes: 'Note',
+  activity: 'Activity',
+  contacts: 'Contact',
+  referrals: 'Referral',
+}
 let newSites: Site[] = []
 let newUsers: PortalUser[] = []
 const userChanges = new Map<string, Partial<PortalUser>>()
@@ -112,7 +138,18 @@ function chosenSites(siteNumbers: string[]) {
   })
   return found.length === siteNumbers.length ? found : undefined
 }
-export const detailsOf = (site: Site) => savedDetails.get(site.siteNumber) ?? detailsFromSite(site)
+/** A site's details. Nobody picked to sign: the account holder signs both, as on live. */
+export function detailsOf(site: Site): ProjectDetails {
+  const details = savedDetails.get(site.siteNumber) ?? detailsFromSite(site)
+  const holder = every.accounts.concat(newAccounts).find((a) => a.accountNumber === site.accountNumber)?.email
+  const signer = (a: ProjectDetails['utilityPacket']) =>
+    a.signeeEmails.length || !holder ? a : { ...a, signeeEmails: [holder] }
+  return {
+    ...details,
+    installationAgreement: signer(details.installationAgreement),
+    utilityPacket: signer(details.utilityPacket),
+  }
+}
 
 const proposalsOf = (accountNumber: string) =>
   currentProposals().filter((p) => p.accountNumber === accountNumber)
@@ -175,6 +212,7 @@ function changeAccounts(accountNumbers: string[], change: Partial<Account>) {
 export function resetSampleChanges() {
   accountChanges.clear()
   additions.clear()
+  recordChanges.clear()
   newAccounts = []
   resetProposals()
   resetDesignRequests()
@@ -216,10 +254,11 @@ const addition = <T>(path: string, save: (accountNumber: string, added: T, now: 
   })
 
 /** What the Contacts and Referrals tables show about someone. */
-const listed = ({ name, email, phones }: NewPerson, modified: string) => ({
+const listed = ({ name, email, phones, title }: NewPerson, modified: string) => ({
   name,
   email,
   phone: phones.find((p) => p.primary)?.number ?? '',
+  title,
   modified,
 })
 
@@ -362,11 +401,11 @@ export const dealerHandlers = [
           sites: sitesOf(detail.account.accountNumber),
           proposals: proposalsOf(detail.account.accountNumber),
           orders: ordersOf(detail.account.accountNumber),
-          files: [...detail.files, ...more.files].filter(isKept),
-          notes: [...detail.notes, ...more.notes].filter(isKept),
+          files: asChanged(accountNumber, 'files', [...detail.files, ...more.files].filter(isKept)),
+          notes: asChanged(accountNumber, 'notes', [...detail.notes, ...more.notes].filter(isKept)),
           activity: [...detail.activity, ...more.activity],
-          contacts: [...detail.contacts, ...more.contacts],
-          referrals: [...detail.referrals, ...more.referrals],
+          contacts: asChanged(accountNumber, 'contacts', [...detail.contacts, ...more.contacts]),
+          referrals: asChanged(accountNumber, 'referrals', [...detail.referrals, ...more.referrals]),
         })
       : new HttpResponse(null, { status: 404 })
   }),
@@ -399,6 +438,43 @@ export const dealerHandlers = [
   addition<NewReferral>('referrals', (accountNumber, referral, now) => {
     add(accountNumber, 'referrals', { ...listed(referral, now), relation: referral.relation, type: null })
     return `Referral ${referral.name} added`
+  }),
+  // A file, note, contact or referral changed or deleted from its side panel.
+  http.put('/api/accounts/:accountNumber/:tab/:id', async ({ params, request }) => {
+    const account = findAccount(params.accountNumber)
+    const tab = String(params.tab) as keyof Additions
+    const fields = editable[tab]
+    if (!account || !fields?.length) return new HttpResponse(null, { status: 404 })
+    const sent = (await request.json()) as Record<string, unknown>
+    const change = Object.fromEntries(fields.filter((f) => f in sent).map((f) => [f, sent[f]]))
+    const key = recordKey(account.accountNumber, tab, String(params.id))
+    const now = new Date().toISOString()
+    const stamp = tab === 'notes' ? { modifiedOn: now } : { modified: now }
+    recordChanges.set(key, { ...recordChanges.get(key), ...change, ...stamp })
+    addActivity(account, `${recordName[tab]} changed`)
+    return new HttpResponse(null, { status: 204 })
+  }),
+  // Before the route for files, notes and the like, which would also match.
+  // From the account page: never a site with an order or an accepted proposal (mark it Lost instead).
+  http.delete('/api/accounts/:accountNumber/sites/:siteNumber', ({ params }) => {
+    if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
+    const account = findAccount(params.accountNumber)
+    const site = sitesOf(String(params.accountNumber)).find((s) => s.siteNumber === params.siteNumber)
+    if (!account || !site) return new HttpResponse(null, { status: 404 })
+    const theirs = currentProposals().filter((p) => p.siteNumber === site.siteNumber)
+    if (theirs.some((p) => p.orderStatus || p.status === 'Accepted'))
+      return new HttpResponse(null, { status: 409 })
+    deleteSite(site.siteNumber)
+    addActivity(account, `Site ${site.siteNumber} deleted`, null)
+    return new HttpResponse(null, { status: 204 })
+  }),
+  http.delete('/api/accounts/:accountNumber/:tab/:id', ({ params }) => {
+    const account = findAccount(params.accountNumber)
+    const tab = String(params.tab) as keyof Additions
+    if (!account || !editable[tab]) return new HttpResponse(null, { status: 404 })
+    recordChanges.set(recordKey(account.accountNumber, tab, String(params.id)), null)
+    addActivity(account, `${recordName[tab]} deleted`)
+    return new HttpResponse(null, { status: 204 })
   }),
   http.post('/api/accounts/:accountNumber/sites', async ({ params, request }) => {
     if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
@@ -449,7 +525,7 @@ export const dealerHandlers = [
     if (!chosen) return new HttpResponse(null, { status: 404 })
     for (const { site, account } of chosen) {
       deleteSite(site.siteNumber)
-      addActivity(account, `Site ${site.siteNumber} deleted`)
+      addActivity(account, `Site ${site.siteNumber} deleted`, null)
     }
     return new HttpResponse(null, { status: 204 })
   }),

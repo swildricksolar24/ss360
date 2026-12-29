@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { server } from '../../mocks/node'
 import { renderRoute } from '../../test/renderRoute'
 
-const saveButton = () => screen.getByRole('button', { name: 'Save changes' })
+const saveButton = () => screen.getByRole('button', { name: 'Save Changes' })
 const field = (name: RegExp) => screen.getByRole('textbox', { name })
 async function retype(name: RegExp, text: string) {
   await userEvent.clear(field(name))
@@ -94,7 +94,7 @@ describe('dealer information', () => {
   it('takes a JPG or PNG up to 500 KB as the picture', async () => {
     renderRoute('/settings/dealer')
     await screen.findByRole('form', { name: 'Dealer Information' })
-    const input = screen.getByLabelText('Upload image', { selector: 'input' })
+    const input = screen.getByLabelText('Upload Image', { selector: 'input' })
     const user = userEvent.setup({ applyAccept: false })
     await user.upload(input, picture('me.gif', 'image/gif'))
     expect(await screen.findByText('Pick a JPG or PNG picture')).toBeInTheDocument()
@@ -115,7 +115,7 @@ describe('dealer information', () => {
     expect(await screen.findByText(/Couldn't save the settings/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'System' }))
     const dialog = await screen.findByRole('dialog')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Keep Editing' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(router.state.location.pathname).toBe('/settings/dealer')
     expect(field(/^Name in Proposal/)).toHaveValue('Sample Solar')
@@ -154,7 +154,7 @@ describe('system settings', () => {
     renderRoute('/settings/system')
     await screen.findByRole('form', { name: 'System' })
     expect(field(/^System \(%\)/)).toHaveValue('12.5')
-    await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to Default' }))
     expect(field(/^System \(%\)/)).toHaveValue('10')
     expect(sent).toBe(0)
     await userEvent.click(saveButton())

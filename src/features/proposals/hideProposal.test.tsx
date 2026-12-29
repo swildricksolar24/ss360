@@ -14,7 +14,7 @@ const [open] = sent
 const accepted = proposals.find((p) => p.status === 'Accepted')!
 const link = (number: string) => screen.queryByRole('link', { name: number })
 const press = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }))
-const clearFilters = () => press('Clear filters')
+const clearFilters = () => press('Clear Filters')
 const hide = (...proposalNumbers: string[]) =>
   fetch('/api/proposals/hidden', { method: 'POST', body: JSON.stringify({ proposalNumbers, hidden: true }) })
 /** Ticks those proposals, searching for each, then clears the search. */

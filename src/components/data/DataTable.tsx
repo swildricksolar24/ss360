@@ -23,6 +23,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { flushSync } from 'react-dom'
 import { downloadCsv, toCsv, type CsvValue } from '../../lib/csv'
 import { downloadExcel, type ExcelFormat } from '../../lib/excel'
+import { formatNumber } from '../../lib/format'
 import { motion, size, textStyle } from '../../theme'
 import { visuallyHiddenSx } from '../form/fieldLayout'
 import { ManageColumnsPanel } from './ManageColumnsPanel'
@@ -93,10 +94,16 @@ export interface DataTableProps<T> {
    */
   fillHeight?: boolean
   /**
-   * A click anywhere on a row opens its record: the row's first link, e.g. the account number. Its
-   * buttons, checkbox and other links still do their own thing; the keyboard uses the link itself.
+   * A click anywhere on a row opens its record: the row's first link, e.g. the account number, or a
+   * `<TableButton opensRow>` that opens it on the page. Its other buttons, checkbox and links still do
+   * their own thing; the keyboard uses the link or button itself.
    */
   rowOpensLink?: boolean
+  /**
+   * Shows only this many rows (after search, filters and sort), with "Show all (n)" under them in
+   * place of paging. For tables that share a page with others.
+   */
+  preview?: number
   /** A checkbox at the top of the checkbox column that checks every row the search and filters show. */
   selectAll?: boolean
   initialSort?: { columnId: string; direction: SortDirection }
@@ -261,6 +268,7 @@ export function DataTable<T>({
   toolbarEnd,
   fillHeight = false,
   rowOpensLink = false,
+  preview,
   selectAll = false,
   initialSort,
   pinned,
@@ -287,6 +295,7 @@ export function DataTable<T>({
   const [sort, setSort] = useState(initialSort ?? null)
   const [page, setPage] = useState(0)
   const [chosenPageSize, setPageSize] = useState(pageSizes[0])
+  const [showingAll, setShowingAll] = useState(false)
   // Kept by id, so rows stay checked through sorting, paging, searching and filtering.
   const [ownSelected, setOwnSelected] = useState<ReadonlySet<string>>(new Set())
   const selected = givenSelected ?? ownSelected
@@ -327,7 +336,9 @@ export function DataTable<T>({
   const [downloaded, setDownloaded] = useState<string | null>(null)
   const [scrolled, setScrolled] = useState(false)
   const printing = usePrinting(printAllRows)
-  const pageSize = paging && !printing ? chosenPageSize : Math.max(rows.length, 1)
+  const previewing = preview !== undefined && !showingAll && !printing
+  const pages = paging && preview === undefined
+  const pageSize = previewing ? preview : pages && !printing ? chosenPageSize : Math.max(rows.length, 1)
   const above = tools === 'above'
   // Where focus goes back to after an action from the bar over checked rows, which leaves with them.
   const selectAllRef = useRef<HTMLInputElement>(null)
@@ -403,7 +414,10 @@ export function DataTable<T>({
       return
     // Selecting text to copy it isn't a click to open.
     if (window.getSelection()?.toString()) return
-    event.currentTarget.querySelector<HTMLAnchorElement>('a[href]')?.click()
+    const row = event.currentTarget
+    ;(
+      row.querySelector<HTMLElement>('[data-opens-row]') ?? row.querySelector<HTMLElement>('a[href]')
+    )?.click()
   }
 
   /** The checked rows, or every row that matches the search and filters when none are checked. */
@@ -615,7 +629,7 @@ export function DataTable<T>({
         </Typography>
       )}
       <Button size="small" color="info" onClick={() => setSelected(new Set())} sx={{ ml: 'auto' }}>
-        Clear selection
+        Clear Selection
       </Button>
     </Box>
   )
@@ -917,12 +931,22 @@ export function DataTable<T>({
             </Typography>
             {selected.size > 0 && (
               <Button color="info" size="small" onClick={() => setSelected(new Set())}>
-                Clear selection
+                Clear Selection
               </Button>
             )}
           </>
         )}
-        {paging && (
+        {preview !== undefined && visible.length > preview && (
+          <Button
+            color="info"
+            size="small"
+            sx={{ ml: 'auto', mr: 1, my: 1 }}
+            onClick={() => setShowingAll(!showingAll)}
+          >
+            {showingAll ? 'Show Fewer' : `Show All (${formatNumber(visible.length)})`}
+          </Button>
+        )}
+        {pages && (
           <TablePagination
             component="div"
             sx={{

@@ -133,6 +133,6 @@ describe("the Sites list's actions", () => {
     const window = await dialog('Delete this site?')
     await userEvent.click(window.getByRole('button', { name: 'Delete' }))
     expect(await window.findByText(/Couldn't delete the site/)).toBeInTheDocument()
-    expect(window.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+    expect(window.getByRole('button', { name: 'Try Again' })).toBeInTheDocument()
   })
 })

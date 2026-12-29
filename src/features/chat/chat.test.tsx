@@ -83,7 +83,7 @@ describe('Chat', () => {
     await openChat()
     await userEvent.type(box(), 'Hello{Enter}')
     expect(await screen.findByText('Not sent')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Try Again' }))
     expect(await within(screen.getByRole('log')).findByText(/^(Sent|Seen by 2)/)).toBeInTheDocument()
     expect(within(screen.getByRole('log')).getAllByText('Hello')).toHaveLength(1)
   })

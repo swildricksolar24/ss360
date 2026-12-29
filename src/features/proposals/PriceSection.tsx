@@ -93,7 +93,7 @@ export function PriceSection(props: PriceSectionProps) {
               onClick={() => onShowCommission(!commissionShown)}
               sx={{ alignSelf: 'flex-start' }}
             >
-              {commissionShown ? 'Hide commission' : 'Show commission'}
+              {commissionShown ? 'Hide Commission' : 'Show Commission'}
             </Button>
           )}
         </Group>

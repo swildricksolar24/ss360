@@ -59,7 +59,7 @@ describe('Site Survey Request', () => {
     const { onClose } = open()
     await userEvent.type(note(), 'Hi')
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep Editing' }))
     await waitFor(() => expect(screen.queryByText('Discard this form?')).not.toBeInTheDocument())
     expect(onClose).not.toHaveBeenCalled()
     await userEvent.clear(note())
@@ -72,7 +72,7 @@ describe('Site Survey Request', () => {
     await userEvent.type(note(), 'Hi')
     await submit()
     expect(await screen.findByText(/Couldn't send the request/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeEnabled()
     expect(note()).toHaveValue('Hi')
   })
 

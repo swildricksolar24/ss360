@@ -69,7 +69,7 @@ describe('Saved proposal', () => {
     const commission = within(table).getByRole('row', { name: /^Commission/ })
     expect(commission).toHaveTextContent('*****')
     // One switch for the whole page.
-    await userEvent.click(card('Plans').getByRole('button', { name: 'Show commission' }))
+    await userEvent.click(card('Plans').getByRole('button', { name: 'Show Commission' }))
     expect(commission).toHaveTextContent('$1,500.00')
     expect(card('Price').getByRole('row', { name: /^Extra Cost/ })).toHaveTextContent('$1,500.00')
     // Plan D is bought outright.
@@ -115,10 +115,10 @@ describe('Saved proposal', () => {
     expect(breakdown.arrays.reduce((sum, a) => sum + a.kwh, 0)).toBe(productionKwh)
     const total = () => card('Adders').getByRole('row', { name: /^Total/ })
     expect(total()).toHaveTextContent('$1,100.00')
-    await userEvent.click(button('Hide costs'))
+    await userEvent.click(button('Hide Costs'))
     expect(total()).toHaveTextContent('*****')
     expect(card('System').queryByText(/\$/)).not.toBeInTheDocument()
-    await userEvent.click(button('Show costs'))
+    await userEvent.click(button('Show Costs'))
     expect(total()).toHaveTextContent('$1,100.00')
   })
 
@@ -479,7 +479,7 @@ describe('Editing a proposal', () => {
     const { router } = renderRoute(`${pageOf(created)}/edit`)
     const name = await screen.findByRole('textbox', { name: /^Proposal Name/ })
     await userEvent.type(name, ' again')
-    await userEvent.click(button('Save proposal'))
+    await userEvent.click(button('Save Proposal'))
     await waitFor(() => expect(router.state.location.pathname).toBe(pageOf(created)), { timeout: 5000 })
     expect((await savedNow(created)).plans).toHaveLength(4)
   })
@@ -493,7 +493,7 @@ describe('Editing a proposal', () => {
     expect(qty).toHaveValue(String(created.panelQty))
     await userEvent.clear(qty)
     await userEvent.type(qty, '30')
-    await userEvent.click(button('Save proposal'))
+    await userEvent.click(button('Save Proposal'))
 
     await waitFor(() => expect(router.state.location.pathname).toBe(pageOf(created)), { timeout: 5000 })
     expect(await screen.findByText('Generate the plans')).toBeInTheDocument()
@@ -591,7 +591,7 @@ describe('The new layout', () => {
   it('keeps commission hidden until asked, and hides every cost on Hide Cost', async () => {
     await openNew(created)
     expect(region('Cost')).toHaveTextContent('COS per watt••••')
-    await userEvent.click(button('Show commission'))
+    await userEvent.click(button('Show Commission'))
     expect(region('Cost')).not.toHaveTextContent('••••')
     await userEvent.click(card('Cost').getByRole('button', { name: 'Hide Cost' }))
     expect(card('Cost').getAllByText('Hidden').length).toBeGreaterThan(0)

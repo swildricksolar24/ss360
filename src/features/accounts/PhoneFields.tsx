@@ -155,7 +155,7 @@ export function PhoneFields({
             }
             sx={{ alignSelf: 'flex-start' }}
           >
-            {inline ? 'Add Phone' : 'Add another phone'}
+            {inline ? 'Add Phone' : 'Add Another Phone'}
           </Button>
         )}
         {actions}

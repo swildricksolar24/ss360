@@ -33,7 +33,7 @@ describe('form standard', () => {
   it('shows errors under the fields instead of submitting', async () => {
     const onSubmit = renderForm()
     await userEvent.type(screen.getByRole('textbox', { name: 'Email' }), 'avery.quinn@')
-    await userEvent.click(screen.getByRole('button', { name: 'Submit request' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Submit Request' }))
     expect(screen.getByText('Enter a valid email, like name@company.com')).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveAccessibleDescription(
       'Enter a valid email, like name@company.com',
@@ -70,7 +70,7 @@ describe('form standard', () => {
     await userEvent.type(screen.getByRole('textbox', { name: 'Last name' }), 'Quinn')
     await userEvent.type(screen.getByRole('textbox', { name: 'Email' }), 'avery@example.com')
     await userEvent.click(screen.getByRole('radio', { name: 'Solar only' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Submit request' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Submit Request' }))
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({ firstName: 'Avery', proposalType: 'solar' }),
     )

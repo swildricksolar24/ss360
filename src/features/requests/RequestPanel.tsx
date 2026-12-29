@@ -80,7 +80,7 @@ export function RequestPanel({ requestNumber, query, onClose }: RequestPanelProp
               component={RouterLink}
               to={accountPath(detail.account.accountNumber, 'details', detail.site.siteNumber)}
             >
-              Open site
+              Open Site
             </Button>
             {detail.request.status === 'Completed' && detail.request.proposalNumber && (
               <Button
@@ -92,7 +92,7 @@ export function RequestPanel({ requestNumber, query, onClose }: RequestPanelProp
                   proposalNumber: detail.request.proposalNumber,
                 })}
               >
-                View proposal
+                View Proposal
               </Button>
             )}
           </Box>

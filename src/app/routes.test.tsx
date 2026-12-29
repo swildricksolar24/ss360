@@ -133,7 +133,7 @@ describe('left menu', () => {
 describe('login form', () => {
   it('offers password help and registration under the Sign in button', () => {
     renderRoute('/login')
-    const signIn = screen.getByRole('button', { name: 'Sign in' })
+    const signIn = screen.getByRole('button', { name: 'Sign In' })
     const forgot = screen.getByRole('link', { name: 'Forgot password?' })
     const register = screen.getByRole('link', { name: 'Register for an account' })
     expect(signIn.compareDocumentPosition(forgot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -142,7 +142,7 @@ describe('login form', () => {
 
   it('keeps Sign in off until both email and password are filled in', async () => {
     renderRoute('/login')
-    const signIn = screen.getByRole('button', { name: 'Sign in' })
+    const signIn = screen.getByRole('button', { name: 'Sign In' })
     expect(signIn).toBeDisabled()
     await userEvent.type(screen.getByLabelText('Email'), 'dealer@example.com')
     expect(signIn).toBeDisabled()
@@ -156,7 +156,7 @@ describe('login form', () => {
     renderRoute('/login')
     await userEvent.type(screen.getByLabelText('Email'), 'dealer')
     await userEvent.type(screen.getByLabelText('Password'), 'secret')
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sign In' }))
     expect(screen.getByText(/Enter a valid email/)).toBeInTheDocument()
   })
 
@@ -172,7 +172,7 @@ describe('login form', () => {
     const { router } = renderRoute('/login')
     await userEvent.type(screen.getByLabelText('Email'), 'dealer@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'secret')
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sign In' }))
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(
       await screen.findByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening)/ }),
@@ -189,9 +189,9 @@ describe('prototype helper', () => {
     expect(router.state.location.pathname).toBe('/login')
     expect(await screen.findByLabelText('Email')).toHaveValue('dana.dealer@example.com')
     expect(screen.getByLabelText('Password')).not.toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Sign In' })).toHaveFocus()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Sign In' }))
     expect(router.state.location.pathname).toBe('/dashboard')
     expect(
       await screen.findByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening), Dana$/ }),

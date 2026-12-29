@@ -1,4 +1,5 @@
 import Add from '@mui/icons-material/Add'
+import DeleteOutlined from '@mui/icons-material/DeleteOutlined'
 import Check from '@mui/icons-material/Check'
 import ExpandMore from '@mui/icons-material/ExpandMore'
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted'
@@ -23,6 +24,8 @@ import type { AccountSiteSwitch } from './useAccountMenu'
 
 /** What the account page reads from the address's state to open the Add Site form. */
 export const addSiteRequest = 'add-site'
+/** And to ask about deleting the site on screen. */
+export const deleteSiteRequest = 'delete-site'
 
 const street = (address: string) => address.split(',')[0]
 const town = (address: string) => address.split(',').slice(1).join(',').trim()
@@ -38,7 +41,7 @@ export interface SiteSwitchProps {
  * most recently, See All Sites (on accounts with more than one) and Add Site.
  */
 export function SiteSwitch({ site, icon = false }: SiteSwitchProps) {
-  const { accountNumber, sites, current, pathFor, listPath, needsYou, canAdd } = site
+  const { accountNumber, sites, current, pathFor, listPath, needsYou, canAdd, canDelete } = site
   const shown = sites.find((s) => s.siteNumber === current)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const menuId = useId()
@@ -202,6 +205,25 @@ export function SiteSwitch({ site, icon = false }: SiteSwitchProps) {
               <Add fontSize="small" />
             </ListItemIcon>
             Add Site
+          </MenuItem>
+        )}
+        {canDelete && <Divider />}
+        {canDelete && (
+          // Last, apart, and in red: it can't be undone, and the window it opens asks with care.
+          <MenuItem
+            onClick={() => {
+              close()
+              void navigate(location.pathname + location.search, {
+                replace: true,
+                state: { request: deleteSiteRequest },
+              })
+            }}
+            sx={{ color: 'error.main' }}
+          >
+            <ListItemIcon sx={{ color: 'inherit' }}>
+              <DeleteOutlined fontSize="small" />
+            </ListItemIcon>
+            Delete Site
           </MenuItem>
         )}
       </Menu>

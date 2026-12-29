@@ -181,7 +181,7 @@ export function AssignOrderDialog({
             disabled={!pickedId}
             onClick={() => void assign(processors.data!.find((p) => p.id === pickedId)!)}
           >
-            {state === 'failed' ? 'Try again' : 'Assign'}
+            {state === 'failed' ? 'Try Again' : 'Assign'}
           </Button>
         </DialogActions>
       </Dialog>

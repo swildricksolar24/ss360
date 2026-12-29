@@ -32,6 +32,8 @@ export interface RadioCardsProps {
   error?: string
   /** Default 'full': the cards sit side by side across the grid and stack on phones. */
   span?: FieldSpan
+  /** A small button at the right end of the label's line, e.g. Auto. */
+  action?: ReactNode
 }
 
 /**
@@ -48,6 +50,7 @@ export function RadioCards({
   helperText,
   error,
   span = 'full',
+  action,
 }: RadioCardsProps) {
   const id = useId()
   const hintId = `${id}-hint`
@@ -60,9 +63,15 @@ export function RadioCards({
       error={Boolean(error)}
       sx={[spanSx(span), requiredMarkSx, { minWidth: 0 }]}
     >
-      <FormLabel component="legend" sx={legendSx}>
+      <FormLabel
+        component="legend"
+        // With a button across from it, the label is laid out like any line (a fieldset's label
+        // otherwise sits above its box), so the two share a line, and the rest starts under both.
+        sx={[legendSx, Boolean(action) && { float: 'left', width: '100%', pr: 10 }]}
+      >
         <FieldLabel label={label} required={required} />
       </FormLabel>
+      {action && <Box sx={{ position: 'absolute', top: 0, right: 0 }}>{action}</Box>}
       {helperText && (
         <FormHelperText id={hintId} error={false} sx={{ mx: 0, mt: -0.5, mb: 1 }}>
           {helperText}

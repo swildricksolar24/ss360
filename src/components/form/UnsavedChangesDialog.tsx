@@ -32,7 +32,7 @@ export function UnsavedChangesDialog({
       </DialogContent>
       <DialogActions>
         <Button variant="text" color="inherit" disabled={saving} onClick={onKeepEditing} sx={{ mr: 'auto' }}>
-          Keep editing
+          Keep Editing
         </Button>
         <Button variant="outlined" disabled={saving} onClick={onDiscard}>
           Discard

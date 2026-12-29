@@ -27,6 +27,8 @@ import { SiteStatusDialog } from '../sites/SiteStatusDialog'
 import { AccountAddDialog, type AccountAddition, type AccountAdditions } from './AccountAddDialog'
 import { AccountHeader, type AccountRequest } from './AccountHeader'
 import { AccountSection } from './AccountSection'
+import type { RecordActions } from './AccountRecordPanel'
+import { ActionBarSlotProvider } from '../../components/form'
 import { AccountTable } from './AccountTables'
 import { EditAccountDialog } from './EditAccountDialog'
 import { AccountRequestsProvider } from './accountRequests'
@@ -36,7 +38,8 @@ import { detailSectionAnchor, detailSections, isDetailSection } from './detailSe
 import { belowHeader, headerSpaceVar, stickyHeaderAttribute } from './stickyHeader'
 import { goToSection } from './useSectionOnScreen'
 import { SitePicker } from './SitePicker'
-import { addSiteRequest } from './SiteSwitch'
+import { addSiteRequest, deleteSiteRequest } from './SiteSwitch'
+import { DeleteSiteDialog } from '../sites/DeleteSiteDialog'
 
 export interface AccountViewProps {
   detail: AccountDetail
@@ -65,8 +68,12 @@ export interface AccountViewProps {
   ahj?: string
   /** Adds a site to the account and returns it. */
   onAddSite: (site: NewSite) => Promise<Site>
+  /** Deletes a site, from the account menu's site switch. Left out for a DRM. */
+  onDeleteSite?: (siteNumber: string) => Promise<void>
   /** Saves what the tabs' "Add" buttons add. */
   onAdd: AccountAdditions
+  /** Changes and deletes files, notes, contacts and referrals from their side panels. */
+  onRecord?: RecordActions
   /** Emails a referral can't use, because someone already has them. */
   takenEmails: readonly string[]
   /** The site's own card and everything on file for it, which loads on its own. */
@@ -101,6 +108,7 @@ export function AccountView({
   onSurveyRequest,
   findUtilities,
   onAddSite,
+  onDeleteSite,
   onUpdateAccount,
   accounts = [],
   reps = [],
@@ -108,6 +116,7 @@ export function AccountView({
   onLeadStatus,
   ahj,
   onAdd,
+  onRecord,
   takenEmails,
   projectDetails,
   record,
@@ -126,6 +135,7 @@ export function AccountView({
     editing === 'account' && onUpdateAccount ? 'contact' : null,
   )
   const [adding, setAdding] = useState<AccountAddition | null>(null)
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
   // On a computer the account menu has the site switch, so the top card leaves it out.
@@ -142,6 +152,18 @@ export function AccountView({
     if (handedOver) setDone(handedOver)
   }
   if (askedToAdd && requesting !== 'site') setRequesting('site')
+  // And its Delete Site asks this way, for the site on screen.
+  const askedToDelete = handed?.request === deleteSiteRequest && onDeleteSite !== undefined
+  // The site it was opened for: once deleted, the page moves on to another while the lists catch up.
+  const [deleting, setDeleting] = useState<Site | null>(null)
+  if (askedToDelete && !deleting && sites[0]) setDeleting(sites[0])
+  // Asked once: the request comes off the address right away, so closing the window doesn't open it
+  // again for the next site, and neither does going back or reloading.
+  const here = location.pathname + location.search
+  useEffect(() => {
+    if (askedToDelete) void navigate(here, { replace: true, state: null })
+  }, [askedToDelete, here, navigate])
+  const stopDeleting = () => setDeleting(null)
   const top = useRef<HTMLDivElement>(null)
   const stickyHeader = useRef<HTMLDivElement>(null)
   // How much room the card takes while it stays put, for where scrolled-to parts stop.
@@ -282,70 +304,87 @@ export function AccountView({
           />
         </Box>
       )}
+      <ActionBarSlotProvider value={barSlot}>
+        <Box
+          ref={content}
+          sx={{
+            scrollMarginTop: belowHeader,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: { xs: 2, lg: 3 },
+            minWidth: 0,
+            flexGrow: 1,
+            // The list takes what's left under the account's card, and scrolls inside it.
+            ...(listing && { minHeight: 0 }),
+          }}
+        >
+          {record ? (
+            <AccountRequestsProvider value={setRequesting}>{record}</AccountRequestsProvider>
+          ) : tab === 'sites' ? (
+            <AccountTable
+              tab="sites"
+              detail={whole}
+              onAdd={setAdding}
+              onAddSite={forDrm ? undefined : () => setRequesting('site')}
+            />
+          ) : (
+            <>
+              {sites[0] ? (
+                projectDetails(sites[0], several ? siteAddress : undefined)
+              ) : (
+                <AccountSection
+                  titleOutside
+                  id={detailSectionAnchor('address')}
+                  title={detailSections[0].title}
+                  action={
+                    !forDrm && (
+                      // The header's Add Site is the main one.
+                      <Button variant="outlined" onClick={() => setRequesting('site')}>
+                        Add Site
+                      </Button>
+                    )
+                  }
+                >
+                  <Typography color="textSecondary">No sites yet. Add one to start a proposal.</Typography>
+                </AccountSection>
+              )}
+              {accountTableTabs.map(({ id }) => (
+                <Box
+                  key={id}
+                  id={tableAnchor(id)}
+                  tabIndex={-1}
+                  sx={{ scrollMarginTop: belowHeader, outline: 'none' }}
+                >
+                  <AccountTable
+                    tab={id}
+                    // Another site starts with its own search, filters and checked rows.
+                    key={siteNumber}
+                    detail={detail}
+                    siteLabel={several ? siteAddress : undefined}
+                    onAdd={setAdding}
+                    canAddReferral={!forDrm}
+                    records={onRecord}
+                  />
+                </Box>
+              ))}
+            </>
+          )}
+        </Box>
+      </ActionBarSlotProvider>
+      {/* The Details cards' Save bar, at the very end, so it stays at the bottom of the window down
+          to the last table. */}
       <Box
-        ref={content}
-        sx={{
-          scrollMarginTop: belowHeader,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: { xs: 2, lg: 3 },
-          minWidth: 0,
-          flexGrow: 1,
-          // The list takes what's left under the account's card, and scrolls inside it.
-          ...(listing && { minHeight: 0 }),
-        }}
-      >
-        {record ? (
-          <AccountRequestsProvider value={setRequesting}>{record}</AccountRequestsProvider>
-        ) : tab === 'sites' ? (
-          <AccountTable
-            tab="sites"
-            detail={whole}
-            onAdd={setAdding}
-            onAddSite={forDrm ? undefined : () => setRequesting('site')}
-          />
-        ) : (
-          <>
-            {sites[0] ? (
-              projectDetails(sites[0], several ? siteAddress : undefined)
-            ) : (
-              <AccountSection
-                titleOutside
-                id={detailSectionAnchor('address')}
-                title={detailSections[0].title}
-                action={
-                  !forDrm && (
-                    // The header's Add Site is the main one.
-                    <Button variant="outlined" onClick={() => setRequesting('site')}>
-                      Add Site
-                    </Button>
-                  )
-                }
-              >
-                <Typography color="textSecondary">No sites yet. Add one to start a proposal.</Typography>
-              </AccountSection>
-            )}
-            {accountTableTabs.map(({ id }) => (
-              <Box
-                key={id}
-                id={tableAnchor(id)}
-                tabIndex={-1}
-                sx={{ scrollMarginTop: belowHeader, outline: 'none' }}
-              >
-                <AccountTable
-                  tab={id}
-                  // Another site starts with its own search, filters and checked rows.
-                  key={siteNumber}
-                  detail={detail}
-                  siteLabel={several ? siteAddress : undefined}
-                  onAdd={setAdding}
-                  canAddReferral={!forDrm}
-                />
-              </Box>
-            ))}
-          </>
-        )}
-      </Box>
+        ref={setBarSlot}
+        sx={(theme) => ({
+          position: 'sticky',
+          bottom: 'calc(-1 * var(--page-pad-bottom, 0px))',
+          zIndex: theme.zIndex.appBar,
+          // No room of its own: the page's gap before it and its padding after it.
+          mt: { xs: -2, lg: -3 },
+          mb: 'calc(-1 * var(--page-pad-bottom, 0px))',
+          '&:empty': { mb: 0 },
+        })}
+      />
       {several && (
         <Box role="status" sx={visuallyHiddenSx}>
           Showing {siteAddress}
@@ -415,6 +454,25 @@ export function AccountView({
             setDone(`${siteAddress} is now ${status}.`)
           }}
           onClose={() => setRequesting(null)}
+        />
+      )}
+      {deleting && onDeleteSite && (
+        <DeleteSiteDialog
+          site={deleting}
+          detail={whole}
+          onConfirm={async () => {
+            await onDeleteSite(deleting.siteNumber)
+            // The account opens on another of its sites, if it has one.
+            void navigate(accountPath(account.accountNumber, 'details'), {
+              replace: true,
+              state: { notice: `Site ${deleting.siteNumber} deleted.` },
+            })
+          }}
+          onMarkLost={
+            onLeadStatus &&
+            (() => onLeadStatus(deleting.siteNumber, 'Lost', 'Marked Lost instead of deleted'))
+          }
+          onClose={stopDeleting}
         />
       )}
       {requesting === 'site' && (

@@ -37,6 +37,7 @@ describe('Switching sites', () => {
       `${third.address}${third.siteNumber}, ${third.siteStatus}`,
       'See All Sites (3)',
       'Add Site',
+      'Delete Site',
     ])
     await userEvent.keyboard('{Escape}')
     expect(accountLink('Orders')).toHaveAccessibleName(/needs changes$/)
@@ -128,6 +129,7 @@ describe('Switching sites', () => {
     expect(options.map((o) => o.textContent)).toEqual([
       `${site.address}${site.siteNumber}, ${site.siteStatus}`,
       'Add Site',
+      'Delete Site',
     ])
     await userEvent.click(options[1])
     expect(await screen.findByRole('dialog', { name: 'Add New Site' })).toBeInTheDocument()
@@ -214,7 +216,7 @@ describe('The account menu on an account with several sites', () => {
   it('opens Add Site from the switch, on the page it was on', async () => {
     const router = await open(`${base}/sites`)
     const options = await openSiteSwitch()
-    await userEvent.click(options.at(-1)!)
+    await userEvent.click(options.at(-2)!)
     expect(await screen.findByRole('dialog', { name: 'Add New Site' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(`${base}/sites`)
   })

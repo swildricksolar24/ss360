@@ -259,6 +259,10 @@ export const layout = {
   sideNavCollapsedWidth: 72,
   /** Not in Round 12: an account's own menu, beside its page. Wide enough for "Install Agreement" on one line. */
   accountMenuWidth: 216,
+  /** Not in Round 12: the Install Agreement and Utility Packet info notes, wide enough to read easily. */
+  signeeNoteWidth: 400,
+  /** Not in Round 12: the bar that shows with unsaved changes, as tall as the side menus' bottom bar. */
+  changesBarHeight: 62,
   /** Not in Round 12: cards that sit side by side stack when they would be narrower than this. */
   pairedCardMinWidth: 400,
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */

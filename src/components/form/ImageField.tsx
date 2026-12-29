@@ -12,7 +12,7 @@ import { legendSx } from './fieldLayout'
 
 export interface ImageFieldProps {
   label: string
-  /** The button, e.g. "Upload logo". */
+  /** The button, e.g. "Upload Logo". */
   uploadLabel: string
   /** The picture's address, or null for none. */
   value: string | null

@@ -312,7 +312,7 @@ function PriceCard({
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                 {options(['Edit Commission', 'commission'])}
                 <CardButton
-                  label={commissionShown ? 'Hide commission' : 'Show commission'}
+                  label={commissionShown ? 'Hide Commission' : 'Show Commission'}
                   onClick={() => onShowCommission(!commissionShown)}
                 />
               </Box>

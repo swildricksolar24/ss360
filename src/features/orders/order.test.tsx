@@ -112,10 +112,10 @@ describe('Order page', () => {
     expect(task).toHaveAttribute('aria-expanded', 'false')
     await userEvent.click(task)
     expect(await screen.findByText('Welcome Email Sent')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Show all dates' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Show All Dates' }))
     for (const button of screen.getAllByRole('button', { name: /Completed$/ }))
       expect(button).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'Hide all dates' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Hide All Dates' }))
     expect(task).toHaveAttribute('aria-expanded', 'false')
   })
 

@@ -73,7 +73,7 @@ export function ProposalWindow({ open, onDone, onClose }: ProposalWindowProps) {
       <ConfirmDialog
         title="Cancel this proposal?"
         confirmLabel="Cancel Proposal"
-        closeLabel="Keep it"
+        closeLabel="Keep It"
         failedMessage="Couldn't cancel the proposal. Check your connection and try again."
         onConfirm={() => finish(actions.cancel(), `Proposal ${proposalNumber} canceled.`)}
         onClose={onClose}

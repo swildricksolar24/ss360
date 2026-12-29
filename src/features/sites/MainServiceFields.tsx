@@ -19,7 +19,7 @@ export function MainServiceFields({ value, onChange, allRequired = false }: Main
   return (
     <>
       <SelectField
-        label="Main Service Panel (MSP Rating)"
+        label="Main Service Panel (MSP) Rating"
         required
         options={amps(serviceRatings)}
         value={String(value.serviceRating)}

@@ -397,7 +397,7 @@ function CostBar({
         </Box>
         <IconButton
           size="small"
-          aria-label={commissionShown ? 'Hide commission' : 'Show commission'}
+          aria-label={commissionShown ? 'Hide Commission' : 'Show Commission'}
           aria-pressed={commissionShown}
           disabled={hideCosts}
           onClick={() => onShowCommission(!commissionShown)}
