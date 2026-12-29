@@ -203,6 +203,8 @@ export const shadow = {
 
 /** Control sizes from Round 12: 44px touch targets, 48px inputs. */
 export const size = {
+  /** Not in Round 12: the dot on the folded site switch when another site needs you. */
+  dot: 8,
   control: 44,
   /** Not in Round 12: the phone type beside each number in Add Account. */
   phoneTypeWidth: 180,
@@ -298,6 +300,8 @@ export const layout = {
   capturePreviewMaxHeight: 220,
   /** Not in Round 12: the dropdown that switches an account's sites. */
   sitePickerMaxWidth: 520,
+  /** Not in Round 12: the account menu's site switch list, wide enough for a full address. */
+  siteSwitchMenuWidth: 320,
   /** Not in Round 12: its list, about four sites, before it scrolls. */
   siteListMaxHeight: 264,
   /** Not in Round 12: the search box above the office's dashboard cards. */

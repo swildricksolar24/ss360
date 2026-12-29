@@ -1,67 +1,177 @@
+import type { SvgIconComponent } from '@mui/icons-material'
+import FormatListBulleted from '@mui/icons-material/FormatListBulleted'
 import { useMatch, useSearchParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
-import { useChat } from '../../api/chat'
-import type { AccountDetail } from '../../api/types'
+import { useProjectDetails } from '../../api/sites'
+import type { AccountDetail, ProjectDetails, Site } from '../../api/types'
 import { accountPath } from '../../lib/paths'
 import type { Role } from '../auth/sampleAccounts'
 import { useRole } from '../auth/signedInUser'
-import { unreadMessages } from '../chat/message'
-import { recordSite, siteDetail, siteOnScreen } from './accountSites'
-import { accountTabsFor, tabFor, type accountTabs, type AccountTab } from './accountTabs'
+import { recordSite, siteDetail, siteNeedsYou, siteOnScreen } from './accountSites'
+import {
+  accountTableTabs,
+  tabFor,
+  tableAnchor,
+  type AccountMenuSection,
+  type AccountTab,
+} from './accountTabs'
+import { detailSectionAnchor, detailSections, sectionFill, type SectionFill } from './detailSections'
 
 export interface AccountMenuItem {
-  id: AccountTab
+  id: string
   label: string
-  icon: (typeof accountTabs)[number]['icon']
+  /** Left out for the Details cards, which show how filled in they are instead. */
+  icon?: SvgIconComponent
+  /** Site: about the site on screen. Account: the whole account's. */
+  section: AccountMenuSection
+  /** Where it goes from another page: the single page at this part, or List. */
   to: string
+  /** Its part of the single page, which the menu scrolls to there. List has none: it is a page. */
+  anchor?: string
   /**
-   * Not there until the account has loaded, and never for Details. Chats counts unread messages, and
-   * only when there are some.
+   * Not there until the account has loaded. Tables count their rows (proposals and orders for the
+   * site on screen), and List counts the sites.
    */
   count?: number
+  /** How filled in it is: the Details cards, contacts and referrals. Not there until loaded. */
+  fill?: SectionFill
+  /** For the fill: "3 of 8". */
+  fillNote?: string
   /** Why the item needs attention, e.g. "needs changes". */
   warning?: string
+  /** The page it opens is the one on screen (List, or a proposal or order). */
   current: boolean
 }
 
+/** The site on screen in the account menu, and the way to switch to another or add one. */
+export interface AccountSiteSwitch {
+  accountNumber: string
+  /** Every site on the account. */
+  sites: Site[]
+  /** The site on screen. */
+  current: string
+  /** Where each site's link goes: the same page for that site. */
+  pathFor: (siteNumber: string) => string
+  /** The list of every site, on accounts with more than one. */
+  listPath?: string
+  /** Marks a site with an order that was sent back. */
+  needsYou: (siteNumber: string) => boolean
+  /** A DRM can't add sites. */
+  canAdd: boolean
+}
+
+export interface AccountMenuData {
+  items: AccountMenuItem[]
+  /** Not there until the account has loaded, or when it has no sites. */
+  site?: AccountSiteSwitch
+  /** The single page is on screen, so items scroll to their part of it instead of leaving. */
+  onePage: boolean
+}
+
+const filledNote = (filled: number, total: number) => `${filled} of ${total}`
+
 /**
- * The account menu's items. Proposals, orders and unread messages are counted for the site on screen,
- * and every link keeps that site. Without `whole`, the account is still loading.
+ * The account menu's items. Site: List (with several sites), the Details cards, then the tables;
+ * Account: contacts and referrals. Proposals and orders are counted for the site on screen, and every
+ * link keeps that site. Without `whole`, the account is still loading; without `details`, the site's
+ * details are.
  */
 export function accountMenuItems(
   accountNumber: string,
   tab: AccountTab,
   whole?: AccountDetail,
   site?: string | null,
-  unread = 0,
-  role: Role = 'Dealer',
+  details?: ProjectDetails,
+  record = false,
 ): AccountMenuItem[] {
   const siteNumber = whole && siteOnScreen(whole, site)
   const detail = whole && siteDetail(whole, siteNumber ?? '')
+  const shown = detail?.sites[0]
   const several = (whole?.sites.length ?? 0) > 1
+  const keep = several ? siteNumber : undefined
   const needChanges = detail?.orders.some((o) => o.orderStatus === 'Attention Required')
-  const counted = (id: AccountTab) =>
-    id === 'details' ? undefined : id === 'chats' ? unread || undefined : detail?.[id].length
-  const warnings: Partial<Record<AccountTab, string | false>> = {
-    orders: needChanges && 'needs changes',
-    chats: unread > 0 && (unread === 1 ? 'unread message' : 'unread messages'),
+  const othersNeedYou = whole?.sites.some(
+    (s) => s.siteNumber !== siteNumber && siteNeedsYou(whole, s.siteNumber),
+  )
+  const list: AccountMenuItem[] = several
+    ? [
+        {
+          id: 'sites',
+          label: 'List',
+          icon: FormatListBulleted,
+          section: 'site',
+          to: accountPath(accountNumber, 'sites', keep),
+          count: whole?.sites.length,
+          warning: othersNeedYou ? 'another site needs you' : undefined,
+          current: tab === 'sites',
+        },
+      ]
+    : []
+  // An account with no sites yet has no Details cards.
+  const cards: AccountMenuItem[] =
+    whole && !shown
+      ? []
+      : detailSections.map(({ id, title }) => {
+          const fill = details && shown ? sectionFill(id, details, shown) : undefined
+          return {
+            id,
+            label: title,
+            section: 'site',
+            to: `${accountPath(accountNumber, 'details', keep)}#${detailSectionAnchor(id)}`,
+            anchor: detailSectionAnchor(id),
+            fill: fill?.fill,
+            fillNote: fill && filledNote(fill.filled, fill.total),
+            current: false,
+          }
+        })
+  const tables: AccountMenuItem[] = accountTableTabs.map(({ id, label, icon, section }) => {
+    const count = detail?.[id].length
+    const peopleFill = section === 'account' && count !== undefined
+    return {
+      id,
+      label,
+      icon,
+      section,
+      to: accountPath(accountNumber, id, keep),
+      anchor: tableAnchor(id),
+      count,
+      fill: peopleFill ? (count ? 'full' : 'empty') : undefined,
+      warning: id === 'orders' && needChanges ? 'needs changes' : undefined,
+      current: record && id === tab,
+    }
+  })
+  return [...list, ...cards, ...tables]
+}
+
+/** The site switch at the top of the menu's Site part. Undefined while loading or with no sites. */
+export function accountSiteSwitch(
+  accountNumber: string,
+  tab: AccountTab,
+  whole: AccountDetail | undefined,
+  site: string | null | undefined,
+  role: Role = 'Dealer',
+): AccountSiteSwitch | undefined {
+  if (!whole || whole.sites.length === 0) return undefined
+  const several = whole.sites.length > 1
+  // From the list, a site opens on the single page.
+  const page = tab === 'sites' ? 'details' : tab
+  return {
+    accountNumber,
+    sites: whole.sites,
+    current: siteOnScreen(whole, site),
+    pathFor: (siteNumber) => accountPath(accountNumber, page, several ? siteNumber : undefined),
+    listPath: several ? accountPath(accountNumber, 'sites', siteOnScreen(whole, site)) : undefined,
+    needsYou: (siteNumber) => siteNeedsYou(whole, siteNumber),
+    canAdd: role !== 'DRM',
   }
-  return accountTabsFor(role).map(({ id, label, icon }) => ({
-    id,
-    label,
-    icon,
-    to: accountPath(accountNumber, id, several ? siteNumber : undefined),
-    count: counted(id),
-    warning: warnings[id] || undefined,
-    current: id === tab,
-  }))
 }
 
 /**
  * The menu for the account in the address, on its own pages and its proposals' and orders'. Undefined
- * on every other page, the proposal form included, and for an account that can't be loaded. Asks for the same data as the page, so it's only loaded once.
+ * on every other page, the proposal form included, and for an account that can't be loaded. Asks for
+ * the same data as the page, so it's only loaded once.
  */
-export function useAccountMenu(): AccountMenuItem[] | undefined {
+export function useAccountMenu(): AccountMenuData | undefined {
   const page = useMatch('/accounts/:accountNumber/:tab')
   const order = useMatch('/accounts/:accountNumber/orders/:proposalNumber/*')
   const opened = useMatch('/accounts/:accountNumber/proposals/:proposalNumber')
@@ -73,7 +183,13 @@ export function useAccountMenu(): AccountMenuItem[] | undefined {
   const tab = order ? 'orders' : proposal ? 'proposals' : tabFor(page?.params.tab)
   const { data, isError } = useAccount(accountNumber)
   const site = record ? data && recordSite(data, record.params.proposalNumber ?? '') : params.get('site')
-  const chat = useChat(false, data && tab && role === 'Dealer' ? siteOnScreen(data, site) : '').data
+  const shownSite = data?.sites.find((s) => s.siteNumber === siteOnScreen(data, site))
+  // The same details as the page's cards, so they're only loaded once.
+  const details = useProjectDetails(accountNumber, shownSite?.siteNumber ?? '').data
   if (!accountNumber || !tab || (isError && !data)) return undefined
-  return accountMenuItems(accountNumber, tab, data, site, chat && unreadMessages(chat).length, role)
+  return {
+    items: accountMenuItems(accountNumber, tab, data, site, details, Boolean(record)),
+    site: accountSiteSwitch(accountNumber, tab, data, site, role),
+    onePage: !record && tab !== 'sites',
+  }
 }

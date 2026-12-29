@@ -1,6 +1,6 @@
 import ContactsOutlined from '@mui/icons-material/ContactsOutlined'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
-import ForumOutlined from '@mui/icons-material/ForumOutlined'
+import FormatListBulleted from '@mui/icons-material/FormatListBulleted'
 import HandshakeOutlined from '@mui/icons-material/HandshakeOutlined'
 import History from '@mui/icons-material/History'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
@@ -9,29 +9,51 @@ import RequestQuoteOutlined from '@mui/icons-material/RequestQuoteOutlined'
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined'
 import type { Role } from '../auth/sampleAccounts'
 
+/** The account menu's two parts: the site on screen, and the people on the whole account. */
+export type AccountMenuSection = 'site' | 'account'
+
 /**
- * The live portal's nine account tabs, here the items of the account's own menu. Each has its own
- * address (/accounts/:n/:tab). None shares an icon with the main menu.
+ * The account's addresses (/accounts/:n/:tab). List is a page of every site, on an account with
+ * more than one. Every other one is the same single page, scrolled to that part: Details to the top,
+ * the rest to their tables. Contacts and referrals are the account's; everything else is the site's.
  */
 export const accountTabs = [
-  { id: 'details', label: 'Details', icon: InfoOutlined },
-  { id: 'proposals', label: 'Proposals', icon: RequestQuoteOutlined },
-  { id: 'orders', label: 'Orders', icon: ReceiptLongOutlined },
-  { id: 'chats', label: 'Chats', icon: ForumOutlined },
-  { id: 'files', label: 'Files', icon: FolderOutlined },
-  { id: 'notes', label: 'Notes', icon: StickyNote2Outlined },
-  { id: 'activity', label: 'Activity Log', icon: History },
-  { id: 'contacts', label: 'Contacts', icon: ContactsOutlined },
-  { id: 'referrals', label: 'Referrals', icon: HandshakeOutlined },
-] as const
+  { id: 'sites', label: 'List', icon: FormatListBulleted, section: 'site' },
+  { id: 'details', label: 'Details', icon: InfoOutlined, section: 'site' },
+  { id: 'proposals', label: 'Proposals', icon: RequestQuoteOutlined, section: 'site' },
+  { id: 'orders', label: 'Orders', icon: ReceiptLongOutlined, section: 'site' },
+  { id: 'files', label: 'Files', icon: FolderOutlined, section: 'site' },
+  { id: 'notes', label: 'Notes', icon: StickyNote2Outlined, section: 'site' },
+  { id: 'activity', label: 'Activity Log', icon: History, section: 'site' },
+  { id: 'contacts', label: 'Contacts', icon: ContactsOutlined, section: 'account' },
+  { id: 'referrals', label: 'Referrals', icon: HandshakeOutlined, section: 'account' },
+] as const satisfies readonly { id: string; label: string; icon: unknown; section: AccountMenuSection }[]
 export type AccountTab = (typeof accountTabs)[number]['id']
 
-/** The office and the DRM have a Chat page instead of a chat in each account. */
-export const accountTabsFor = (role: Role) =>
-  role === 'Dealer' ? accountTabs : accountTabs.filter((t) => t.id !== 'chats')
+/** The tables on the single page, in order. */
+export type AccountTableTab = Exclude<AccountTab, 'sites' | 'details'>
+export const accountTableTabs = accountTabs.filter(
+  (t): t is Extract<(typeof accountTabs)[number], { id: AccountTableTab }> =>
+    t.id !== 'sites' && t.id !== 'details',
+)
 
-/** Addresses from when the account was one long page, so existing links still land somewhere useful. */
-const aliases: Record<string, AccountTab> = { overview: 'details', people: 'contacts', chat: 'chats' }
+/** Where a table sits on the single page, for the account menu to scroll to. */
+export const tableAnchor = (tab: AccountTableTab) => `account-${tab}`
+
+/** List is only there when the account has more than one site. Every role sees the same parts. */
+export const accountTabsFor = (_role: Role, several = false) =>
+  accountTabs.filter((t) => several || t.id !== 'sites')
+
+/**
+ * Addresses from before, so existing links still land somewhere useful. Chats was taken out of the
+ * account; its address opens the page at the top.
+ */
+const aliases: Record<string, AccountTab> = {
+  overview: 'details',
+  people: 'contacts',
+  chat: 'details',
+  chats: 'details',
+}
 
 /** The tab an address segment points to, or undefined when it names none. */
 export function tabFor(segment: string | undefined): AccountTab | undefined {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import {
   useAccount,
@@ -7,6 +7,7 @@ import {
   useAddFiles,
   useAddNote,
   useAddReferral,
+  useUpdateContact,
 } from '../../api/accounts'
 import { useSendDesignRequest, useSendSurveyRequest, useSurveyComplete } from '../../api/requests'
 import {
@@ -15,28 +16,26 @@ import {
   useAddSite,
   useProjectDetails,
   useSaveProjectDetails,
+  useSiteActions,
 } from '../../api/sites'
 import type { AccountDetail, Site } from '../../api/types'
 import { QueryState } from '../../components/data'
-import { accountPath, orderPath } from '../../lib/paths'
+import { accountPath } from '../../lib/paths'
 import { processesOrders } from '../auth/sampleAccounts'
 import { useRole } from '../auth/signedInUser'
-import { SiteChat } from '../chat/SiteChat'
 import { ProjectDetailsForm } from '../sites/ProjectDetailsForm'
 import { signeesOf } from '../sites/signees'
-import { onlyOrder, recordSite, siteOnScreen } from './accountSites'
+import { recordSite, siteOnScreen } from './accountSites'
 import type { AccountTab } from './accountTabs'
 import { AccountView } from './AccountView'
-import { ProjectDetailsCards } from './ProjectDetailsCards'
-import { SiteCard } from './SiteCard'
 
 export interface AccountScreenProps {
   accountNumber: string
   tab: AccountTab
   /** The site the address names, if any. */
   site?: string | null
-  /** Opens the site's details for editing, in place. */
-  editing?: boolean
+  /** A Details card to start at, from older links: "true" for the first, or one card's id. */
+  editing?: string | null
   /** One of the account's proposals or orders, shown on its tab in place of the list. */
   record?: { proposalNumber: string; content: ReactNode; card?: ReactNode }
 }
@@ -46,7 +45,7 @@ export function AccountScreen({
   accountNumber,
   tab,
   site: named,
-  editing = false,
+  editing = null,
   record,
 }: AccountScreenProps) {
   const { state } = useLocation()
@@ -60,44 +59,50 @@ export function AccountScreen({
   const note = useAddNote(accountNumber).mutateAsync
   const contact = useAddContact(accountNumber).mutateAsync
   const referral = useAddReferral(accountNumber).mutateAsync
+  const updateContact = useUpdateContact(accountNumber)
+  const siteActions = useSiteActions()
   const customers = useAccounts().data ?? []
+  // The site on screen's details give the top card its AHJ; the Details tab asks for the same ones.
+  const shownSite = query.data
+    ? siteOnScreen(query.data, record ? recordSite(query.data, record.proposalNumber) : named)
+    : ''
+  const ahj = useProjectDetails(accountNumber, shownSite).data?.ahj
   return (
     <QueryState query={query} label="this account">
       {(detail) => {
         const siteNumber = siteOnScreen(detail, record ? recordSite(detail, record.proposalNumber) : named)
-        const only = tab === 'orders' && !record && onlyOrder(detail, siteNumber)
-        // As on live: a list of one order would only be a step in between.
-        if (only)
-          return (
-            <Navigate
-              to={orderPath(only, processesOrders(role) ? 'overview' : 'commission')}
-              replace
-              state={state}
-            />
-          )
+        // List is for accounts with more than one site.
+        if (tab === 'sites' && detail.sites.length < 2)
+          return <Navigate to={accountPath(accountNumber, 'details')} replace state={state} />
         return (
           <AccountView
             detail={detail}
             tab={tab}
+            editing={editing}
             onDesignRequest={designRequest.mutateAsync}
             onSurveyRequest={surveyRequest.mutateAsync}
             forDrm={role === 'DRM'}
             onSurveyComplete={processesOrders(role) ? surveyComplete.mutateAsync : undefined}
             findUtilities={findUtilities}
             onAddSite={addSite.mutateAsync}
+            onUpdateContact={role === 'DRM' ? undefined : updateContact.mutateAsync}
+            onLeadStatus={
+              role === 'DRM'
+                ? undefined
+                : (site, status, notes) => siteActions.setStatus({ siteNumbers: [site], status, notes })
+            }
+            ahj={ahj}
             onAdd={{ file, note, contact, referral }}
             takenEmails={[...customers, ...detail.referrals].map((person) => person.email)}
             siteNumber={siteNumber}
             record={record?.content}
             card={record?.card}
-            chat={(shown) => <SiteChat key={shown.siteNumber} site={shown} />}
             projectDetails={(shown, siteLabel) => (
               <SiteProjectDetails
                 key={shown.siteNumber}
                 account={detail}
                 site={shown}
                 siteLabel={siteLabel}
-                editing={editing && shown.siteNumber === named}
               />
             )}
           />
@@ -111,41 +116,25 @@ interface SiteProjectDetailsProps {
   account: AccountDetail
   site: Site
   siteLabel?: string
-  editing: boolean
 }
 
-/** A site's cards on the Details tab, to read or to edit. */
-function SiteProjectDetails({ account: whole, site, siteLabel, editing }: SiteProjectDetailsProps) {
-  const { account, sites } = whole
+/** A site's Details cards, always open to edit, once what is on file for it has loaded. */
+function SiteProjectDetails({ account: whole, site, siteLabel }: SiteProjectDetailsProps) {
+  const { account } = whole
   const query = useProjectDetails(account.accountNumber, site.siteNumber)
   const save = useSaveProjectDetails(account.accountNumber, site.siteNumber)
-  const editButton = useRef<HTMLAnchorElement>(null)
-  const wasEditing = useRef(editing)
-  // Done editing: the keyboard, and the view, go back to where editing started.
-  useEffect(() => {
-    if (wasEditing.current && !editing) editButton.current?.focus()
-    wasEditing.current = editing
-  }, [editing])
-
-  if (editing && query.data)
-    return (
-      <ProjectDetailsForm
-        site={site}
-        siteLabel={siteLabel}
-        details={query.data}
-        signees={signeesOf(whole)}
-        backTo={accountPath(account.accountNumber, 'details', sites.length > 1 ? site.siteNumber : undefined)}
-        findUtilities={findUtilities}
-        findAreaChoices={findAreaChoices}
-        onSave={save.mutateAsync}
-      />
-    )
   return (
-    <>
-      <SiteCard site={site} siteLabel={siteLabel} details={query.data} editRef={editButton} />
-      <QueryState query={query} label="this site's details">
-        {(details) => <ProjectDetailsCards details={details} signees={signeesOf(whole)} />}
-      </QueryState>
-    </>
+    <QueryState query={query} label="this site's details">
+      {(details) => (
+        <ProjectDetailsForm
+          siteLabel={siteLabel}
+          details={details}
+          signees={signeesOf(whole)}
+          findUtilities={findUtilities}
+          findAreaChoices={findAreaChoices}
+          onSave={save.mutateAsync}
+        />
+      )}
+    </QueryState>
   )
 }

@@ -135,7 +135,11 @@ describe('Add Proposal', () => {
     expect(router.state.location.pathname).toBe(`/accounts/C1000130/proposals/${siteNumber}-01`)
     expect(await screen.findByRole('heading', { level: 2, name: 'Roof and garage' })).toBeInTheDocument()
     await act(() => router.navigate(`/accounts/C1000130/proposals?site=${siteNumber}`))
-    expect(await screen.findByRole('link', { name: `${siteNumber}-01` })).toBeInTheDocument()
+    expect(
+      await within(await screen.findByRole('table', { name: 'Proposals' })).findByRole('link', {
+        name: `${siteNumber}-01`,
+      }),
+    ).toBeInTheDocument()
     await userEvent.click(accountLink('Notes'))
     expect(screen.getByText('Call before noon')).toBeInTheDocument()
     expect(saved).toEqual([

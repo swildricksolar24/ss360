@@ -1,17 +1,22 @@
 import KeyboardDoubleArrowLeft from '@mui/icons-material/KeyboardDoubleArrowLeft'
 import KeyboardDoubleArrowRight from '@mui/icons-material/KeyboardDoubleArrowRight'
-import PersonOutline from '@mui/icons-material/PersonOutlined'
+import ArrowBack from '@mui/icons-material/ArrowBack'
 import Box from '@mui/material/Box'
 import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MouseEvent } from 'react'
 import { Link as RouterLink } from 'react-router'
 import { CountBadge } from '../../components/data'
 import { navIconButtonSx, navItemSx } from '../../layout/navItemSx'
 import { sectionShortcut } from '../../layout/useMenuFocus'
 import { layout, motion, radius, size, textStyle } from '../../theme'
-import type { AccountMenuItem } from './useAccountMenu'
+import type { AccountMenuSection } from './accountTabs'
+import { fillText } from './detailSections'
+import { FillIcon } from './FillIcon'
+import { goToSection, useSectionOnScreen } from './useSectionOnScreen'
+import { SiteSwitch } from './SiteSwitch'
+import type { AccountMenuItem, AccountSiteSwitch } from './useAccountMenu'
 
 /**
  * column: a menu of its own beside the main one, on a computer. icons: under Accounts in the main
@@ -22,6 +27,10 @@ export type AccountMenuForm = 'column' | 'icons'
 export interface AccountMenuProps {
   items: AccountMenuItem[]
   form: AccountMenuForm
+  /** The site on screen and the way to switch or add one, at the top of the Site part. */
+  site?: AccountSiteSwitch
+  /** The account's single page is on screen: items scroll to their part of it and light up as it's read. */
+  onePage?: boolean
   /** The column's heading, e.g. the account number. */
   title?: string
   /** The column is folded to its icons. */
@@ -30,17 +39,42 @@ export interface AccountMenuProps {
   onToggle?: () => void
 }
 
-const nameOf = ({ label, count, warning }: AccountMenuItem) =>
-  `${label}${count === undefined ? '' : ` (${count})`}${warning ? `, ${warning}` : ''}`
+const nameOf = ({ label, count, warning, fill, fillNote }: AccountMenuItem) =>
+  [
+    `${label}${count === undefined ? '' : ` (${count})`}`,
+    warning,
+    fill && (fillNote || fill !== 'partial' ? fillText(fill, fillNote) : undefined),
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+const sections: { id: AccountMenuSection; heading: string }[] = [
+  { id: 'site', heading: 'Site' },
+  { id: 'account', heading: 'Account' },
+]
 
 /**
- * The open account's own menu: its pages, with how much is in each. On a computer it's a second side
- * menu, 8px from the main one, as in House Cue: a heading, the pages, and a button that folds it to
- * its icons (] does the same).
+ * The open account's own menu, in two parts. Site starts with the site on screen, which switches to
+ * another or adds one, then List (a page of every site, with more than one), the Details cards with how
+ * filled in each is, and the site's tables; Account has the contacts and referrals. Everything but List
+ * is one scrolling page: there the items take you to their part and light up as you read it. On a computer it's a second side menu, 8px from
+ * the main one, as in House Cue: a heading, the pages, and a button that folds it to its icons (] does
+ * the same).
  */
-export function AccountMenu({ items, form, title, collapsed = false, onToggle }: AccountMenuProps) {
+export function AccountMenu({
+  items,
+  form,
+  title,
+  site,
+  onePage = false,
+  collapsed = false,
+  onToggle,
+}: AccountMenuProps) {
   const current = useRef<HTMLAnchorElement>(null)
-  const currentId = items.find((item) => item.current)?.id
+  const anchors = items.flatMap((item) => (item.anchor ? [item.anchor] : []))
+  const [onScreen, pick] = useSectionOnScreen(anchors, onePage)
+  const isCurrent = (item: AccountMenuItem) => item.current || (onePage && item.anchor === onScreen)
+  const currentId = items.find(isCurrent)?.id
   // On a short screen the open item can be further down the menu than fits.
   useEffect(() => {
     current.current?.scrollIntoView?.({ block: 'nearest' })
@@ -49,32 +83,47 @@ export function AccountMenu({ items, form, title, collapsed = false, onToggle }:
   const icons = form === 'icons' || collapsed
   const toggleLabel = collapsed ? 'Expand account menu' : 'Minimize account menu'
 
-  const list = items.map((item) => {
-    const { id, label, icon: Icon, to, count, warning } = item
+  const link = (item: AccountMenuItem) => {
+    const { id, label, icon: Icon, to, anchor, count, warning, fill } = item
+    const lit = isCurrent(item)
     const badge = count !== undefined && <CountBadge count={count} warning={Boolean(warning)} small={icons} />
+    // On the single page, a part of it is scrolled to rather than opened.
+    const inPage = onePage && anchor
+    const where = inPage
+      ? {
+          component: 'a',
+          href: `#${anchor}`,
+          onClick: (event: MouseEvent) => {
+            event.preventDefault()
+            goToSection(anchor)
+            pick(anchor)
+          },
+        }
+      : { component: RouterLink, to }
     return (
       <Tooltip key={id} title={icons ? `${label}${warning ? `, ${warning}` : ''}` : ''} placement="right">
         <Box
-          component={RouterLink}
-          ref={item.current ? current : undefined}
-          to={to}
-          className={item.current ? 'active' : undefined}
-          aria-current={item.current ? 'page' : undefined}
+          {...where}
+          ref={lit ? current : undefined}
+          className={lit ? 'active' : undefined}
+          aria-current={lit ? (inPage ? 'location' : 'page') : undefined}
           aria-label={nameOf(item)}
           sx={{
             ...navItemSx,
             minHeight: size.control,
             ...(icons ? { justifyContent: 'center', position: 'relative' } : { gap: 1.25, px: 1.25 }),
+            // The fill circles keep their own colours.
+            ...(fill && { '& svg': {} }),
           }}
         >
-          <Icon fontSize="small" />
+          {fill ? <FillIcon fill={fill} /> : Icon && <Icon fontSize="small" />}
           {icons ? (
             <Box component="span" sx={{ position: 'absolute', top: 2, right: 2, display: 'flex' }}>
               {badge}
             </Box>
           ) : (
             <>
-              <Box component="span" sx={{ flexGrow: 1 }}>
+              <Box component="span" sx={{ flexGrow: 1, minWidth: 0, whiteSpace: 'normal', py: 0.5 }}>
                 {label}
               </Box>
               {badge}
@@ -83,7 +132,29 @@ export function AccountMenu({ items, form, title, collapsed = false, onToggle }:
         </Box>
       </Tooltip>
     )
-  })
+  }
+
+  const list = sections.map(({ id, heading }, i) => (
+    <Box
+      key={id}
+      role="group"
+      aria-label={heading}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}
+    >
+      {icons ? (
+        i > 0 && <Box aria-hidden sx={{ borderTop: 1, borderColor: 'divider', mx: 1, my: 0.75 }} />
+      ) : (
+        <Box
+          aria-hidden
+          sx={{ ...textStyle.menuHeading, color: 'text.secondary', px: 1, pt: i > 0 ? 1.5 : 0.5, pb: 0.5 }}
+        >
+          {heading}
+        </Box>
+      )}
+      {id === 'site' && site && <SiteSwitch site={site} icon={icons} />}
+      {items.filter((item) => item.section === id).map(link)}
+    </Box>
+  ))
 
   if (form === 'icons')
     return (
@@ -146,8 +217,19 @@ export function AccountMenu({ items, form, title, collapsed = false, onToggle }:
           borderColor: 'divider',
         }}
       >
-        <Tooltip title={collapsed && title ? `Account ${title}` : ''} placement="right">
-          <PersonOutline fontSize="small" sx={{ color: 'text.secondary' }} />
+        {/* Back to the list of accounts. Folded, it also names the account. */}
+        <Tooltip
+          title={collapsed && title ? `Back to Accounts (Account ${title})` : 'Back to Accounts'}
+          placement="right"
+        >
+          <IconButton
+            component={RouterLink}
+            to="/accounts"
+            aria-label="Back to Accounts"
+            sx={navIconButtonSx}
+          >
+            <ArrowBack fontSize="small" />
+          </IconButton>
         </Tooltip>
         {!collapsed && (
           <Box sx={{ minWidth: 0 }}>

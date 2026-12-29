@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { Site, SiteStatus } from '../../api/types'
+import { HistoryTable, type HistoryEvent } from '../../components/data/HistoryDialog'
 import { FormDialog, FormSection, SelectField, TextField, useFormSending } from '../../components/form'
 import { countSites } from './countSites'
 import { SiteNames } from './SiteNames'
@@ -14,10 +15,20 @@ export interface SiteStatusDialogProps {
   /** The window stays open with an error if this fails. */
   onSave: (status: SiteStatus, notes: string) => Promise<void>
   onClose: () => void
+  /** What it is called: "Site Status" on the list of sites, "Lead Status" on the account page. */
+  noun?: string
+  /** One site's past changes, shown under the fields. */
+  history?: HistoryEvent[]
 }
 
-/** Changes where one or several sites are in their sale. */
-export function SiteStatusDialog({ sites, onSave, onClose }: SiteStatusDialogProps) {
+/** Changes where one or several sites are in their sale. With one site, it can show the history too. */
+export function SiteStatusDialog({
+  sites,
+  onSave,
+  onClose,
+  noun = 'Site Status',
+  history,
+}: SiteStatusDialogProps) {
   const [first] = sites
   const several = sites.length > 1
   /** Empty when they differ, so nobody changes them all to the first one's by accident. */
@@ -36,9 +47,9 @@ export function SiteStatusDialog({ sites, onSave, onClose }: SiteStatusDialogPro
 
   return (
     <FormDialog
-      title="Update Site Status"
+      title={`Update ${noun}`}
       description={several ? `${countSites(sites.length)} checked` : `${first.siteNumber} · ${first.name}`}
-      size="sm"
+      size={history ? 'md' : 'sm'}
       submitLabel="Update"
       dirty={dirty}
       state={state}
@@ -46,10 +57,10 @@ export function SiteStatusDialog({ sites, onSave, onClose }: SiteStatusDialogPro
       onSubmit={save}
       onClose={onClose}
     >
-      <FormSection title="Site status" headingLevel={3}>
+      <FormSection title={noun} headingLevel={3}>
         {several && <SiteNames sites={sites} />}
         <SelectField
-          label="Site Status"
+          label={noun}
           required
           options={statuses.map((s) => ({ value: s, label: s }))}
           value={status}
@@ -69,6 +80,11 @@ export function SiteStatusDialog({ sites, onSave, onClose }: SiteStatusDialogPro
           slotProps={{ htmlInput: { maxLength: maxNotes } }}
         />
       </FormSection>
+      {history && (
+        <FormSection title="History" headingLevel={3}>
+          <HistoryTable label={`${noun} History`} events={history} />
+        </FormSection>
+      )}
     </FormDialog>
   )
 }

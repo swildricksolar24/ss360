@@ -30,7 +30,7 @@ describe('Order page', () => {
     await heading(approved)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(nameOf(approved))
     expect(accountLink('Orders')).toHaveAttribute('aria-current', 'page')
-    expect(accountLink('Details')).toBeInTheDocument()
+    expect(accountLink('Site Address')).toBeInTheDocument()
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
       'Commission',
       'Overview',
@@ -170,12 +170,14 @@ describe('Order page', () => {
 })
 
 describe("The account's Orders", () => {
-  it('opens the order when there is just one, and Back leaves it', async () => {
+  it('shows even just one in the table, and Back leaves the order', async () => {
     const { router } = renderRoute(accountPath(approved.accountNumber, 'notes'))
     await screen.findByRole('table', { name: 'Notes' })
     await userEvent.click(accountLink('Orders'))
+    const list = within(screen.getByRole('table', { name: 'Orders' }))
+    await userEvent.click(list.getByRole('link', { name: approved.proposalNumber }))
     await heading(approved)
-    expect(router.state.location.pathname).toBe(orderPath(approved, 'commission'))
+    expect(router.state.location.pathname).toMatch(orderPath(approved))
     await router.navigate(-1)
     expect(await screen.findByRole('table', { name: 'Notes' })).toBeInTheDocument()
   })

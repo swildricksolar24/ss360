@@ -70,6 +70,7 @@ export function useProjectDetails(accountNumber: string, siteNumber: string) {
   return useQuery({
     queryKey: detailsKey(siteNumber),
     queryFn: () => apiGet<ProjectDetails>(detailsPath(accountNumber, siteNumber)),
+    enabled: siteNumber !== '',
   })
 }
 

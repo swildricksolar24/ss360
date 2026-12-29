@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { server } from '../../mocks/node'
-import { accountLink } from '../../test/accountMenu'
+import { accountLink, siteSwitch } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { accountErrors, accountFromForm, emptyAccount } from './newAccount'
 import type { PhoneRow } from './person'
@@ -115,7 +115,8 @@ describe('the Add Account window', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
     expect(screen.getByText('Pat Sample was added.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(screen.getAllByText(/410 Palo Verde Ln/).length).toBeGreaterThan(0)
+    // The account menu names the new site.
+    await waitFor(() => expect(siteSwitch()).toHaveAccessibleName(/410 Palo Verde Ln/))
   })
 
   it('keeps the notes as the first note, and takes another rep', async () => {
@@ -132,7 +133,7 @@ describe('the Add Account window', () => {
     await form.press('Create Account')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
-    expect(screen.getByText(rep)).toBeInTheDocument()
+    expect(within(screen.getByLabelText('Account facts')).getByText(rep)).toBeInTheDocument()
     await userEvent.click(accountLink('Notes'))
     expect(await screen.findByRole('table', { name: 'Notes' })).toHaveTextContent(
       'Wants a quote before summer.',
@@ -206,7 +207,7 @@ describe('the Add Account window', () => {
     expect(form.getByRole('button', { name: 'Annual' })).toHaveAttribute('aria-pressed', 'true')
     await form.press('Create Account')
     expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
-    expect(await screen.findByRole('region', { name: /^Site address/ })).toHaveTextContent(/Unit #2B/)
+    expect(await screen.findByRole('textbox', { name: /^Unit #/ })).toHaveValue('2B')
   })
 
   it('asks who referred them, from a list or by typing a new name', async () => {

@@ -42,7 +42,8 @@ function SiteLine({ site, needsYou }: { site: Site; needsYou: boolean }) {
 }
 
 /**
- * The property the account page is showing. A dropdown when the account has several, which switches
+ * The property the account page is showing, in the top card on phones and small tablets (on a computer
+ * the account menu's site switch does this). A dropdown when the account has several, which switches
  * the page to another one; plain text when it has one.
  */
 export function SitePicker({ sites, picked, onPick, needsYou = () => false }: SitePickerProps) {

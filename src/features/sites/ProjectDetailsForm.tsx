@@ -1,11 +1,11 @@
 import Box from '@mui/material/Box'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
+import Snackbar from '@mui/material/Snackbar'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useRef, useState, type FormEvent } from 'react'
 import type { FindAreaChoices, FindUtilities } from '../../api/sites'
-import type { AgreementSigner, ProjectDetails, Site } from '../../api/types'
+import type { AgreementSigner, ProjectDetails, SiteType } from '../../api/types'
 import { useNotYetBuilt } from '../../components/data'
 import {
   ConditionalField,
@@ -24,8 +24,8 @@ import { formatNumber } from '../../lib/format'
 import { parseNumber } from '../../lib/parseNumber'
 import { usStates } from '../../lib/usStates'
 import { useDebounced } from '../../lib/useDebounced'
-import { layout } from '../../theme'
 import { AccountSection } from '../accounts/AccountSection'
+import { detailSectionAnchor, detailSections, type DetailSectionId } from '../accounts/detailSections'
 import { installTypes } from './installTypes'
 import { MainServiceFields } from './MainServiceFields'
 import { fromEntries, hasBadEntry, toEntries } from './monthlyUsage'
@@ -38,6 +38,7 @@ import { usageOrEstimate, useUtilityChoice, type UtilityChoice } from './useUtil
 const toOptions = (names: readonly string[]) => names.map((name) => ({ value: name, label: name }))
 const stateOptions = toOptions(usStates)
 const yesNo = toOptions(['Yes', 'No'])
+const siteTypes = toOptions(['Residential', 'Commercial'] satisfies SiteType[])
 const usagePeriods = [
   { value: 'Monthly', label: 'Monthly', description: 'An average month' },
   { value: 'Annual', label: 'Annual', description: 'The whole year' },
@@ -64,6 +65,8 @@ type Values = ReturnType<typeof toValues>
 type Field = keyof Values
 type Errors = Partial<Record<Field, string>>
 
+const titleOf = (id: DetailSectionId) => detailSections.find((s) => s.id === id)!.title
+
 /** Problems to fix before saving. A missing utility is explained by its own field at all times. */
 function check(v: Values, { utility, ratePlan }: UtilityChoice, usage: string, commercial: boolean): Errors {
   const errors: Errors = {}
@@ -88,13 +91,10 @@ function check(v: Values, { utility, ratePlan }: UtilityChoice, usage: string, c
 }
 
 export interface ProjectDetailsFormProps {
-  site: Site
   /** Which site this is about, for accounts with several. */
   siteLabel?: string
   details: ProjectDetails
   signees: Signee[]
-  /** Where Cancel and Save go: the same tab, to read. */
-  backTo: string
   findUtilities: FindUtilities
   findAreaChoices: FindAreaChoices
   /** Saves the details. The form stays open with an error if this fails. */
@@ -102,36 +102,30 @@ export interface ProjectDetailsFormProps {
 }
 
 /**
- * The Details tab's cards with fields in them: everything kept about one site, with the live portal's
- * questions. Leaving with unsaved edits asks first.
+ * The account page's Details cards, always open to edit: everything kept about one site, with the live
+ * portal's questions. Save and Cancel show once something is changed; leaving with unsaved edits asks
+ * first.
  */
 export function ProjectDetailsForm({
-  site,
   siteLabel,
   details,
   signees,
-  backTo,
   findUtilities,
   findAreaChoices,
   onSave,
 }: ProjectDetailsFormProps) {
-  // What was saved when the form opened, so a refresh in the background doesn't undo typing.
-  const [start] = useState(() => toValues(details))
+  // What was last saved, so a refresh in the background doesn't undo typing.
+  const [start, setStart] = useState(() => toValues(details))
   const [values, setValues] = useState(start)
   const [errors, setErrors] = useState<Errors>({})
-  const { state: sending, send } = useFormSending()
+  const { state: sending, send, reset } = useFormSending()
+  const [saved, setSaved] = useState(false)
   const { show, notice } = useNotYetBuilt()
-  const navigate = useNavigate()
   const root = useRef<HTMLFormElement>(null)
-  const commercial = site.type === 'Commercial'
+  const commercial = values.type === 'Commercial'
 
   const dirty = JSON.stringify(values) !== JSON.stringify(start)
   const unsaved = useUnsavedChanges({ dirty, saving: sending === 'sending', save, form: root })
-
-  // Opening the form shows its first card whole, clear of the Save bar.
-  useEffect(() => {
-    root.current?.firstElementChild?.scrollIntoView?.({ block: 'nearest' })
-  }, [])
 
   const choice = useUtilityChoice(findUtilities, values, values)
   const usage = usageOrEstimate(values.usageKwh, values.energyBill, choice.utility)
@@ -177,6 +171,7 @@ export function ProjectDetailsForm({
     const found = check(values, choice, usage, commercial)
     choice.retry()
     setErrors(found)
+    // A missing utility is explained by its own field.
     if (Object.keys(found).length || !choice.utility) return false
     const utility = choice.utility.name
     const { hoa, months, ...same } = values
@@ -184,7 +179,7 @@ export function ProjectDetailsForm({
     return send(() =>
       onSave({
         ...same,
-        companyName: values.companyName.trim(),
+        companyName: commercial ? values.companyName.trim() : '',
         siteName: values.siteName.trim(),
         address: values.address.trim(),
         unit: values.unit.trim(),
@@ -208,13 +203,22 @@ export function ProjectDetailsForm({
 
   async function submit() {
     if (!(await save())) return
-    unsaved.allowLeaving()
-    void navigate(backTo, { replace: true, state: { notice: 'Project details saved.' } })
+    // What was saved is the new starting point, so Save and Cancel go away.
+    setStart(values)
+    reset()
+    setSaved(true)
   }
 
-  const agreement = (title: string, field: 'installationAgreement' | 'utilityPacket') => (
+  function cancel() {
+    setValues(start)
+    setErrors({})
+    reset()
+  }
+
+  const agreement = (field: 'installationAgreement' | 'utilityPacket') => (
     <AgreementSection
-      title={title}
+      id={detailSectionAnchor(field)}
+      title={titleOf(field)}
       value={values[field]}
       onChange={(value) => set(field, value)}
       signees={signees}
@@ -237,20 +241,29 @@ export function ProjectDetailsForm({
         display: 'flex',
         flexDirection: 'column',
         minWidth: 0,
-        // Keeps what is scrolled to, or tabbed to, clear of the Save bar.
-        '& > section, & input, & [role="combobox"]': { scrollMarginBottom: (theme) => theme.spacing(14) },
-        // Reaches the bottom of the page, where the action bar sits.
-        mb: 'calc(-1 * var(--page-pad-bottom, 0px))',
+        // Keeps what is tabbed to clear of the Save bar.
+        '& input, & [role="combobox"]': { scrollMarginBottom: (theme) => theme.spacing(14) },
       }}
     >
       {/* Autofill is off: it would offer the dealer's own address, not the customer's. */}
-      <AccountSection title="Site address" aside={siteLabel} action={<RequiredNote />}>
+      <AccountSection
+        id={detailSectionAnchor('address')}
+        title={titleOf('address')}
+        aside={siteLabel}
+        action={<RequiredNote />}
+      >
         <FieldGrid>
-          {/* The button that opened the form is gone, so the keyboard starts here. */}
+          <TextField {...text('siteName')} label="Site Name" span={2} />
+          <SelectField
+            label="Site Type"
+            options={siteTypes}
+            value={values.type}
+            onChange={(value) => set('type', value as SiteType)}
+            helperText={commercial ? 'Commercial sites need a company name.' : undefined}
+          />
           {commercial && (
-            <TextField {...text('companyName')} label="Site Company Name" required span="full" autoFocus />
+            <TextField {...text('companyName')} label="Site Company Name" required span="full" />
           )}
-          <TextField {...text('siteName')} label="Site Name" span="full" autoFocus={!commercial} />
           <TextField {...text('address')} label="Address" required span={2} autoComplete="off" />
           <TextField {...text('unit')} label="Unit #" autoComplete="off" />
           <TextField {...text('city')} label="City" required autoComplete="off" />
@@ -288,7 +301,7 @@ export function ProjectDetailsForm({
         </FieldGrid>
       </AccountSection>
 
-      <AccountSection title="Utility">
+      <AccountSection id={detailSectionAnchor('utility')} title={titleOf('utility')}>
         <FieldGrid columns={2}>
           <UtilityFields
             choice={choice}
@@ -316,7 +329,7 @@ export function ProjectDetailsForm({
               usageHint={yearly ? `${formatNumber(yearly * 12)} kWh a year` : undefined}
             />
           )}
-          <ConditionalField value={values.usagePeriod} showWhen="Detail" title="Utility usage">
+          <ConditionalField value={values.usagePeriod} showWhen="Detail" title="Utility Usage">
             <MonthlyUsageTable
               value={values.months}
               onChange={(value) => set('months', value)}
@@ -329,7 +342,7 @@ export function ProjectDetailsForm({
         </FieldGrid>
       </AccountSection>
 
-      <AccountSection title="MSP + Install Type">
+      <AccountSection id={detailSectionAnchor('service')} title={titleOf('service')}>
         <FieldGrid columns={2}>
           <MainServiceFields value={values.mainService} onChange={(value) => set('mainService', value)} />
           <SelectField
@@ -341,10 +354,10 @@ export function ProjectDetailsForm({
         </FieldGrid>
       </AccountSection>
 
-      <AccountSection title="HOA Details">
+      <AccountSection id={detailSectionAnchor('hoa')} title={titleOf('hoa')}>
         <FieldGrid columns={2}>
           <RadioCards
-            label="Is there an HOA?"
+            label="Is There an HOA?"
             name="hoa"
             options={yesNo}
             value={values.hoa}
@@ -362,36 +375,37 @@ export function ProjectDetailsForm({
         </FieldGrid>
       </AccountSection>
 
-      <Box
-        sx={{
-          display: 'grid',
-          ...cardGap,
-          gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
-        }}
-      >
-        {agreement('Installation Agreement', 'installationAgreement')}
-        {agreement('Utility Packet Agreement', 'utilityPacket')}
-      </Box>
-      <FormActions
-        primaryLabel={sending === 'failed' ? 'Try again' : 'Save changes'}
-        primaryDisabled={!dirty}
-        busy={sending === 'sending'}
-        error={
-          sending === 'failed'
-            ? "Couldn't save the project details. Check your connection and try again."
-            : undefined
-        }
-        cancelLabel="Cancel"
-        onCancel={() => void navigate(backTo, { replace: true })}
-      />
+      {/* One under the other, so the account menu can tell which is being read. */}
+      {agreement('installationAgreement')}
+      {agreement('utilityPacket')}
+      {(dirty || sending !== 'ready') && (
+        <FormActions
+          primaryLabel={sending === 'failed' ? 'Try again' : 'Save changes'}
+          busy={sending === 'sending'}
+          error={
+            sending === 'failed'
+              ? "Couldn't save the project details. Check your connection and try again."
+              : undefined
+          }
+          cancelLabel="Cancel"
+          onCancel={cancel}
+        />
+      )}
       {unsaved.dialog}
       {notice}
+      <Snackbar
+        open={saved}
+        autoHideDuration={4000}
+        onClose={() => setSaved(false)}
+        message="Project details saved."
+      />
     </Box>
   )
 }
 
 /** Who signs one of the site's documents, and whether it goes out by itself. */
 function AgreementSection(props: {
+  id: string
   title: string
   value: AgreementSigner
   onChange: (value: AgreementSigner) => void
@@ -400,7 +414,7 @@ function AgreementSection(props: {
   const { value, onChange } = props
   const signee = props.signees.find((s) => s.email === value.signeeEmail)
   return (
-    <AccountSection title={props.title}>
+    <AccountSection id={props.id} title={props.title}>
       <SelectField
         label="Authorized Signee"
         options={props.signees.map((s) => ({ value: s.email, label: s.name }))}

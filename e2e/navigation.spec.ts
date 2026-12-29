@@ -232,12 +232,13 @@ test('an account with several sites switches between them and remembers the site
     .click()
   await expect(page.getByRole('heading', { name: 'The order needs changes' })).toBeVisible()
 
-  const address = page.getByRole('combobox', { name: /^Property address/ })
+  // The site switch, at the top of the account menu's Site part.
+  const address = page.getByRole('navigation', { name: 'Account' }).getByRole('button', { name: /^Site: / })
   await address.click()
-  await page.getByRole('option', { name: /6042 Agave Trl/ }).click()
+  await page.getByRole('menuitem', { name: /6042 Agave Trl/ }).click()
   await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
   await page.reload()
-  await expect(address).toContainText('6042 Agave Trl')
+  await expect(address).toHaveAccessibleName(/6042 Agave Trl/)
   await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
 })
 
@@ -327,27 +328,33 @@ test('a dealer can add a site to an account', async ({ page }) => {
   await page.getByRole('option', { name: 'Basic (sample)' }).click()
   await form.getByRole('button', { name: 'Add Site' }).click()
   await expect(page).toHaveURL(/site=130-0030-04$/)
-  await page.getByRole('combobox', { name: /^Property address/ }).click()
-  await expect(page.getByRole('option')).toHaveCount(4)
+  await page
+    .getByRole('navigation', { name: 'Account' })
+    .getByRole('button', { name: /^Site: / })
+    .click()
+  // The four sites (the one on screen and the three opened last), See All Sites and Add Site.
+  await expect(page.getByRole('menu', { name: 'Sites' }).getByRole('menuitem')).toHaveCount(6)
 })
 
-test("a dealer can edit a site's project details", async ({ page }) => {
+test("a dealer edits a site's details right on the account page", async ({ page }) => {
   await page.goto('/accounts/C1000130/details?site=130-0030-02')
-  await page.getByRole('link', { name: 'Edit details' }).click()
-  await expect(page.getByRole('textbox', { name: /^Site Name/ })).toBeFocused()
+  const address = page.getByRole('textbox', { name: /^Address/ })
+  await expect(address).toHaveValue('6042 Agave Trl')
+  await expect(page.getByRole('button', { name: 'Save changes' })).toHaveCount(0)
+  await address.fill('77 Copper Ridge Ave')
   // Clear of the Save bar.
-  const first = (await page.getByRole('textbox', { name: /^Site Name/ }).boundingBox())!
+  const field = (await address.boundingBox())!
   const bar = (await page.getByRole('group', { name: 'Form actions' }).boundingBox())!
-  expect(first.y + first.height).toBeLessThan(bar.y)
-  await expect(page.getByRole('heading', { level: 1, name: 'Marlow Finch' })).toBeAttached()
-  await page.getByRole('textbox', { name: /^Address/ }).fill('77 Copper Ridge Ave')
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await page.getByRole('button', { name: 'Keep editing' }).click()
+  expect(field.y + field.height).toBeLessThan(bar.y)
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page).toHaveURL(/\/accounts\/C1000130\/details\?site=130-0030-02$/)
   await expect(page.getByText('Project details saved.')).toBeVisible()
-  await expect(page.getByRole('region', { name: /^Site/ })).toContainText('77 Copper Ridge Ave')
-  await expect(page.getByRole('link', { name: 'Edit details' })).toBeInViewport()
+  await expect(address).toHaveValue('77 Copper Ridge Ave')
+  // The account menu takes you down the same page to a table, and lights it.
+  const notes = page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: /^Notes/ })
+  await notes.click()
+  await expect(page.getByRole('table', { name: 'Notes' })).toBeInViewport()
+  await expect(notes).toHaveAttribute('aria-current', 'location')
+  await expect(page).toHaveURL(/\/accounts\/C1000130\/details\?site=130-0030-02$/)
 })
 
 test('the monthly usage table scrolls sideways on a phone', async ({ page }) => {
@@ -669,23 +676,9 @@ test('a dealer chats with the team while using the portal, also on a phone', asy
   expect(await chat.boundingBox()).toEqual({ x: 0, y: 0, width: 375, height: 812 })
 })
 
-test("a site's own chat is in the account menu, also on a phone", async ({ page }) => {
-  await page.goto('/accounts/C1000130/details')
-  const menu = page.getByRole('navigation', { name: 'Account' })
-  await menu.getByRole('link', { name: 'Chats (1), unread message' }).click()
-  const chat = page.getByRole('region', { name: 'Chat' })
-  const message = chat.getByRole('textbox', { name: 'Message' })
-  await expect(chat.getByText('Last read')).toBeInViewport()
-  await expect(message).toBeInViewport()
-  await message.fill('I will look at it now.')
-  await message.press('Enter')
-  await expect(chat.getByText(/^Thanks, we got your message/)).toBeInViewport({ timeout: 15_000 })
-  await expect(menu.getByRole('link', { name: 'Chats', exact: true })).toBeVisible()
-
-  await page.setViewportSize({ width: 375, height: 812 })
+test('the account page has no chat of its own', async ({ page }) => {
   await page.goto('/accounts/C1000130/chats')
-  await expect(message).toBeInViewport()
-  const main = page.getByRole('main')
-  expect(await main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
-  expect((await chat.getByRole('searchbox').boundingBox())!.width).toBeGreaterThan(150)
+  await expect(page).toHaveURL(/\/accounts\/C1000130\/details$/)
+  const menu = page.getByRole('navigation', { name: 'Account' })
+  await expect(menu.getByRole('link', { name: /^Chats/ })).toHaveCount(0)
 })

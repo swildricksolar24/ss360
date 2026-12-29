@@ -1,13 +1,17 @@
 import Add from '@mui/icons-material/Add'
-import OpenInNew from '@mui/icons-material/OpenInNew'
+import EditOutlined from '@mui/icons-material/EditOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import IconButton from '@mui/material/IconButton'
+import Link from '@mui/material/Link'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { Link as RouterLink } from 'react-router'
-import type { Account } from '../../api/types'
+import type { Account, Site } from '../../api/types'
+import { StatusChip } from '../../components/data'
 import { formatDate } from '../../lib/format'
-import { designStudioUrl, newProposalPath } from '../../lib/paths'
+import { newProposalPath } from '../../lib/paths'
 import { textStyle } from '../../theme'
 import { accountCard, accountCardPadding } from './accountCard'
 
@@ -18,13 +22,19 @@ export type AccountRequest = 'design' | 'survey' | 'survey complete' | 'site'
 
 export interface AccountHeaderProps {
   account: Account
-  /** The site on screen, or empty when the account has none. */
-  siteNumber: string
-  /** The property address, which switches sites on accounts with several. */
+  /** The site on screen, or undefined when the account has none. */
+  site?: Site
+  /** The permit office for the site on screen, once its details have loaded. */
+  ahj?: string
+  /** The property address, which switches sites on accounts with several (phones and small tablets). */
   picker?: ReactNode
   /** Opens one of the forms. */
   onRequest: (request: AccountRequest) => void
   onNotBuilt: (form: string) => void
+  /** Opens the window that changes the name, email and phone. Left out for someone who can't. */
+  onEditContact?: () => void
+  /** Opens the Lead Status window for the site on screen. Without it, the status is only shown. */
+  onEditLeadStatus?: () => void
   /** Live's buttons for the office and the DRM, who don't send design requests. */
   forOffice?: boolean
   /** Whether they may add a site. On live a DRM sees the button, switched off. */
@@ -33,17 +43,56 @@ export interface AccountHeaderProps {
   surveyComplete?: boolean
 }
 
-/** The card at the top of the account page: who it is, which property, and what can be started from here. */
+/**
+ * The card at the top of the account page: the name with its status and an edit button, how to reach
+ * them, the facts about the account and the site on screen, then what can be added and the requests
+ * that can be sent.
+ */
 export function AccountHeader({
   account,
-  siteNumber,
+  site,
+  ahj,
   picker,
   onRequest,
   onNotBuilt,
+  onEditContact,
+  onEditLeadStatus,
   forOffice = false,
   surveyComplete = false,
   canAddSite = true,
 }: AccountHeaderProps) {
+  const siteNumber = site?.siteNumber ?? ''
+  const requestsId = useId()
+  const facts: [string, ReactNode][] = [
+    ['Rep', account.accountRep],
+    [
+      'Lead Status',
+      site && onEditLeadStatus ? (
+        <Link
+          component="button"
+          type="button"
+          onClick={onEditLeadStatus}
+          aria-label={`Lead Status: ${site.siteStatus}. Change it or see its history`}
+          sx={{
+            font: 'inherit',
+            fontWeight: 'inherit',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 0.25,
+            verticalAlign: 'baseline',
+          }}
+        >
+          {site.siteStatus}
+          <EditOutlined sx={{ fontSize: '1.1em' }} />
+        </Link>
+      ) : (
+        (site?.siteStatus ?? '--')
+      ),
+    ],
+    ['AHJ', ahj || '--'],
+    ['Utility', site?.utility || '--'],
+    ['Last Modified', formatDate(account.lastModified)],
+  ]
   return (
     <Box
       component="header"
@@ -51,58 +100,54 @@ export function AccountHeader({
         ...accountCard,
         p: accountCardPadding,
         display: 'flex',
-        alignItems: 'flex-start',
-        flexWrap: 'wrap',
+        flexDirection: 'column',
         gap: 2,
       }}
     >
-      <Box sx={{ flex: '1 1 300px', minWidth: 0 }}>
-        <Typography variant="h1">{account.name}</Typography>
+      <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1.25, rowGap: 0.5 }}>
+          <Typography variant="h1">{account.name}</Typography>
+          <StatusChip label={account.status} tone={account.status === 'Active' ? 'success' : 'neutral'} />
+          {onEditContact && (
+            <Tooltip title="Edit contact information">
+              <IconButton aria-label="Edit contact information" size="small" onClick={onEditContact}>
+                <EditOutlined fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
         <Typography sx={{ color: 'st.soft', mt: 0.5, overflowWrap: 'anywhere' }}>
           {[account.email, account.phone].filter(Boolean).join(' · ')}
         </Typography>
         <Box
+          component="dl"
+          aria-label="Account facts"
           sx={{
             display: 'flex',
             flexWrap: 'wrap',
-            gap: '4px 18px',
+            gap: '4px 20px',
+            m: 0,
             mt: 1.25,
             ...textStyle.small,
             color: 'text.secondary',
-            '& b': { color: 'text.primary', fontWeight: 600 },
+            '& > div': { display: 'flex', gap: 0.5 },
+            '& dd': { m: 0, color: 'text.primary', fontWeight: 600 },
           }}
         >
-          <span>
-            Account <b>{account.accountNumber}</b>
-          </span>
-          <span>
-            Rep <b>{account.accountRep}</b>
-          </span>
-          <span>
-            Source <b>{account.source}</b>
-          </span>
-          <span>
-            Updated <b>{formatDate(account.lastModified)}</b>
-          </span>
-          <Box
-            component="span"
-            sx={{
-              fontWeight: 600,
-              color: account.status === 'Active' ? 'secondary.main' : 'text.secondary',
-            }}
-          >
-            {account.status}
-          </Box>
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
         </Box>
       </Box>
-      {picker && <Box sx={{ flexBasis: '100%', pt: 0.75 }}>{picker}</Box>}
-      <Box
-        role="group"
-        aria-label="Account actions"
-        sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, flexBasis: '100%' }}
-      >
+      {picker}
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 20px' }}>
         {/* The two "add" buttons stay side by side, and share the row on a phone. */}
         <Box
+          role="group"
+          aria-label="Add to the account"
           sx={{
             display: 'flex',
             flexWrap: 'wrap',
@@ -125,7 +170,7 @@ export function AccountHeader({
           </Button>
           <Button
             size="small"
-            variant="contained"
+            variant="outlined"
             startIcon={<Add />}
             disabled={!canAddSite}
             onClick={() => onRequest('site')}
@@ -133,41 +178,55 @@ export function AccountHeader({
             Add Site
           </Button>
         </Box>
-        {!forOffice && (
-          <Button
-            size="small"
-            variant="outlined"
-            href={designStudioUrl}
-            target="_blank"
-            rel="noopener"
-            endIcon={<OpenInNew titleAccess="(opens in a new tab)" />}
+        <Box
+          role="group"
+          aria-labelledby={requestsId}
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 1,
+            pl: { sm: 2.5 },
+            borderLeft: { sm: 1 },
+            borderColor: { sm: 'divider' },
+          }}
+        >
+          <Box
+            id={requestsId}
+            component="span"
+            sx={{ ...textStyle.tiny, fontWeight: 600, color: 'text.secondary', mr: 0.5 }}
           >
-            Design Studio
+            Requests
+          </Box>
+          {!forOffice && (
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={!siteNumber}
+              onClick={() => onRequest('design')}
+            >
+              Design Request
+            </Button>
+          )}
+          <Button size="small" variant="outlined" disabled={!siteNumber} onClick={() => onRequest('survey')}>
+            Survey Request
           </Button>
-        )}
-        {!forOffice && (
-          <Button size="small" variant="outlined" disabled={!siteNumber} onClick={() => onRequest('design')}>
-            Design Request
-          </Button>
-        )}
-        <Button size="small" variant="outlined" disabled={!siteNumber} onClick={() => onRequest('survey')}>
-          Survey Request
-        </Button>
-        {surveyComplete && (
-          <Button
-            size="small"
-            variant="outlined"
-            disabled={!siteNumber}
-            onClick={() => onRequest('survey complete')}
-          >
-            Site Survey Complete
-          </Button>
-        )}
-        {comingRequests.map((f) => (
-          <Button key={f} size="small" variant="outlined" onClick={() => onNotBuilt(f)}>
-            {f}
-          </Button>
-        ))}
+          {surveyComplete && (
+            <Button
+              size="small"
+              variant="outlined"
+              disabled={!siteNumber}
+              onClick={() => onRequest('survey complete')}
+            >
+              Site Survey Complete
+            </Button>
+          )}
+          {comingRequests.map((f) => (
+            <Button key={f} size="small" variant="outlined" onClick={() => onNotBuilt(f)}>
+              {f}
+            </Button>
+          ))}
+        </Box>
       </Box>
     </Box>
   )

@@ -1,11 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { FindUtilities } from '../../api/sites'
 import { Providers } from '../../app/providers'
 import { accounts, sites } from '../../mocks/data/dealer'
 import { utilitiesFor } from '../../mocks/data/utilities'
-import { accountLink } from '../../test/accountMenu'
+import { accountLink, openSiteSwitch, siteSwitch } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { AddSiteDialog } from './AddSiteDialog'
 
@@ -150,19 +150,19 @@ describe('Add New Site', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(router.state.location.search).toBe(`?site=${added}`)
     expect(screen.getByText('410 Palo Verde Ln Unit 4 added.')).toBeInTheDocument()
-    const picker = await screen.findByRole('combobox', { name: /^Property address/ })
-    await waitFor(() => expect(picker).toHaveTextContent('410 Palo Verde Ln'))
-    await userEvent.click(picker)
-    expect(screen.getAllByRole('option')).toHaveLength(2)
+    await waitFor(() => expect(siteSwitch()).toHaveAccessibleName(/410 Palo Verde Ln/))
+    // Both sites, See All Sites and Add Site.
+    expect(await openSiteSwitch()).toHaveLength(4)
     await userEvent.keyboard('{Escape}')
-    const card = screen.getByRole('region', { name: /^Site address 410 Palo Verde Ln/ })
-    expect(picker).toHaveTextContent(added)
+    expect(siteSwitch()).toHaveAccessibleName(new RegExp(added))
+    const card = within(await screen.findByRole('region', { name: /^Site Address 410 Palo Verde Ln/ }))
     await waitFor(() =>
-      expect(card).toHaveTextContent(
-        /Address \*410 Palo Verde LnUnit #4City \*TempeState \*ArizonaZip \*85282/,
-      ),
+      expect(card.getByRole('textbox', { name: /^Address/ })).toHaveValue('410 Palo Verde Ln'),
     )
-    expect(screen.getByRole('region', { name: 'Utility' })).toHaveTextContent('12,000 kWh a year')
+    expect(card.getByRole('textbox', { name: /^Unit #/ })).toHaveValue('4')
+    expect(card.getByRole('textbox', { name: /^City/ })).toHaveValue('Tempe')
+    expect(card.getByRole('textbox', { name: /^Zip/ })).toHaveValue('85282')
+    expect(screen.getByRole('textbox', { name: /^Usage/ })).toHaveAccessibleDescription('12,000 kWh a year')
     await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(`Site ${added} added`)
   })

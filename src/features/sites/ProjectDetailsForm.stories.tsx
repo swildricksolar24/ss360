@@ -10,20 +10,18 @@ const { account, sites } = accountDetail(accounts[0].accountNumber)!
 const details = detailsFromSite(sites[0])
 
 /**
- * The account page's Details cards while they are being edited, after "Edit details" (live:
- * /accountSetup/:acct/site/:site/lead). Sample data is made up.
+ * The account page's Details cards, always open to edit; Save and Cancel show once something changes
+ * (live: /accountSetup/:acct/site/:site/lead). Sample data is made up.
  */
 const meta = {
-  title: 'Pages/Dealer/Account/Edit details',
+  title: 'Pages/Dealer/Account/Details cards',
   component: ProjectDetailsForm,
   args: {
-    site: sites[0],
     details,
     signees: [
       { name: account.name, email: account.email, title: 'Owner' },
       { name: 'Hollis Ashford', email: 'hollis.ashford@example.com', title: null },
     ],
-    backTo: '/',
     findUtilities: async ({ state, zip }) => utilitiesFor(state, zip),
     findAreaChoices: async ({ state, city }) => areaChoices(state, city),
     onSave: async () => {},

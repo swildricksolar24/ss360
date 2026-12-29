@@ -789,6 +789,27 @@ export function accountDetail(
       modifiedBy: account.accountRep,
       modifiedOn: daysAgo(age + 60 - i * 5),
     })),
+    // Each site's lead status, as it got there, for its history.
+    ...from.sites
+      .filter((site) => site.accountNumber === accountNumber && site.siteStatus !== 'New Lead')
+      .flatMap((site, i) => [
+        {
+          id: `S${i}a`,
+          activity: `Site ${site.siteNumber} status changed to Contacted. Notes: First call made`,
+          modifiedBy: account.accountRep,
+          modifiedOn: daysAgo(age + 100 - i * 3),
+        },
+        ...(site.siteStatus === 'Contacted'
+          ? []
+          : [
+              {
+                id: `S${i}b`,
+                activity: `Site ${site.siteNumber} status changed to ${site.siteStatus}`,
+                modifiedBy: account.accountRep,
+                modifiedOn: daysAgo(age + 40 - i * 3),
+              },
+            ]),
+      ]),
   ]
   const contacts: Contact[] = Array.from({ length: n(2) }, (_, i) => {
     const name = `${firstNames[(firstNames.length - 1 - i) % firstNames.length]} ${account.name.split(' ')[1]}`

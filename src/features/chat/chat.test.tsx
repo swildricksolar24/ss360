@@ -197,63 +197,16 @@ describe('Chat', () => {
   })
 })
 
-describe("A site's own chat", () => {
-  const menuLink = (name: string | RegExp) =>
-    within(screen.getByRole('navigation', { name: 'Account' })).findByRole('link', { name })
-  const pick = async (address: RegExp) => {
-    await userEvent.click(screen.getByRole('combobox', { name: /^Property address/ }))
-    await userEvent.click(await screen.findByRole('option', { name: address }))
-  }
-
-  it('opens from the account menu, which counts what is unread', async () => {
-    const { router } = renderRoute('/accounts/C1000130/details')
+describe('The account page', () => {
+  it('has no chat of its own: an old Chats address opens the account at the top', async () => {
+    const { router } = renderRoute('/accounts/C1000130/chats')
     await screen.findByRole('heading', { level: 1 })
-    await userEvent.click(await menuLink('Chats (1), unread message'))
-    expect(router.state.location.pathname).toBe('/accounts/C1000130/chats')
-    const chat = await screen.findByRole('region', { name: 'Chat' })
-    expect(await within(chat).findByText('Last read')).toBeInTheDocument()
-    expect(within(chat).getByText('3318 Cholla St')).toBeInTheDocument()
-    expect(box()).not.toHaveFocus()
-    expect(await menuLink('Chats')).toHaveAttribute('aria-current', 'page')
-    // The general chat is another one.
-    expect(await chatButton(', 2 unread messages')).toBeInTheDocument()
-  })
-
-  it('follows the address picker, and keeps what was being written for each site', async () => {
-    renderRoute('/accounts/C1000130/chats?site=130-0030-01')
-    await screen.findByRole('log')
-    await userEvent.type(box(), 'About Cholla')
-    await pick(/6042 Agave Trl/)
-    expect(await screen.findByText('6042 Agave Trl')).toBeInTheDocument()
-    await screen.findByRole('log')
-    expect(box()).toHaveValue('')
-    await userEvent.type(box(), 'About Agave{Enter}')
-    expect(await within(screen.getByRole('log')).findByText(/^(Sent|Seen by 2)/)).toBeInTheDocument()
-    await pick(/3318 Cholla St/)
-    await screen.findByRole('log')
-    expect(box()).toHaveValue('About Cholla')
-    expect(screen.queryByText('About Agave')).not.toBeInTheDocument()
-  })
-
-  it('keeps a message that did not send while another page is open', async () => {
-    failOnce('post', '/api/sites/:siteNumber/chat/messages')
-    renderRoute('/accounts/C1000130/chats')
-    await screen.findByRole('log')
-    await userEvent.type(box(), 'Hello{Enter}')
-    await screen.findByText('Not sent')
-    await userEvent.click(await menuLink(/^Notes/))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/accounts/C1000130/details'))
+    const menu = screen.getByRole('navigation', { name: 'Account' })
+    expect(within(menu).queryByRole('link', { name: /^Chats/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('log')).not.toBeInTheDocument()
-    await userEvent.click(await menuLink('Chats'))
-    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
-    expect(await within(screen.getByRole('log')).findByText(/^(Sent|Seen by 2)/)).toBeInTheDocument()
-  })
-
-  it('goes back to the message box from Details', async () => {
-    renderRoute('/accounts/C1000130/chats')
-    await screen.findByRole('log')
-    await userEvent.click(screen.getByRole('button', { name: 'Details' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Back to the chat' }))
-    expect(box()).toHaveFocus()
+    // The team chat is still there.
+    expect(await chatButton(', 2 unread messages')).toBeInTheDocument()
   })
 })
 

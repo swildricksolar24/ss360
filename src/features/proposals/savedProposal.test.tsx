@@ -188,7 +188,7 @@ describe('Saved proposal', () => {
 
     // The account shows the same.
     await act(() => router.navigate('/accounts/C1000130/details?site=130-0030-02'))
-    expect(await screen.findByText(/order 130-0030-02-01\. You will hear back/)).toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1 })
     await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByText('Proposal 130-0030-02-01 order submitted')).toBeInTheDocument()
   }, 20_000)
@@ -465,7 +465,7 @@ describe("The cards' options", () => {
     await open(accepted)
     // The account's own card above still has its buttons.
     const options =
-      /^(Edit (?!Details)|Add \/ Modify|Add (Array|Notes|Allowance|Discount|Plan)|Remove|Generate)/
+      /^(Edit (?!Details|contact information)|Add \/ Modify|Add (Array|Notes|Allowance|Discount|Plan)|Remove|Generate)/
     expect(screen.queryAllByRole('button', { name: options })).toEqual([])
     expect(card('Price').getByRole('list', { name: 'Display in Proposal' })).toHaveTextContent(
       'Proposal Name: shown',

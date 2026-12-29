@@ -27,7 +27,6 @@ export function InsideAccount({ accountNumber, siteNumber, tab, children }: Insi
       onAdd={{ file: nothing, note: nothing, contact: nothing, referral: nothing }}
       takenEmails={[]}
       projectDetails={() => null}
-      chat={() => null}
     />
   )
 }

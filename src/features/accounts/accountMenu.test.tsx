@@ -2,35 +2,67 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { accountDetail, accounts, proposals, sites } from '../../mocks/data/dealer'
-import { accountLink } from '../../test/accountMenu'
+import { accountLink, pickSite } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 
 const several = accounts.find((a) => a.siteCount === 3)!
 const [first, second] = sites.filter((s) => s.accountNumber === several.accountNumber)
 const menu = () => screen.queryByRole('navigation', { name: 'Account' })
 const at = (siteNumber: string) => proposals.filter((p) => p.siteNumber === siteNumber).length
+const keepsSite = (siteNumber: string) => new RegExp(`site=${siteNumber}(#|$)`)
 
 describe('Account menu', () => {
   it('counts the site on screen, and every link keeps that site', async () => {
     renderRoute(`/accounts/${several.accountNumber}/details?site=${second.siteNumber}`)
     await screen.findByRole('heading', { level: 1, name: several.name })
     expect(accountLink('Proposals')).toHaveAccessibleName(`Proposals (${at(second.siteNumber)})`)
-    for (const link of within(menu()!).getAllByRole('link'))
-      expect(link).toHaveAttribute('href', expect.stringMatching(new RegExp(`site=${second.siteNumber}$`)))
+    // On the single page, everything but List is a part of it.
+    const links = within(menu()!).getAllByRole('link').slice(1)
+    expect(links).toHaveLength(14)
+    expect(links.filter((link) => link.getAttribute('href')?.startsWith('#'))).toHaveLength(13)
+    expect(accountLink('List')).toHaveAttribute('href', expect.stringMatching(keepsSite(second.siteNumber)))
 
-    await userEvent.click(screen.getByRole('combobox', { name: /^Property address/ }))
-    await userEvent.click(await screen.findByRole('option', { name: new RegExp(first.siteNumber) }))
+    // From List, every link opens the single page at its part, for the same site.
+    await userEvent.click(accountLink('List'))
+    await screen.findByRole('table', { name: 'Sites' })
+    for (const link of within(menu()!).getAllByRole('link').slice(1))
+      expect(link).toHaveAttribute('href', expect.stringMatching(keepsSite(second.siteNumber)))
+    expect(accountLink(/^Utility(,|$)/)).toHaveAttribute(
+      'href',
+      `/accounts/${several.accountNumber}/details?site=${second.siteNumber}#details-utility`,
+    )
+
+    await pickSite(new RegExp(first.siteNumber))
     expect(accountLink('Proposals')).toHaveAccessibleName(`Proposals (${at(first.siteNumber)})`)
     expect(accountLink('Orders')).toHaveAccessibleName(/needs changes$/)
   })
 
   it('leaves the site out of the links when there is only one', async () => {
-    const single = accounts.find((a) => a.siteCount === 1)!
-    renderRoute(`/accounts/${single.accountNumber}/details`)
+    const single = accounts.find(
+      (a) => a.siteCount === 1 && proposals.some((p) => p.accountNumber === a.accountNumber),
+    )!
+    const { router } = renderRoute(`/accounts/${single.accountNumber}/details`)
     await screen.findByRole('heading', { level: 1, name: single.name })
     const files = accountDetail(single.accountNumber)!.files.length
     expect(accountLink('Files')).toHaveAccessibleName(`Files (${files})`)
+    expect(accountLink('Files')).toHaveAttribute('href', '#account-files')
+    const proposal = proposals.find((p) => p.accountNumber === single.accountNumber)!
+    await router.navigate(`/accounts/${single.accountNumber}/proposals/${proposal.proposalNumber}`)
+    await screen.findByRole('heading', { level: 2, name: proposal.proposalName })
     expect(accountLink('Files')).toHaveAttribute('href', `/accounts/${single.accountNumber}/files`)
+  })
+
+  it('shows how filled in each Details card is, and that there are contacts', async () => {
+    renderRoute(`/accounts/${several.accountNumber}/details?site=${second.siteNumber}`)
+    await screen.findByRole('form', { name: 'Project Details' })
+    expect(accountLink('Site Address')).toHaveAccessibleName(
+      /^Site Address, (complete|partly filled, \d+ of \d+)$/,
+    )
+    expect(accountLink('HOA Details')).toHaveAccessibleName('HOA Details, not started')
+    const contacts = accountDetail(several.accountNumber)!.contacts.length
+    expect(accountLink('Contacts')).toHaveAccessibleName(
+      `Contacts (${contacts}), ${contacts ? 'complete' : 'not started'}`,
+    )
   })
 
   it('shows only on the pages of an account', async () => {

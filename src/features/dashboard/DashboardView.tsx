@@ -122,13 +122,90 @@ export interface DashboardViewProps {
   actions?: ReactNode
 }
 
+/** What the list under the cards shows: the "Needs you" tasks, or one card's queue. */
+type Pick = 'needs' | DashboardFilter
+
+/** Six cards: "Needs you", the four queues and commissions. Three to a row, all six on a wide screen. */
+const cardGridSx = {
+  ...statGridSx,
+  gridTemplateColumns: {
+    ...statGridSx.gridTemplateColumns,
+    lg: 'repeat(3, minmax(0, 1fr))',
+    xl: 'repeat(6, minmax(0, 1fr))',
+  },
+}
+
+const needsHint =
+  'Orders that need fixing and accepted proposals whose documents have not gone out, with a button for each.'
+
+/** The "Needs you" tasks as cards, each with the button that does it. */
+function NeedsList({ needs }: { needs: Need[] }) {
+  if (needs.length === 0)
+    return (
+      <Box
+        sx={{
+          p: 2.25,
+          textAlign: 'center',
+          color: 'text.secondary',
+          border: 1,
+          borderStyle: 'dashed',
+          borderColor: 'divider',
+          borderRadius: `${radius.card}px`,
+          bgcolor: 'background.paper',
+        }}
+      >
+        Nothing needs you right now.
+      </Box>
+    )
+  return (
+    <Box
+      component="ul"
+      aria-label="Needs you"
+      sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1.25 }}
+    >
+      {needs.map((n) => (
+        <Box
+          component="li"
+          key={n.id}
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px 16px',
+            px: 2,
+            py: 1.75,
+            bgcolor: 'background.paper',
+            border: 1,
+            borderColor: n.primary ? 'st.warnLine' : 'divider',
+            borderRadius: `${radius.card}px`,
+          }}
+        >
+          <Box sx={{ flex: '1 1 360px', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
+            <Box>
+              <StatusChip label={n.kind} tone="warning" />
+            </Box>
+            <Typography variant="h3">{n.title}</Typography>
+            <Typography variant="body2" sx={{ color: 'st.soft' }}>
+              {n.text}
+            </Typography>
+          </Box>
+          <Button component={RouterLink} to={n.to} variant={n.primary ? 'contained' : 'outlined'}>
+            {n.action}
+          </Button>
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
 /**
- * Dealer home, laid out as Round 12's Home: a greeting, five count cards that pick the list at
- * the bottom, and a "Needs you" list of the things waiting on the dealer.
+ * Dealer home, laid out as Round 12's Home: a greeting, then count cards that pick the list under
+ * them. The first card, "Needs you", is picked to start and lists the things waiting on the
+ * dealer, each with a button to do it.
  */
 export function DashboardView({ data, firstName, actions }: DashboardViewProps) {
-  const [filter, setFilter] = useState<DashboardFilter>('requiresAttention')
-  const queue = queues.find((q) => q.id === filter)!
+  const [pick, setPick] = useState<Pick>('needs')
+  const queue = queues.find((q) => q.id === pick)
   const needs = needsFrom(data.rows)
   const inQueue = (id: DashboardFilter) => data.rows.filter((r) => r.filters.includes(id))
   /** Under each card's number: when the oldest in it was accepted, when its rows have a date. */
@@ -140,21 +217,26 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
       .sort()[0]
     return oldest ? `Oldest accepted ${formatDate(oldest)}` : undefined
   }
+  const toFix = needs.filter((n) => n.primary).length
+  const needsNote =
+    needs.length === 0 ? 'Nothing waiting' : `${toFix} to fix, ${needs.length - toFix} to send`
 
-  const items: RecordListItem[] = data.rows
-    .filter((r) => r.filters.includes(filter))
-    .sort((a, b) => (b.acceptedOn ?? '').localeCompare(a.acceptedOn ?? ''))
-    .map((r) => ({
-      id: r.proposalNumber,
-      title: r.accountName,
-      detail: `${r.accountRep} · Agreement ${lower(r.agreement)}, utility packet ${lower(r.utilityPacket)}`,
-      meta: r.acceptedOn ? `Accepted ${formatDate(r.acceptedOn)}` : 'Not accepted yet',
-      status: <StatusChip label={queue.chip.label} tone={queue.chip.tone} />,
-      to: proposalPath(r),
-    }))
+  const items: RecordListItem[] = queue
+    ? data.rows
+        .filter((r) => r.filters.includes(queue.id))
+        .sort((a, b) => (b.acceptedOn ?? '').localeCompare(a.acceptedOn ?? ''))
+        .map((r) => ({
+          id: r.proposalNumber,
+          title: r.accountName,
+          detail: `${r.accountRep} · Agreement ${lower(r.agreement)}, utility packet ${lower(r.utilityPacket)}`,
+          meta: r.acceptedOn ? `Accepted ${formatDate(r.acceptedOn)}` : 'Not accepted yet',
+          status: <StatusChip label={queue.chip.label} tone={queue.chip.tone} />,
+          to: proposalPath(r),
+        }))
+    : []
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3.25, maxWidth: 1100 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3.25 }}>
       <Box component="section" sx={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 2 }}>
         <Box sx={{ flex: 1, minWidth: 240 }}>
           <Typography variant="h1">
@@ -172,7 +254,15 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
         {actions}
       </Box>
 
-      <Box sx={statGridSx}>
+      <Box sx={cardGridSx}>
+        <StatCard
+          value={needs.length}
+          label="Needs you"
+          note={needsNote}
+          tone={needs.length > 0 ? 'warning' : 'default'}
+          selected={pick === 'needs'}
+          onClick={() => setPick('needs')}
+        />
         {queues.map((q) => {
           const rows = inQueue(q.id)
           const n = rows.length
@@ -183,8 +273,8 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
               label={q.label}
               note={note(rows)}
               tone={q.urgent && n > 0 ? 'warning' : 'default'}
-              selected={q.id === filter}
-              onClick={() => setFilter(q.id)}
+              selected={q.id === pick}
+              onClick={() => setPick(q.id)}
             />
           )
         })}
@@ -194,66 +284,18 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
         />
       </Box>
 
-      <Box
-        component="section"
-        aria-labelledby="needs-you"
-        sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}
-      >
-        <Box id="needs-you">
-          <SectionTitle title="Needs you" aside={needs.length} />
-        </Box>
-        {needs.length === 0 ? (
-          <Box
-            sx={{
-              p: 2.25,
-              textAlign: 'center',
-              color: 'text.secondary',
-              border: 1,
-              borderStyle: 'dashed',
-              borderColor: 'divider',
-              borderRadius: `${radius.card}px`,
-              bgcolor: 'background.paper',
-            }}
-          >
-            Nothing needs you right now.
-          </Box>
-        ) : (
-          needs.map((n) => (
-            <Box
-              key={n.id}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '12px 16px',
-                px: 2,
-                py: 1.75,
-                bgcolor: 'background.paper',
-                border: 1,
-                borderColor: n.primary ? 'st.warnLine' : 'divider',
-                borderRadius: `${radius.card}px`,
-              }}
-            >
-              <Box sx={{ flex: '1 1 360px', display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-                <Box>
-                  <StatusChip label={n.kind} tone="warning" />
-                </Box>
-                <Typography variant="h3">{n.title}</Typography>
-                <Typography variant="body2" sx={{ color: 'st.soft' }}>
-                  {n.text}
-                </Typography>
-              </Box>
-              <Button component={RouterLink} to={n.to} variant={n.primary ? 'contained' : 'outlined'}>
-                {n.action}
-              </Button>
-            </Box>
-          ))
-        )}
-      </Box>
-
       <Box component="section" sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-        <SectionTitle title={queue.label} help={queue.hint} />
-        <RecordList label={queue.label} items={items} emptyText={queue.empty} />
+        {queue ? (
+          <>
+            <SectionTitle title={queue.label} help={queue.hint} />
+            <RecordList label={queue.label} items={items} emptyText={queue.empty} />
+          </>
+        ) : (
+          <>
+            <SectionTitle title="Needs you" aside={needs.length} help={needsHint} />
+            <NeedsList needs={needs} />
+          </>
+        )}
       </Box>
     </Box>
   )

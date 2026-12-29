@@ -11,17 +11,24 @@ export interface AccountSectionProps {
   aside?: ReactNode
   /** A button across from the title. */
   action?: ReactNode
+  /** For linking to the card, e.g. from the account menu. */
+  id?: string
   children: ReactNode
 }
 
 /** One white card on the account page, named by its heading. */
-export function AccountSection({ title, aside, action, children }: AccountSectionProps) {
+export function AccountSection({ title, aside, action, id, children }: AccountSectionProps) {
   const titleId = useId()
   return (
     <Box
       component="section"
+      id={id}
+      tabIndex={id ? -1 : undefined}
       aria-labelledby={titleId}
       sx={{
+        // Clear of the top of the page when the menu scrolls to it.
+        scrollMarginTop: 24,
+        '&:focus': { outline: 'none' },
         display: 'flex',
         flexDirection: 'column',
         gap: 1.25,

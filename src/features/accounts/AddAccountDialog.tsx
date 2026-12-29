@@ -121,7 +121,7 @@ export function AddAccountDialog({
     autoComplete: 'off',
     slotProps: { htmlInput: { maxLength: personLimits[field] } },
   })
-  const siteText = (field: 'address' | 'unit' | 'city' | 'zip' | 'companyName') => ({
+  const siteText = (field: 'address' | 'unit' | 'city' | 'zip' | 'companyName' | 'siteName') => ({
     value: site.values[field],
     onChange: (event: { target: { value: string } }) => site.set(field, event.target.value),
     error: site.errors[field],
@@ -321,6 +321,8 @@ export function AddAccountDialog({
               <ConditionalField value={site.values.type} showWhen="Commercial">
                 <TextField {...siteText('companyName')} label="Site Company Name" required span="full" />
               </ConditionalField>
+              {/* The dealer's own name for it, e.g. "Lake House". It can be changed on the Site Address card later. */}
+              <TextField {...siteText('siteName')} label="Site Name" span="full" />
               <TextField {...siteText('address')} label="Address" required autoFocus span={2} />
               <TextField {...siteText('unit')} label="Unit #" />
               <TextField {...siteText('city')} label="City" required />

@@ -1,5 +1,6 @@
 import type { AccountDetail, Order } from '../../api/types'
 import { mainProposal, nextStep } from './accountStatus'
+import type { HistoryEvent } from '../../components/data/HistoryDialog'
 
 /**
  * The account with only one site's records. Files, notes, activity, contacts and referrals belong
@@ -47,4 +48,19 @@ export const recordSite = (detail: AccountDetail, proposalNumber: string): strin
 export function onlyOrder(detail: AccountDetail, siteNumber: string): Order | undefined {
   const { orders } = siteDetail(detail, siteNumber)
   return orders.length === 1 && orders[0].orderStatus !== 'Pending Submission' ? orders[0] : undefined
+}
+
+/**
+ * One site's lead status changes, from the account's activity log ("Site … status changed to Sold.
+ * Notes: …"), for the Lead Status window.
+ */
+export function leadStatusHistory(whole: AccountDetail, siteNumber: string): HistoryEvent[] {
+  const prefix = `Site ${siteNumber} status changed to `
+  return whole.activity
+    .filter((entry) => entry.activity.startsWith(prefix))
+    .map((entry) => ({
+      activity: `Changed to ${entry.activity.slice(prefix.length)}`,
+      on: entry.modifiedOn,
+      by: entry.modifiedBy,
+    }))
 }

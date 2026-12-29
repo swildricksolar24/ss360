@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProjectDetails } from '../../api/types'
 import { accountDetail } from '../../mocks/data/dealer'
 import { server } from '../../mocks/node'
-import { accountLink } from '../../test/accountMenu'
+import { accountLink, pickSite } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 
 /** Marlow Finch's second site: 6042 Agave Trl, Mesa, AZ 85205. */
@@ -42,32 +42,35 @@ function watchSaves() {
 }
 
 describe('Project Details', () => {
-  it('opens from the account page with what is on file for the site', async () => {
+  it('is open to edit on the account page, with what is on file for the site', async () => {
     renderRoute(`/accounts/C1000130/details?site=${siteNumber}`)
-    await userEvent.click(await screen.findByRole('link', { name: 'Edit details' }))
-    expect(await screen.findByRole('form', { name: 'Project Details' })).toBeInTheDocument()
-    // Still the account page, with the same cards.
+    const form = within(await screen.findByRole('form', { name: 'Project Details' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Marlow Finch' })).toBeInTheDocument()
-    expect(accountLink('Details')).toHaveAttribute('aria-current', 'page')
-    const cards = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    const cards = form.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
     expect(cards).toEqual([
-      'Where it stands6042 Agave Trl',
-      'Site address6042 Agave Trl',
+      'Site Address6042 Agave Trl',
       'Utility',
       'MSP + Install Type',
       'HOA Details',
       'Installation Agreement',
       'Utility Packet Agreement',
     ])
-    expect(box(/^Site Name/)).toHaveFocus()
+    expect(form.queryByRole('link', { name: /^Edit/ })).not.toBeInTheDocument()
     expect(box(/^Address/)).toHaveValue('6042 Agave Trl')
     expect(box(/^City/)).toHaveValue('Mesa')
     expect(list(/^State/)).toHaveTextContent('Arizona')
     expect(box(/^Zip/)).toHaveValue('85205')
+    expect(list(/^Site Type/)).toHaveTextContent('Residential')
+    await waitFor(() => expect(list(/^Utility/)).toHaveTextContent('Salt River Project'))
     expect(box(/^Usage/)).toHaveValue('11800')
     expect(list(/^Busbar Rating/)).toHaveTextContent('225 AMP')
-    // Nothing to save yet.
-    expect(button('Save changes')).toBeDisabled()
+    // Nothing to save until something changes; Cancel puts it back.
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+    await retype(/^Meter #/, 'M-1')
+    expect(button('Save changes')).toBeEnabled()
+    await userEvent.click(button('Cancel'))
+    expect(box(/^Meter #/)).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
   })
 
   it('saves, then shows the changes in the same cards', async () => {
@@ -93,9 +96,9 @@ describe('Project Details', () => {
       await screen.findByText('Project details saved.', undefined, { timeout: 5000 }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/accounts/C1000130/details')
-    expect(router.state.location.search).toBe(`?site=${siteNumber}`)
-    expect(screen.queryByRole('form')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Edit details' })).toHaveFocus()
+    expect(router.state.location.search).toBe(`?site=${siteNumber}&edit=true`)
+    // Still open, with nothing left to save.
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
     expect(saved[0]).toMatchObject({
       address: '77 Copper Ridge Ave',
       usagePeriod: 'Monthly',
@@ -107,25 +110,36 @@ describe('Project Details', () => {
       installationAgreement: { signeeEmail: 'marlow.finch@example.com', autoSend: false },
       utilityPacket: { signeeEmail: '', autoSend: true },
     })
-    // Every card on the account page has the new answers.
-    const card = (name: string | RegExp) => screen.getByRole('region', { name })
-    expect(card(/^Site/)).toHaveTextContent(/77 Copper Ridge Ave.*Mesa.*85205.*City of Mesa/)
-    expect(card('Utility')).toHaveTextContent('1,000 kWh a month, 12,000 kWh a year')
-    expect(card('MSP + Install Type')).toHaveTextContent(/400 AMP.*400 AMP.*400 AMP.*Flat Roof/)
-    expect(card('HOA Details')).toHaveTextContent(/Yes.*Juniper Flats \(sample\)/)
-    expect(card('Installation Agreement')).toHaveTextContent(/marlow\.finch@example\.com.*DocumentNo$/)
-    expect(card('Utility Packet Agreement')).toHaveTextContent(/Not given.*DocumentYes$/)
+    expect(box(/^Address/)).toHaveValue('77 Copper Ridge Ave')
+    expect(list(/^Install Type/)).toHaveTextContent('Flat Roof')
+    // The account menu says the HOA card is filled in now.
+    expect(accountLink('HOA Details')).toHaveAccessibleName('HOA Details, complete')
     await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(
       `Project details updated for site ${siteNumber}`,
     )
 
-    // Opening it again shows what was saved.
-    await userEvent.click(accountLink('Details'))
-    await userEvent.click(screen.getByRole('link', { name: 'Edit details' }))
-    await screen.findByRole('form', { name: 'Project Details' })
-    expect(box(/^Address/)).toHaveValue('77 Copper Ridge Ave')
+    // Coming back to the site shows what was saved.
+    await pickSite(/3318 Cholla St/)
+    await pickSite(/77 Copper Ridge Ave/)
+    await waitFor(() => expect(box(/^Address/)).toHaveValue('77 Copper Ridge Ave'))
     expect(list(/^Community Name/)).toHaveValue('Juniper Flats (sample)')
+  })
+
+  it('changes the site between Residential and Commercial', async () => {
+    const saved = watchSaves()
+    await open()
+    expect(screen.queryByRole('textbox', { name: /^Site Company Name/ })).not.toBeInTheDocument()
+    await pick(/^Site Type/, 'Commercial')
+    expect(box(/^Site Company Name/)).toBeRequired()
+    await userEvent.click(button('Save changes'))
+    expect(screen.getByText("Enter the site's company name")).toBeInTheDocument()
+    await retype(/^Site Company Name/, 'Sample Bakery LLC')
+    await userEvent.click(button('Save changes'))
+    expect(
+      await screen.findByText('Project details saved.', undefined, { timeout: 5000 }),
+    ).toBeInTheDocument()
+    expect(saved[0]).toMatchObject({ type: 'Commercial', companyName: 'Sample Bakery LLC' })
   })
 
   it('asks for the company on a commercial site only', async () => {
@@ -136,7 +150,7 @@ describe('Project Details', () => {
     view.unmount()
 
     renderRoute(`/accounts/C1000101/details?site=${commercial.siteNumber}&edit=true`)
-    expect(await screen.findByRole('textbox', { name: /^Site Company Name/ })).toHaveFocus()
+    expect(await screen.findByRole('textbox', { name: /^Site Company Name/ })).toBeInTheDocument()
     expect(box(/^Site Company Name/)).toBeRequired()
     expect(box(/^Site Company Name/)).toHaveValue(commercial.companyName)
     await waitFor(() => expect(list(/^Utility/)).toHaveTextContent(commercial.utility))
@@ -155,9 +169,7 @@ describe('Project Details', () => {
       await screen.findByText('Project details saved.', undefined, { timeout: 5000 }),
     ).toBeInTheDocument()
     expect(saved[0].companyName).toBe('Sample Bakery LLC')
-    expect(screen.getByRole('region', { name: /^Site address/ })).toHaveTextContent(
-      'Site Company Name *Sample Bakery LLC',
-    )
+    expect(box(/^Site Company Name/)).toHaveValue('Sample Bakery LLC')
   })
 
   it('shows what to fix, and goes to the first field with a problem', async () => {
@@ -218,21 +230,18 @@ describe('Project Details', () => {
       bill: 130,
       demandKw: null,
     })
-    expect(screen.getByRole('region', { name: 'Utility' })).toHaveTextContent(
-      '2,000 kWh a year, given by month',
-    )
   })
 
   it('asks before leaving with changes: keep editing, or discard', async () => {
     const { router } = await open()
     await retype(/^Meter #/, 'M-1')
-    await userEvent.click(button('Cancel'))
+    await userEvent.click(screen.getByRole('link', { name: 'Proposals', current: false }))
     const question = await screen.findByRole('dialog', { name: 'Save your changes?' })
     await userEvent.click(within(question).getByRole('button', { name: 'Keep editing' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(box(/^Meter #/)).toHaveValue('M-1')
 
-    await userEvent.click(screen.getByRole('link', { name: 'Proposals' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Proposals', current: false }))
     await userEvent.click(await screen.findByRole('button', { name: 'Discard' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/proposals'))
   })
@@ -257,23 +266,22 @@ describe('Project Details', () => {
 
   it('leaves without asking when nothing changed', async () => {
     const { router } = await open()
-    await userEvent.click(button('Cancel'))
-    await waitFor(() => expect(screen.queryByRole('form')).not.toBeInTheDocument())
-    expect(router.state.location.search).toBe(`?site=${siteNumber}`)
-    expect(screen.getByRole('link', { name: 'Edit details' })).toHaveFocus()
+    await userEvent.click(screen.getByRole('link', { name: 'Proposals', current: false }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/proposals'))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('asks before another tab or site takes the edits away', async () => {
+  it('keeps the edits while moving around the page, and asks before another site takes them away', async () => {
     const { router } = await open()
     await retype(/^Meter #/, 'M-1')
     await userEvent.click(accountLink('Notes'))
-    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await userEvent.click(screen.getByRole('combobox', { name: /^Property address/ }))
-    await userEvent.click(await screen.findByRole('option', { name: /3318 Cholla St/ }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(box(/^Meter #/)).toHaveValue('M-1')
+    await pickSite(/3318 Cholla St/)
     await userEvent.click(await screen.findByRole('button', { name: 'Discard' }))
     await waitFor(() => expect(router.state.location.search).toBe('?site=130-0030-01'))
-    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    await waitFor(() => expect(box(/^Address/)).toHaveValue('3318 Cholla St'))
+    expect(box(/^Meter #/)).toHaveValue('')
   })
 
   it('keeps the changes and offers to try again when saving fails', async () => {
@@ -297,8 +305,9 @@ describe('Project Details', () => {
     const old = renderRoute(`/accounts/C1000130/details/edit?site=${siteNumber}`)
     expect(await screen.findByRole('form', { name: 'Project Details' })).toBeInTheDocument()
     old.unmount()
+    // A site the account doesn't have shows its first one instead.
     renderRoute('/accounts/C1000130/details/edit?site=999')
-    expect(await screen.findByRole('link', { name: 'Edit details' })).toBeInTheDocument()
-    expect(screen.queryByRole('form')).not.toBeInTheDocument()
+    await screen.findByRole('form', { name: 'Project Details' })
+    await waitFor(() => expect(box(/^Address/)).toHaveValue('3318 Cholla St'))
   })
 })

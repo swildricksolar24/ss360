@@ -1,20 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import type { UseQueryResult } from '@tanstack/react-query'
-import { useState } from 'react'
-import { sampleSiteChat } from '../../mocks/data/chat'
 import { accountDetail, accounts } from '../../mocks/data/dealer'
-import { detailsFromSite } from '../../mocks/data/projectDetails'
+import { areaChoices, detailsFromSite } from '../../mocks/data/projectDetails'
 import { utilitiesFor } from '../../mocks/data/utilities'
 import { withRouter } from '../../test/withRouter'
-import type { Chat, ProjectDetails, Site } from '../../api/types'
+import type { ProjectDetails, Site } from '../../api/types'
+import { ProjectDetailsForm } from '../sites/ProjectDetailsForm'
 import { signeesOf } from '../sites/signees'
-import { emptyDraft } from '../chat/message'
-import { SiteChatView } from '../chat/SiteChatView'
 import { siteToOpen } from './accountSites'
 import type { AccountTab } from './accountTabs'
 import { AccountView } from './AccountView'
-import { ProjectDetailsCards } from './ProjectDetailsCards'
-import { SiteCard } from './SiteCard'
 
 const details = accounts.map((a) => accountDetail(a.accountNumber)!)
 // The account with the most going on, so its tabs have rows.
@@ -25,46 +19,24 @@ const needsFix = details.find((d) => d.orders.some((o) => o.orderStatus === 'Att
 const brandNew = details.find((d) => d.proposals.length === 0)!
 const severalSites = details.find((d) => d.sites.length > 2)!
 
-/** The cards about a site, as the page shows them once they have loaded. */
-const siteCards = (site: Site, siteLabel?: string, answers?: Partial<ProjectDetails>) => {
-  const details = { ...detailsFromSite(site), ...answers }
-  return (
-    <>
-      <SiteCard site={site} siteLabel={siteLabel} details={details} />
-      <ProjectDetailsCards details={details} signees={signeesOf(busiest)} />
-    </>
-  )
-}
-
-const nothing = async () => {}
-function SampleSiteChat({ site }: { site: Site }) {
-  const [draft, setDraft] = useState(emptyDraft)
-  const chat = { data: sampleSiteChat(site.siteNumber), isPending: false, isLoadingError: false }
-  return (
-    <SiteChatView
-      address={site.address.split(',')[0]}
-      chat={chat as UseQueryResult<Chat>}
-      outbox={[]}
-      draft={draft}
-      onDraft={setDraft}
-      calls={{
-        send: () => {},
-        retry: () => {},
-        discard: () => {},
-        edit: nothing,
-        remove: nothing,
-        react: nothing,
-        markRead: nothing,
-      }}
-      onSay={() => {}}
-    />
-  )
-}
+/** The Details cards about a site, open to edit, as the page shows them once they have loaded. */
+const siteCards = (site: Site, siteLabel?: string, answers?: Partial<ProjectDetails>) => (
+  <ProjectDetailsForm
+    key={site.siteNumber}
+    siteLabel={siteLabel}
+    details={{ ...detailsFromSite(site), ...answers }}
+    signees={signeesOf(busiest)}
+    findUtilities={async ({ state, zip }) => utilitiesFor(state, zip)}
+    findAreaChoices={async ({ state, city }) => areaChoices(state, city)}
+    onSave={async () => {}}
+  />
+)
 
 /**
- * One account, with the live portal's nine tabs (live: /accountSetup/:acct/site/:site/lead). Details
- * starts with where the account stands, then shows what is on file for the site. Every button opens its form,
- * except STF Credit Check, which says it is coming. Sample data is made up.
+ * One account on one scrolling page (live: nine tabs, /accountSetup/:acct/site/:site/lead): the site's
+ * Details cards, always open to edit, then its tables and the account's. The tab stories start the page
+ * at that table. Every button opens its form, except STF Credit Check, which says it is coming. Sample
+ * data is made up.
  */
 const meta = {
   title: 'Pages/Dealer/Account',
@@ -77,6 +49,8 @@ const meta = {
     onSurveyRequest: async () => {},
     findUtilities: async ({ state, zip }) => utilitiesFor(state, zip),
     onAddSite: async () => busiest.sites[0],
+    onUpdateContact: async () => {},
+    ahj: 'City of Tempe (sample)',
     onAdd: {
       file: async () => {},
       note: async () => {},
@@ -85,7 +59,6 @@ const meta = {
     },
     takenEmails: [busiest.account.email],
     projectDetails: (site, siteLabel) => siteCards(site, siteLabel),
-    chat: (site) => <SampleSiteChat site={site} />,
   },
   decorators: [withRouter(`/accounts/${busiest.account.accountNumber}/details`)],
 } satisfies Meta<typeof AccountView>
@@ -119,8 +92,6 @@ export const DetailsFilledIn: Story = {
 }
 export const Proposals: Story = { args: { tab: 'proposals' } }
 export const Orders: Story = { args: { tab: 'orders' } }
-/** The site's own conversation with the team. */
-export const Chats: Story = { args: { tab: 'chats' } }
 export const Files: Story = { args: { tab: 'files' } }
 export const Notes: Story = { args: { tab: 'notes' } }
 export const ActivityLog: Story = { args: { tab: 'activity' } }

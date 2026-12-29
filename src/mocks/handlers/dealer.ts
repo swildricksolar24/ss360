@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import type { AccountStatusChange, AccountTransfer } from '../../api/accounts'
+import type { AccountContact, AccountStatusChange, AccountTransfer } from '../../api/accounts'
 import type {
   Account,
   AccountDetail,
@@ -292,6 +292,12 @@ export const dealerHandlers = [
     if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
     const { accountNumbers, status } = (await request.json()) as AccountStatusChange
     return changeAccounts(accountNumbers, { status })
+  }),
+  http.post('/api/accounts/:accountNumber/contact', async ({ params, request }) => {
+    const accountNumber = String(params.accountNumber)
+    if (!isMine(accountNumber)) return new HttpResponse(null, { status: 404 })
+    const { name, email, phone } = (await request.json()) as AccountContact
+    return changeAccounts([accountNumber], { name, email, phone, lastModified: new Date().toISOString() })
   }),
   http.post('/api/accounts/transfer', async ({ request }) => {
     const { accountNumbers, userId } = (await request.json()) as AccountTransfer

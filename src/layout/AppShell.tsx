@@ -19,7 +19,8 @@ import { sectionShortcut, toggleSectionMenu, useMenuFocus } from './useMenuFocus
  */
 export function AppShell() {
   const smallScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'), { noSsr: true })
-  const items = useAccountMenu()
+  const menu = useAccountMenu()
+  const items = menu?.items
   const accountNumber = useMatch('/accounts/:accountNumber/*')?.params.accountNumber
   const focus = useMenuFocus()
   const column = Boolean(items) && !smallScreen
@@ -50,12 +51,19 @@ export function AppShell() {
       >
         <SideNav
           sectioned={column}
-          underAccounts={items && smallScreen && <AccountMenu items={items} form="icons" />}
+          underAccounts={
+            items &&
+            smallScreen && (
+              <AccountMenu items={items} site={menu?.site} onePage={menu?.onePage} form="icons" />
+            )
+          }
         />
         {items && column && (
           <Box sx={{ pl: 1, flexShrink: 0, height: '100%', displayPrint: 'none' }}>
             <AccountMenu
               items={items}
+              site={menu?.site}
+              onePage={menu?.onePage}
               form="column"
               title={accountNumber && decodeURIComponent(accountNumber)}
               collapsed={focus !== 'section'}

@@ -89,6 +89,23 @@ export function useSetAccountStatus() {
   })
 }
 
+/** The contact information at the top of the account page. */
+export interface AccountContact {
+  name: string
+  email: string
+  /** US format, e.g. "(602) 555-0101". May be empty. */
+  phone: string
+}
+
+/** Changes an account's name, email and phone. Finishes once the account on screen has them. */
+export function useUpdateContact(accountNumber: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (contact: AccountContact) => apiPost(`/accounts/${accountNumber}/contact`, contact),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+  })
+}
+
 export interface AccountTransfer {
   accountNumbers: string[]
   /** The user who becomes the account rep. */

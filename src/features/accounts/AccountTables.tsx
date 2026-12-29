@@ -11,6 +11,7 @@ import type {
   Order,
   Proposal,
   Referral,
+  Site,
 } from '../../api/types'
 import {
   DataTable,
@@ -21,9 +22,10 @@ import {
   type Column,
 } from '../../components/data'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
-import { orderLinkPath, proposalPath } from '../../lib/paths'
+import { accountPath, orderLinkPath, proposalPath } from '../../lib/paths'
 import type { AccountAddition } from './AccountAddDialog'
 import { accountCard } from './accountCard'
+import { siteNeedsYou } from './accountSites'
 import type { AccountTab } from './accountTabs'
 
 export interface AccountTableProps {
@@ -34,6 +36,8 @@ export interface AccountTableProps {
   /** Opens the form behind a tab's "Add" button. */
   onAdd: (what: AccountAddition) => void
   canAddReferral?: boolean
+  /** Opens the Add Site form, on the list of sites. Left out for someone who can't add sites. */
+  onAddSite?: () => void
 }
 
 /** One card: a tab's heading, what it covers, the button that adds to it and the table. */
@@ -569,9 +573,94 @@ function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true }: Accou
   )
 }
 
+/** A site in the list, with what the list counts for it. */
+interface SiteRow extends Site {
+  proposalCount: number
+  orderCount: number
+  needsYou: boolean
+}
+
+const siteColumns: Column<SiteRow>[] = [
+  {
+    id: 'address',
+    label: 'Address',
+    width: 280,
+    render: (s) => (
+      <TableLink to={accountPath(s.accountNumber, 'details', s.siteNumber)}>{s.address}</TableLink>
+    ),
+    sortValue: (s) => s.address,
+    defaultFrozen: true,
+  },
+  { id: 'number', label: 'Site #', width: 130, render: (s) => s.siteNumber, sortValue: (s) => s.siteNumber },
+  {
+    id: 'status',
+    label: 'Site Status',
+    width: 130,
+    render: (s) => <StatusChip label={s.siteStatus} />,
+    sortValue: (s) => s.siteStatus,
+  },
+  { id: 'type', label: 'Type', width: 120, render: (s) => s.type, sortValue: (s) => s.type },
+  {
+    id: 'proposals',
+    label: 'Proposals',
+    width: 112,
+    align: 'center',
+    render: (s) => formatNumber(s.proposalCount),
+    sortValue: (s) => s.proposalCount,
+  },
+  {
+    id: 'orders',
+    label: 'Orders',
+    width: 100,
+    align: 'center',
+    render: (s) => formatNumber(s.orderCount),
+    sortValue: (s) => s.orderCount,
+  },
+  {
+    id: 'needsYou',
+    label: 'Needs You',
+    width: 124,
+    render: (s) => (s.needsYou ? <StatusChip label="Needs you" tone="warning" /> : '--'),
+    sortValue: (s) => (s.needsYou ? 0 : 1),
+  },
+  {
+    id: 'modified',
+    label: 'Last Modified',
+    width: 142,
+    render: (s) => formatDate(s.lastModified),
+    sortValue: (s) => s.lastModified,
+  },
+]
+
+/** Every site on the account, each opening on its Details. */
+function SitesTab({ detail, onAddSite }: AccountTableProps) {
+  const rows: SiteRow[] = detail.sites.map((s) => ({
+    ...s,
+    proposalCount: detail.proposals.filter((p) => p.siteNumber === s.siteNumber).length,
+    orderCount: detail.orders.filter((o) => o.siteNumber === s.siteNumber).length,
+    needsYou: siteNeedsYou(detail, s.siteNumber),
+  }))
+  return (
+    <TableTab title="Sites" add={onAddSite ? { label: 'Add Site', onClick: onAddSite } : undefined}>
+      <DataTable
+        label="Sites"
+        tableId="account-sites"
+        columns={siteColumns}
+        rows={rows}
+        getRowId={(s) => s.siteNumber}
+        rowLabel={(s) => s.address}
+        searchText={(s) => `${s.address} ${s.siteNumber} ${s.siteStatus}`}
+        initialSort={{ columnId: 'modified', direction: 'desc' }}
+        emptyText={whenEmpty(rows, 'No sites yet.')}
+      />
+    </TableTab>
+  )
+}
+
 type TableTabId = Exclude<AccountTab, 'details' | 'chats'>
 
 const tabs: Record<TableTabId, (props: AccountTableProps) => ReactElement> = {
+  sites: SitesTab,
   proposals: ProposalsTab,
   orders: OrdersTab,
   files: FilesTab,

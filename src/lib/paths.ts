@@ -1,6 +1,6 @@
-/** The account page's Details tab, with one of its sites open for editing. */
-export const projectDetailsPath = (accountNumber: string, siteNumber: string) =>
-  `/accounts/${accountNumber}/details?site=${encodeURIComponent(siteNumber)}&edit=true`
+/** The account page's Details tab, with one of its sites' cards (or all of them) open for editing. */
+export const projectDetailsPath = (accountNumber: string, siteNumber: string, card = 'true') =>
+  `/accounts/${accountNumber}/details?site=${encodeURIComponent(siteNumber)}&edit=${card}`
 
 /** The account page at one of its sections, showing one of its sites. */
 export const accountPath = (accountNumber: string, section: string, siteNumber?: string) =>

@@ -222,6 +222,8 @@ export interface AgreementSigner {
 
 /** The Project Details form: everything kept about one site. Text is empty when not given. */
 export interface ProjectDetails {
+  /** Residential or Commercial. Changing it changes the site's type too. */
+  type: SiteType
   /** Commercial sites only. */
   companyName: string
   siteName: string

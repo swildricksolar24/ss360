@@ -4,7 +4,7 @@ import { dashboard } from '../../mocks/data/dealer'
 import { withRouter } from '../../test/withRouter'
 import { DashboardView } from './DashboardView'
 
-/** Dealer home in the Round 12 layout: count cards, "Needs you", and the picked list. Sample data is made up. */
+/** Dealer home in the Round 12 layout: count cards ("Needs you" first and picked) over the picked list. Sample data is made up. */
 const meta = {
   title: 'Pages/Dealer/Dashboard',
   component: DashboardView,

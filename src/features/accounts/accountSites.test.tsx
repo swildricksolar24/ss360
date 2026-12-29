@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { AccountDetail } from '../../api/types'
 import { accountDetail, accounts, dashboard, orders, proposals, sites } from '../../mocks/data/dealer'
-import { accountLink } from '../../test/accountMenu'
+import { accountLink, openSiteSwitch, pickSite, siteSwitch } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { siteToOpen } from './accountSites'
 
@@ -12,12 +12,9 @@ const [first, second, third] = sites.filter((s) => s.accountNumber === account.a
 const base = `/accounts/${account.accountNumber}`
 const street = (address: string) => address.split(',')[0]
 
-const picker = () => screen.getByRole('combobox', { name: /^Property address/ })
-/** Switches to another of the account's sites. */
-async function pick(site: { siteNumber: string }) {
-  await userEvent.click(picker())
-  await userEvent.click(await screen.findByRole('option', { name: new RegExp(site.siteNumber) }))
-}
+const picker = siteSwitch
+/** Switches to another of the account's sites, from the account menu. */
+const pick = (site: { siteNumber: string }) => pickSite(new RegExp(site.siteNumber))
 const openTab = (name: string) => userEvent.click(accountLink(name))
 const table = (name: string) => screen.getByRole('table', { name })
 
@@ -30,31 +27,33 @@ async function open(path: string) {
 describe('Switching sites', () => {
   it('opens on the site whose order needs changes, and shows only that site', async () => {
     await open(`${base}/details`)
-    expect(picker()).toHaveTextContent(first.address)
-    expect(picker()).toHaveTextContent('Needs you')
-    await userEvent.click(picker())
-    const options = screen.getAllByRole('option')
+    expect(picker()).toHaveAccessibleName(expect.stringContaining(first.address))
+    expect(picker()).toHaveAccessibleName(/needs you\. Switch or add sites$/)
+    const options = await openSiteSwitch()
     expect(options.map((o) => o.textContent)).toEqual([
       `${first.address}${first.siteNumber}, ${first.siteStatus}Needs you`,
       `${second.address}${second.siteNumber}, ${second.siteStatus}`,
       `${third.address}${third.siteNumber}, ${third.siteStatus}`,
+      'See All Sites (3)',
+      'Add Site',
     ])
     await userEvent.keyboard('{Escape}')
-    expect(screen.getByRole('heading', { level: 3, name: 'The order needs changes' })).toBeInTheDocument()
+    expect(accountLink('Orders')).toHaveAccessibleName(/needs changes$/)
     await openTab('Proposals')
     expect(table('Proposals')).toHaveTextContent(`${first.siteNumber}-02`)
     expect(table('Proposals')).not.toHaveTextContent(second.siteNumber)
   })
 
-  it('changes proposals, orders and the next step', async () => {
+  it("changes proposals, orders and the site's details", async () => {
     const router = await open(`${base}/details`)
     await pick(second)
     expect(router.state.location.search).toBe(`?site=${second.siteNumber}`)
-    expect(picker()).toHaveTextContent(second.address)
+    expect(picker()).toHaveAccessibleName(expect.stringContaining(second.address))
     expect(picker()).toHaveFocus()
     // The first site isn't on screen now, but its order still needs changes.
-    expect(screen.getByText('1 other site needs you')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'Send the documents' })).toBeInTheDocument()
+    expect(picker()).toHaveAccessibleName(/1 other site needs you$/)
+    expect(accountLink('Orders')).not.toHaveAccessibleName(/needs changes$/)
+    expect(accountLink('List')).toHaveAccessibleName(/another site needs you$/)
     expect(screen.getByText(`Showing ${street(second.address)}`)).toBeInTheDocument()
 
     await openTab('Proposals')
@@ -64,8 +63,9 @@ describe('Switching sites', () => {
     expect(table('Orders')).toHaveTextContent(second.siteNumber)
     await pick(third)
     expect(table('Orders')).toHaveTextContent('No orders yet.')
-    await openTab('Details')
-    expect(screen.getByText('This site has no proposals yet.')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: /^Address/ })).toHaveValue(street(third.address)),
+    )
   })
 
   it('leaves the rest of the account alone, and says it covers every site', async () => {
@@ -80,37 +80,97 @@ describe('Switching sites', () => {
     }
   })
 
-  it('keeps the tab when switching, and the site when changing tab', async () => {
+  it('keeps the part of the page when switching sites', async () => {
     const router = await open(`${base}/orders?site=${second.siteNumber}`)
-    expect(picker()).toHaveTextContent(second.address)
-    // The first site has one submitted order, so its Orders tab opens on it.
+    expect(picker()).toHaveAccessibleName(expect.stringContaining(second.address))
     await pick(first)
-    expect(router.state.location.pathname).toBe(`${base}/orders/${first.siteNumber}-02/commission`)
-    expect(picker()).toHaveTextContent(first.address)
-    await openTab('Activity Log')
     expect(router.state.location.pathname + router.state.location.search).toBe(
-      `${base}/activity?site=${first.siteNumber}`,
+      `${base}/orders?site=${first.siteNumber}`,
     )
+    expect(picker()).toHaveAccessibleName(expect.stringContaining(first.address))
+    expect(table('Orders')).toHaveTextContent(first.siteNumber)
   })
 
   it('keeps the site on older addresses', async () => {
     const router = await open(`${base}/people?site=${third.siteNumber}`)
     await waitFor(() => expect(router.state.location.pathname).toBe(`${base}/contacts`))
-    expect(picker()).toHaveTextContent(third.address)
+    expect(picker()).toHaveAccessibleName(expect.stringContaining(third.address))
   })
 
   it('ignores a site the account does not have', async () => {
     await open(`${base}/details?site=999-0000-01`)
-    expect(picker()).toHaveTextContent(first.address)
+    expect(picker()).toHaveAccessibleName(expect.stringContaining(first.address))
   })
 
-  it('has nothing to switch on an account with one site', async () => {
+  it('shows the one site on an account with one, with a way to add another and no list', async () => {
     const single = accounts.find((a) => a.siteCount === 1)!
-    await open(`/accounts/${single.accountNumber}/details`)
-    expect(screen.queryByRole('combobox', { name: /^Property address/ })).not.toBeInTheDocument()
+    const router = await open(`/accounts/${single.accountNumber}/details`)
     const site = sites.find((s) => s.accountNumber === single.accountNumber)!
-    expect(within(screen.getByRole('main')).getByText(site.address)).toBeInTheDocument()
-    expect(screen.queryByText(/^Showing /)).not.toBeInTheDocument()
+    expect(picker()).toHaveAccessibleName(expect.stringContaining(site.address))
+    expect(screen.queryByRole('link', { name: /^List/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(`Showing ${street(site.address)}`)).not.toBeInTheDocument()
+    const options = await openSiteSwitch()
+    expect(options.map((o) => o.textContent)).toEqual([
+      `${site.address}${site.siteNumber}, ${site.siteStatus}`,
+      'Add Site',
+    ])
+    await userEvent.click(options[1])
+    expect(await screen.findByRole('dialog', { name: 'Add New Site' })).toBeInTheDocument()
+    // The List page is only for accounts with several sites.
+    await userEvent.keyboard('{Escape}')
+    await router.navigate(`/accounts/${single.accountNumber}/sites`)
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/accounts/${single.accountNumber}/details`),
+    )
+  })
+
+  it('puts the sites opened last at the top of the switch', async () => {
+    await open(`${base}/details?site=${third.siteNumber}`)
+    await pick(second)
+    await pick(first)
+    const options = await openSiteSwitch()
+    expect(options.slice(0, 3).map((o) => o.textContent?.split(',')[0])).toEqual(
+      [first, second, third].map((s) => street(s.address)),
+    )
+    expect(options[0]).toHaveAttribute('aria-current', 'page')
+  })
+})
+
+describe('The account menu on an account with several sites', () => {
+  it('splits into Site and Account, with List first', async () => {
+    await open(`${base}/details`)
+    const menu = screen.getByRole('navigation', { name: 'Account' })
+    const names = (group: string) =>
+      within(within(menu).getByRole('group', { name: group }))
+        .getAllByRole('link')
+        .map((l) => l.getAttribute('aria-label'))
+    expect(names('Site')[0]).toBe('List (3)')
+    expect(names('Site')[1]).toMatch(/^Site Address/)
+    expect(names('Site')).toEqual(expect.arrayContaining([expect.stringMatching(/^Proposals \(/)]))
+    expect(names('Site').some((n) => /^(Details|Chats)/.test(n ?? ''))).toBe(false)
+    expect(names('Account').map((n) => n?.split(' ')[0])).toEqual(['Contacts', 'Referrals'])
+  })
+
+  it('lists every site from List and See All Sites, each opening on its Details', async () => {
+    const router = await open(`${base}/details`)
+    await openSiteSwitch()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'See All Sites (3)' }))
+    const list = await screen.findByRole('table', { name: 'Sites' })
+    expect(accountLink('List')).toHaveAttribute('aria-current', 'page')
+    expect(within(list).getAllByRole('row')).toHaveLength(4)
+    expect(within(list).getByText('Needs you')).toBeInTheDocument()
+    await userEvent.click(within(list).getByRole('link', { name: second.address }))
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      `${base}/details?site=${second.siteNumber}`,
+    )
+  })
+
+  it('opens Add Site from the switch, on the page it was on', async () => {
+    const router = await open(`${base}/sites`)
+    const options = await openSiteSwitch()
+    await userEvent.click(options.at(-1)!)
+    expect(await screen.findByRole('dialog', { name: 'Add New Site' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`${base}/sites`)
   })
 })
 
