@@ -1,10 +1,12 @@
 import Add from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/DeleteOutlined'
+import EditOutlined from '@mui/icons-material/EditOutlined'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import Link from '@mui/material/Link'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
@@ -16,6 +18,7 @@ import {
   FieldGrid,
   FormDialog,
   FormSection,
+  NoOptionalMarks,
   RadioCards,
   SearchSelectField,
   SegmentedField,
@@ -53,7 +56,7 @@ const periods = [
   { value: 'Monthly', label: 'Monthly' },
   { value: 'Annual', label: 'Annual' },
 ] as const
-const steps = ['Customer', 'Property'] as const
+const steps = ['Customer', 'Property (Optional)'] as const
 
 export interface AddAccountDialogProps {
   /** For names to suggest under Referred By, and to spot a customer who already has an account. */
@@ -69,8 +72,9 @@ export interface AddAccountDialogProps {
 }
 
 /**
- * Adds a customer and their first property, in two short steps in one window. Only the name, email
- * and the property's address are required; the rest can wait.
+ * Adds a customer and, if they like, their first property, in two short steps in one window. Only the
+ * name and email are required. The property can be left blank and added from the account later, but
+ * once any of it is filled in, its address is needed too.
  */
 export function AddAccountDialog({
   accounts,
@@ -99,16 +103,30 @@ export function AddAccountDialog({
     setStep(to)
     setReached((r) => Math.max(r, to))
   }
+  /** From either step. A blank property is left out; a started one must be whole. */
+  function create() {
+    if (!customerOk()) return setStep(0)
+    if (!site.blank && !site.validate()) return go(1)
+    void send(() =>
+      onCreate({
+        account: accountFromForm(values),
+        site: site.blank ? null : site.toSite(),
+        note: values.notes,
+      }),
+    )
+  }
   function submit() {
     if (step === 0) return go(1)
-    if (!customerOk()) return setStep(0)
-    if (!site.validate()) return
-    void send(() => onCreate({ account: accountFromForm(values), site: site.toSite(), note: values.notes }))
+    create()
   }
 
   const duplicate = findDuplicate(accounts, values)
   const firstPhone = values.phones.find((p) => p.number.trim())
   const { address, city, state: usState, zip } = site.values
+  const started = !site.blank
+  // Something about the property was filled in, but not where it is.
+  const noAddress =
+    started && Object.values(site.errors).some(Boolean) && !address.trim() && !city.trim() && !zip.trim()
   const placed =
     address.trim() && city.trim()
       ? `${address.trim()}, ${city.trim()}${usState ? `, ${usState}` : ''} ${zip}`.trim()
@@ -135,7 +153,11 @@ export function AddAccountDialog({
       steps={{ labels: steps, active: step, reached, onPick: go }}
       submitLabel={step === 0 ? 'Next' : 'Create Account'}
       onSubmit={submit}
-      secondary={step === 1 ? { label: 'Back', onSubmit: () => setStep(0) } : undefined}
+      secondary={
+        step === 0
+          ? { label: 'Create Account', onSubmit: create }
+          : { label: 'Back', onSubmit: () => setStep(0) }
+      }
       onClose={onClose}
       dirty={dirty || site.dirty}
       state={state}
@@ -263,7 +285,8 @@ export function AddAccountDialog({
                     display: 'flex',
                     alignItems: 'center',
                     flexWrap: 'wrap',
-                    gap: 1,
+                    // The icon sits close to the name, as the edit icon does beside an account's status.
+                    gap: 0.5,
                   }}
                 >
                   <Typography variant="body2" color="textSecondary">
@@ -272,17 +295,32 @@ export function AddAccountDialog({
                   <Typography variant="body2" component="strong">
                     {me} (You)
                   </Typography>
-                  <Button size="small" onClick={() => setChangingRep(true)}>
-                    Change Rep
-                  </Button>
+                  <Tooltip title="Change Rep">
+                    <IconButton aria-label="Change Rep" size="small" onClick={() => setChangingRep(true)}>
+                      <EditOutlined fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
                 </Box>
               )}
             </FieldGrid>
             <BusinessFields values={values} onChange={set} />
           </FormSection>
+
+          <FormSection title="Notes" headingLevel={3}>
+            <TextField
+              label="Notes"
+              multiline
+              minRows={3}
+              value={values.notes}
+              onChange={(event) => set({ notes: event.target.value })}
+              helperText="Saved as the account's first note."
+              slotProps={{ htmlInput: { maxLength: personLimits.notes } }}
+            />
+          </FormSection>
         </>
       ) : (
-        <>
+        // The step is optional as a whole; inside it, a red asterisk alone marks what's needed.
+        <NoOptionalMarks>
           <Box
             sx={{
               display: 'flex',
@@ -307,7 +345,19 @@ export function AddAccountDialog({
           </Box>
 
           {/* Autofill is off: it would offer the dealer's own address, not the customer's. */}
-          <FormSection title="Property Details" headingLevel={3} description="The account's first site.">
+          <FormSection title="Property Details" headingLevel={3}>
+            {noAddress && (
+              <Alert
+                severity="info"
+                action={
+                  <Button color="inherit" size="small" onClick={site.clear}>
+                    Clear Property
+                  </Button>
+                }
+              >
+                Add the address to keep this property, or clear it and add the site later.
+              </Alert>
+            )}
             <FieldGrid>
               <RadioCards
                 label="Site Type"
@@ -323,12 +373,12 @@ export function AddAccountDialog({
               </ConditionalField>
               {/* The dealer's own name for it, e.g. "Lake House". It can be changed on the Site Address card later. */}
               <TextField {...siteText('siteName')} label="Site Name" span="full" />
-              <TextField {...siteText('address')} label="Address" required autoFocus span={2} />
+              <TextField {...siteText('address')} label="Address" required={started} autoFocus span={2} />
               <TextField {...siteText('unit')} label="Unit #" />
-              <TextField {...siteText('city')} label="City" required />
+              <TextField {...siteText('city')} label="City" required={started} />
               <SelectField
                 label="State"
-                required
+                required={started}
                 options={stateOptions}
                 value={site.values.state}
                 onChange={(value) => site.set('state', value)}
@@ -337,7 +387,7 @@ export function AddAccountDialog({
               <TextField
                 {...siteText('zip')}
                 label="Zip"
-                required
+                required={started}
                 slotProps={{ htmlInput: { maxLength: siteLimits.zip, inputMode: 'numeric' } }}
               />
             </FieldGrid>
@@ -376,19 +426,7 @@ export function AddAccountDialog({
               />
             </FieldGrid>
           </FormSection>
-
-          <FormSection title="Notes" headingLevel={3}>
-            <TextField
-              label="Notes"
-              multiline
-              minRows={3}
-              value={values.notes}
-              onChange={(event) => set({ notes: event.target.value })}
-              helperText="Saved as the account's first note."
-              slotProps={{ htmlInput: { maxLength: personLimits.notes } }}
-            />
-          </FormSection>
-        </>
+        </NoOptionalMarks>
       )}
     </FormDialog>
   )

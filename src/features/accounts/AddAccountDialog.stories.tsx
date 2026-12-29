@@ -7,7 +7,8 @@ import { AddAccountDialog } from './AddAccountDialog'
 
 /**
  * Add Account (live: the Add New Account window, then Add New Site). Two steps in one window: the
- * customer, then the property. Only the name, email and the property's address are required.
+ * customer, then the property, which is optional. Only the name and email are required; a property
+ * that's started needs its address. Create Account works from either step.
  */
 const meta = {
   title: 'Pages/Dealer/Accounts/Add Account',
@@ -44,15 +45,27 @@ export const AlreadyACustomer: Story = {
   },
 }
 
-/** The second step: the property (type, address, map), then utility info and notes. */
+/** The second step, optional: the property (type, address, map), then utility info. */
 export const Property: Story = {
   play: async () => {
     await userEvent.type(await screen.findByRole('textbox', { name: /^Legal Name/ }), 'Pat Sample')
     await userEvent.type(screen.getByRole('textbox', { name: /^Email/ }), 'pat.sample@example.com')
     await userEvent.click(screen.getByRole('button', { name: 'Next' }))
-    await expect(await screen.findByRole('tab', { name: 'Property' })).toHaveAttribute(
+    await expect(await screen.findByRole('tab', { name: 'Property (Optional)' })).toHaveAttribute(
       'aria-selected',
       'true',
     )
+  },
+}
+
+/** A bill typed in with no address: keep the property by adding the address, or clear it. */
+export const PropertyWithoutAddress: Story = {
+  play: async () => {
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Legal Name/ }), 'Pat Sample')
+    await userEvent.type(screen.getByRole('textbox', { name: /^Email/ }), 'pat.sample@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Energy Bill/ }), '185')
+    await userEvent.click(screen.getByRole('button', { name: 'Create Account' }))
+    await expect(await screen.findByText(/^Add the address to keep this property/)).toBeInTheDocument()
   },
 }

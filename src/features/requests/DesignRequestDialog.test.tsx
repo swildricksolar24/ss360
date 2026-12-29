@@ -6,6 +6,7 @@ import { accounts, sites } from '../../mocks/data/dealer'
 import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { DesignRequestDialog } from './DesignRequestDialog'
+import { pickRequest } from '../../test/accountRequests'
 
 const site = sites[0]
 
@@ -135,8 +136,9 @@ describe('Design Request', () => {
 
   it('returns to the button that opened it after discarding', async () => {
     renderRoute(`/accounts/${accounts[0].accountNumber}/details`)
-    const opener = await screen.findByRole('button', { name: 'Design Request' })
-    await userEvent.click(opener)
+    // Focus goes back to the Requests button the form was opened from.
+    const opener = await screen.findByRole('button', { name: 'Requests' })
+    await pickRequest('Design Request')
     await userEvent.click(screen.getByRole('radio', { name: 'Solar Only' }))
     await userEvent.keyboard('{Escape}')
     await userEvent.click(await screen.findByRole('button', { name: 'Discard' }))
@@ -148,8 +150,8 @@ describe('Design Request', () => {
     const account = accounts.find((a) => a.siteCount === 3)!
     const second = sites.filter((s) => s.accountNumber === account.accountNumber)[1]
     renderRoute(`/accounts/${account.accountNumber}/details?site=${second.siteNumber}`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Design Request' }))
-    expect(screen.getByRole('dialog', { name: 'Design Request' })).toHaveTextContent(second.address)
+    await pickRequest('Design Request')
+    expect(await screen.findByRole('dialog', { name: 'Design Request' })).toHaveTextContent(second.address)
     await submit()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByText(`Design request sent for ${second.address.split(',')[0]}.`)).toBeInTheDocument()

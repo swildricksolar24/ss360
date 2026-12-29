@@ -16,6 +16,7 @@ import { server } from '../mocks/node'
 import { accountLink, pickSite, siteSwitch } from '../test/accountMenu'
 import { pickFilter } from '../test/pickFilter'
 import { renderRoute } from '../test/renderRoute'
+import { openRequests, pickRequest } from '../test/accountRequests'
 
 /** Rows in a table, not counting the header row. */
 const bodyRows = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
@@ -69,7 +70,7 @@ describe('Dealer dashboard', () => {
 
   it('says when a form is not rebuilt yet', async () => {
     renderRoute('/accounts/C1000130/details')
-    await userEvent.click(await screen.findByRole('button', { name: 'STF Credit Check' }))
+    await pickRequest('STF Credit Check')
     expect(await screen.findByText(/"STF Credit Check" is being rebuilt/)).toBeInTheDocument()
   })
 
@@ -293,12 +294,17 @@ describe('Account page', () => {
     const add = screen.getByRole('group', { name: 'Add to the account' })
     expect(within(add).getByRole('link', { name: 'Add Proposal' })).toBeInTheDocument()
     expect(within(add).getByRole('button', { name: 'Add Site' })).toBeInTheDocument()
-    const requests = screen.getByRole('group', { name: 'Requests' })
-    expect(
-      within(requests)
-        .getAllByRole('button')
-        .map((b) => b.textContent),
-    ).toEqual(['Design Request', 'Survey Request', 'STF Credit Check'])
+    // The requests sit in one menu, each with what it does.
+    const requests = await openRequests()
+    expect(requests.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual([
+      'Design Request',
+      'Survey Request',
+      'STF Credit Check',
+    ])
+    expect(requests.getByRole('menuitem', { name: 'Survey Request' })).toHaveAccessibleDescription(
+      'Book a survey of this site.',
+    )
+    await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('link', { name: /^Design Studio/ })).not.toBeInTheDocument()
   })
 

@@ -2,14 +2,20 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
 import MoreHoriz from '@mui/icons-material/MoreHoriz'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
+import ListItemIcon from '@mui/material/ListItemIcon'
+import ListItemText from '@mui/material/ListItemText'
 import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
-import { useId, useRef, useState, type MouseEvent } from 'react'
+import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 
 export interface MenuAction {
   label: string
   onSelect: () => void
   disabled?: boolean
+  /** Before the label. */
+  icon?: ReactNode
+  /** One line under the label: what it does, or why it's switched off. Read after the label. */
+  description?: string
 }
 
 export interface ActionsMenuProps {
@@ -68,16 +74,28 @@ export function ActionsMenu({ label, fullLabel, actions, size = 'medium', dots }
           },
         }}
       >
-        {actions.map((a) => (
+        {actions.map((a, i) => (
           <MenuItem
             key={a.label}
             disabled={a.disabled}
+            // Named by the label alone; the line under it is its description.
+            aria-label={a.description ? a.label : undefined}
+            aria-describedby={a.description ? `${id}-item-${i}` : undefined}
             onClick={() => {
               chosen.current = a.onSelect
               setAnchor(null)
             }}
           >
-            {a.label}
+            {a.icon && <ListItemIcon>{a.icon}</ListItemIcon>}
+            {a.description ? (
+              <ListItemText
+                primary={a.label}
+                secondary={a.description}
+                slotProps={{ secondary: { id: `${id}-item-${i}` } }}
+              />
+            ) : (
+              a.label
+            )}
           </MenuItem>
         ))}
       </Menu>

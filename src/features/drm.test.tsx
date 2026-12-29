@@ -8,6 +8,7 @@ import { every } from '../mocks/data/everyDealer'
 import { documentsSent } from './orders/orderColumns'
 import { renderRoute } from '../test/renderRoute'
 import { rememberUser, signedInUser } from './auth/signedInUser'
+import { openRequests } from '../test/accountRequests'
 
 // jsdom can't download files, so the tests read what would have been saved.
 vi.mock('../lib/excel', () => ({ downloadExcel: vi.fn(() => Promise.resolve()) }))
@@ -270,13 +271,16 @@ describe("the DRM's other pages", () => {
     renderRoute(accountPath(account.accountNumber, 'referrals'))
     await table('Referrals')
     expect(screen.getByRole('button', { name: 'Add Site' })).toBeDisabled()
+    await userEvent.hover(screen.getByRole('button', { name: 'Add Site' }).parentElement!)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent("Your role can't add a site.")
     expect(screen.queryByRole('button', { name: 'Add Referral' })).not.toBeInTheDocument()
   })
 
   it('has no design request or survey complete on an account', async () => {
     const account = every.accounts.find((a) => isTheirs(a.accountNumber))!
     renderRoute(accountPath(account.accountNumber, 'details'))
-    expect(await screen.findByRole('button', { name: 'Survey Request' })).toBeInTheDocument()
+    const requests = await openRequests()
+    expect(requests.getByRole('menuitem', { name: 'Survey Request' })).toBeInTheDocument()
     for (const name of ['Design Request', 'Site Survey Complete', 'Design Studio'])
       expect(screen.queryByText(name)).not.toBeInTheDocument()
   })

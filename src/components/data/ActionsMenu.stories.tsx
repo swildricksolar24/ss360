@@ -1,3 +1,5 @@
+import ArchitectureOutlined from '@mui/icons-material/ArchitectureOutlined'
+import CreditScoreOutlined from '@mui/icons-material/CreditScoreOutlined'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { expect, screen, userEvent } from 'storybook/test'
 import { ActionsMenu } from './ActionsMenu'
@@ -23,5 +25,34 @@ export const Open: Story = {
   play: async () => {
     await userEvent.click(screen.getByRole('button', { name: 'More' }))
     await expect(await screen.findByRole('menuitem', { name: 'Cancel Proposal' })).toBeInTheDocument()
+  },
+}
+
+/** Items with an icon and a line under the label, as in an account's Requests menu. One is switched off and says why. */
+export const WithIconsAndDescriptions: Story = {
+  args: {
+    label: 'Requests',
+    size: 'small',
+    actions: [
+      {
+        label: 'Design Request',
+        icon: <ArchitectureOutlined fontSize="small" />,
+        description: 'Add a site first.',
+        disabled: true,
+        onSelect: () => {},
+      },
+      {
+        label: 'STF Credit Check',
+        icon: <CreditScoreOutlined fontSize="small" />,
+        description: "Check the customer's credit.",
+        onSelect: () => {},
+      },
+    ],
+  },
+  play: async () => {
+    await userEvent.click(screen.getByRole('button', { name: 'Requests' }))
+    await expect(
+      await screen.findByRole('menuitem', { name: 'STF Credit Check' }),
+    ).toHaveAccessibleDescription("Check the customer's credit.")
   },
 }

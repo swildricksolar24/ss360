@@ -10,6 +10,7 @@ import { findProposal } from '../mocks/data/proposalStore'
 import { renderRoute } from '../test/renderRoute'
 import { sampleAccounts } from './auth/sampleAccounts'
 import { rememberUser, signedInUser } from './auth/signedInUser'
+import { openRequests } from '../test/accountRequests'
 
 const asOffice = () => rememberUser('olive.porter@example.com')
 const h1 = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
@@ -269,17 +270,16 @@ describe('an account, for the office', () => {
     const [account] = every.accounts
     renderRoute(accountPath(account.accountNumber, 'details'))
     await h1(account.name)
-    for (const name of [
+    for (const name of ['Add Proposal', 'Add Site'])
+      expect((await screen.findAllByText(name))[0]).toBeInTheDocument()
+    const requests = await openRequests()
+    expect(requests.getAllByRole('menuitem').map((item) => item.getAttribute('aria-label'))).toEqual([
       'Survey Request',
       'Site Survey Complete',
-      'Add Proposal',
-      'Add Site',
       'STF Credit Check',
     ])
-      expect((await screen.findAllByText(name))[0]).toBeInTheDocument()
-    expect(screen.queryByText('Design Request')).not.toBeInTheDocument()
     expect(screen.queryByText('Design Studio')).not.toBeInTheDocument()
-    await press('Site Survey Complete')
+    await userEvent.click(requests.getByRole('menuitem', { name: 'Site Survey Complete' }))
     await userEvent.click(
       within(await dialog('Site Survey Complete')).getByRole('button', { name: 'Mark Complete' }),
     )

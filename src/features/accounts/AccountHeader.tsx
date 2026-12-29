@@ -1,4 +1,7 @@
-import Add from '@mui/icons-material/Add'
+import ArchitectureOutlined from '@mui/icons-material/ArchitectureOutlined'
+import AssignmentOutlined from '@mui/icons-material/AssignmentOutlined'
+import AssignmentTurnedInOutlined from '@mui/icons-material/AssignmentTurnedInOutlined'
+import CreditScoreOutlined from '@mui/icons-material/CreditScoreOutlined'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -6,17 +9,29 @@ import IconButton from '@mui/material/IconButton'
 import Link from '@mui/material/Link'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link as RouterLink } from 'react-router'
 import type { Account, Site } from '../../api/types'
-import { StatusChip } from '../../components/data'
+import { ActionsMenu, StatusChip, type MenuAction } from '../../components/data'
 import { formatDate } from '../../lib/format'
 import { newProposalPath } from '../../lib/paths'
 import { textStyle } from '../../theme'
 import { accountCard, accountCardPadding } from './accountCard'
 
-/** Request forms still to be rebuilt. */
-const comingRequests = ['STF Credit Check']
+/** Why the site's buttons are switched off on an account with no site. */
+const needsSite = 'Add a site first.'
+
+/** A switched-off button says why on hover. Wrapped, since a switched-off button gets no hover. */
+function WhyOff({ reason, children }: { reason?: string; children: ReactNode }) {
+  if (!reason) return children
+  return (
+    <Tooltip title={reason} describeChild>
+      <Box component="span" sx={{ display: 'flex', flex: { xs: '1 0 auto', sm: 'none' } }}>
+        {children}
+      </Box>
+    </Tooltip>
+  )
+}
 
 export type AccountRequest = 'design' | 'survey' | 'survey complete' | 'site'
 
@@ -62,7 +77,43 @@ export function AccountHeader({
   canAddSite = true,
 }: AccountHeaderProps) {
   const siteNumber = site?.siteNumber ?? ''
-  const requestsId = useId()
+  const siteOnly = (does: string) => ({ disabled: !siteNumber, description: siteNumber ? does : needsSite })
+  const requests: MenuAction[] = [
+    // The office and the DRM don't send design requests.
+    ...(forOffice
+      ? []
+      : [
+          {
+            label: 'Design Request',
+            icon: <ArchitectureOutlined fontSize="small" />,
+            ...siteOnly('Ask for a system design for this site.'),
+            onSelect: () => onRequest('design'),
+          },
+        ]),
+    {
+      label: 'Survey Request',
+      icon: <AssignmentOutlined fontSize="small" />,
+      ...siteOnly('Book a survey of this site.'),
+      onSelect: () => onRequest('survey'),
+    },
+    ...(surveyComplete
+      ? [
+          {
+            label: 'Site Survey Complete',
+            icon: <AssignmentTurnedInOutlined fontSize="small" />,
+            ...siteOnly("Mark this site's survey done."),
+            onSelect: () => onRequest('survey complete'),
+          },
+        ]
+      : []),
+    // It checks the customer, not a site, so it's there without one. Its form is still to be rebuilt.
+    {
+      label: 'STF Credit Check',
+      icon: <CreditScoreOutlined fontSize="small" />,
+      description: "Check the customer's credit.",
+      onSelect: () => onNotBuilt('STF Credit Check'),
+    },
+  ]
   const facts: [string, ReactNode][] = [
     ['Rep', account.accountRep],
     [
@@ -143,7 +194,7 @@ export function AccountHeader({
         </Box>
       </Box>
       {picker}
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 20px' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
         {/* The two "add" buttons stay side by side, and share the row on a phone. */}
         <Box
           role="group"
@@ -154,79 +205,34 @@ export function AccountHeader({
             gap: 1,
             flexBasis: { xs: '100%', sm: 'auto' },
             '&& .MuiButton-root': { flex: { xs: '1 0 auto', sm: 'none' }, px: { xs: 0.75, sm: 1.5 } },
-            '&& .MuiButton-startIcon': { mr: { xs: 0.5, sm: 1 } },
           }}
         >
-          {/* A proposal is for a site, so an account without one can't have a proposal yet. */}
-          <Button
-            component={RouterLink}
-            to={newProposalPath(account.accountNumber, siteNumber)}
-            size="small"
-            variant="contained"
-            startIcon={<Add />}
-            disabled={!siteNumber}
-          >
-            Add Proposal
-          </Button>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<Add />}
-            disabled={!canAddSite}
-            onClick={() => onRequest('site')}
-          >
-            Add Site
-          </Button>
-        </Box>
-        <Box
-          role="group"
-          aria-labelledby={requestsId}
-          sx={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: 1,
-            pl: { sm: 2.5 },
-            borderLeft: { sm: 1 },
-            borderColor: { sm: 'divider' },
-          }}
-        >
-          <Box
-            id={requestsId}
-            component="span"
-            sx={{ ...textStyle.tiny, fontWeight: 600, color: 'text.secondary', mr: 0.5 }}
-          >
-            Requests
-          </Box>
-          {!forOffice && (
+          {/* A proposal is for a site, so an account without one can't have a proposal yet: there, Add
+              Site is the main button instead. */}
+          <WhyOff reason={siteNumber ? undefined : needsSite}>
+            <Button
+              component={RouterLink}
+              to={newProposalPath(account.accountNumber, siteNumber)}
+              size="small"
+              variant={siteNumber ? 'contained' : 'outlined'}
+              disabled={!siteNumber}
+            >
+              Add Proposal
+            </Button>
+          </WhyOff>
+          <WhyOff reason={canAddSite ? undefined : "Your role can't add a site."}>
             <Button
               size="small"
-              variant="outlined"
-              disabled={!siteNumber}
-              onClick={() => onRequest('design')}
+              variant={siteNumber ? 'outlined' : 'contained'}
+              disabled={!canAddSite}
+              onClick={() => onRequest('site')}
             >
-              Design Request
+              Add Site
             </Button>
-          )}
-          <Button size="small" variant="outlined" disabled={!siteNumber} onClick={() => onRequest('survey')}>
-            Survey Request
-          </Button>
-          {surveyComplete && (
-            <Button
-              size="small"
-              variant="outlined"
-              disabled={!siteNumber}
-              onClick={() => onRequest('survey complete')}
-            >
-              Site Survey Complete
-            </Button>
-          )}
-          {comingRequests.map((f) => (
-            <Button key={f} size="small" variant="outlined" onClick={() => onNotBuilt(f)}>
-              {f}
-            </Button>
-          ))}
+          </WhyOff>
         </Box>
+        {/* One menu in place of a row of request buttons, so more kinds can come without crowding. */}
+        <ActionsMenu label="Requests" size="small" actions={requests} />
       </Box>
     </Box>
   )

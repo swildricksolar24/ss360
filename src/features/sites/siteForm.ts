@@ -26,6 +26,17 @@ export type SiteValues = typeof emptySite
 type Field = keyof SiteValues
 export type SiteErrors = Partial<Record<Field, string>>
 
+/**
+ * Nothing that describes a property has been typed or picked: no address, name, utility or bill. The
+ * usage period alone doesn't count, and Residential is where Site Type starts.
+ */
+export function isBlankSite(v: SiteValues) {
+  const typed = (['companyName', 'siteName', 'address', 'unit', 'city', 'zip', 'energyBill'] as const).some(
+    (field) => v[field].trim() !== '',
+  )
+  return !typed && v.type === 'Residential' && !v.state && !v.utility && !v.ratePlan && !v.usageKwh?.trim()
+}
+
 /** Problems to fix before sending. A missing utility is explained by its own field at all times. */
 function check(
   v: SiteValues,
@@ -93,6 +104,23 @@ export function useSiteForm(findUtilities: FindUtilities, { addressOnly = false 
     }
   }
 
-  return { values, errors, set, choice, usage, validate, toSite, dirty: values !== emptySite }
+  /** Back to empty, with nothing marked. */
+  function clear() {
+    setValues(emptySite)
+    setErrors({})
+  }
+
+  return {
+    values,
+    errors,
+    set,
+    choice,
+    usage,
+    validate,
+    toSite,
+    clear,
+    dirty: values !== emptySite,
+    blank: isBlankSite(values),
+  }
 }
 export type SiteForm = ReturnType<typeof useSiteForm>

@@ -6,6 +6,7 @@ import { accounts, sites } from '../../mocks/data/dealer'
 import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { SurveyRequestDialog } from './SurveyRequestDialog'
+import { pickRequest } from '../../test/accountRequests'
 
 const site = sites[0]
 
@@ -79,8 +80,10 @@ describe('Site Survey Request', () => {
     const account = accounts.find((a) => a.siteCount === 3)!
     const second = sites.filter((s) => s.accountNumber === account.accountNumber)[1]
     renderRoute(`/accounts/${account.accountNumber}/details?site=${second.siteNumber}`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Survey Request' }))
-    expect(screen.getByRole('dialog', { name: 'Site Survey Request' })).toHaveTextContent(second.address)
+    await pickRequest('Survey Request')
+    expect(await screen.findByRole('dialog', { name: 'Site Survey Request' })).toHaveTextContent(
+      second.address,
+    )
     await submit()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(

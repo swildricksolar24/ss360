@@ -5,8 +5,10 @@ import { describe, expect, it } from 'vitest'
 import { server } from '../../mocks/node'
 import { accountLink, siteSwitch } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
+import { emptySite, isBlankSite } from '../sites/siteForm'
 import { accountErrors, accountFromForm, emptyAccount } from './newAccount'
 import type { PhoneRow } from './person'
+import { openRequests } from '../../test/accountRequests'
 
 const filled = { ...emptyAccount, name: ' Pat Sample ', email: 'pat.sample@example.com' }
 const phone = (id: number, number: string, smsOptIn: boolean | null = null): PhoneRow => ({
@@ -55,6 +57,14 @@ describe('what is checked and saved', () => {
     expect(phones).toMatchObject([{ type: 'Cell', primary: true }])
   })
 
+  it('counts a property as left blank until something about it is filled in', () => {
+    expect(isBlankSite(emptySite)).toBe(true)
+    expect(isBlankSite({ ...emptySite, address: '   ', usagePeriod: 'Annual' })).toBe(true)
+    expect(isBlankSite({ ...emptySite, energyBill: '185' })).toBe(false)
+    expect(isBlankSite({ ...emptySite, type: 'Commercial' })).toBe(false)
+    expect(isBlankSite({ ...emptySite, state: 'Arizona' })).toBe(false)
+  })
+
   it('leaves out answers that no longer apply', () => {
     const typed = { ...filled, referredBy: 'Blake Sample', company: 'Sample LLC', title: 'Owner' }
     expect(accountFromForm(typed)).toMatchObject({ referredBy: null, company: null, title: null })
@@ -97,16 +107,19 @@ async function fillAddress(form: Form) {
 }
 
 describe('the Add Account window', () => {
-  it('needs only the customer and the property address, then opens the new account on its site', async () => {
+  it('opens the new account on the site entered on the Property step', async () => {
     const form = await openForm('/dashboard')
     expect(form.getByRole('tab', { name: 'Customer' })).toHaveAttribute('aria-selected', 'true')
-    expect(form.getByRole('tab', { name: 'Property' })).toBeDisabled()
+    expect(form.getByRole('tab', { name: 'Property (Optional)' })).toBeDisabled()
     await fillCustomer(form)
     await form.press('Next')
-    expect(form.getByRole('tab', { name: 'Property' })).toHaveAttribute('aria-selected', 'true')
+    expect(form.getByRole('tab', { name: 'Property (Optional)' })).toHaveAttribute('aria-selected', 'true')
+    expect(form.queryByText('(optional)')).not.toBeInTheDocument()
+    expect(form.getByRole('textbox', { name: /^Address/ })).not.toBeRequired()
     expect(form.getByText('pat.sample@example.com', { exact: false })).toBeInTheDocument()
     expect(form.getByRole('img', { name: /^Map preview, waiting/ })).toBeInTheDocument()
     await fillAddress(form)
+    expect(form.getByRole('textbox', { name: /^Address/ })).toBeRequired()
     expect(
       form.getByRole('img', { name: 'Map preview: 410 Palo Verde Ln, Tempe, Arizona 85282' }),
     ).toBeInTheDocument()
@@ -117,11 +130,75 @@ describe('the Add Account window', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     // The account menu names the new site.
     await waitFor(() => expect(siteSwitch()).toHaveAccessibleName(/410 Palo Verde Ln/))
+    // With a site, Add Proposal is the main button.
+    const adds = within(screen.getByRole('group', { name: 'Add to the account' }))
+    expect(adds.getByRole('link', { name: 'Add Proposal' })).toHaveClass('MuiButton-contained')
+    expect(adds.getByRole('button', { name: 'Add Site' })).toHaveClass('MuiButton-outlined')
+  })
+
+  it('creates the account from the first step, with no property, and keeps the note', async () => {
+    const form = await openForm()
+    await fillCustomer(form)
+    await form.type(/^Notes/, 'Call back after the HOA meets.')
+    await form.press('Create Account')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
+    expect(screen.getByText('No sites yet. Add one to start a proposal.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Site:/ })).not.toBeInTheDocument()
+    // With no site, the header's Add Site is the main button, and the Site Address card's is not.
+    const adds = within(screen.getByRole('group', { name: 'Add to the account' }))
+    expect(adds.getByRole('button', { name: 'Add Site' })).toHaveClass('MuiButton-contained')
+    expect(adds.getByRole('link', { name: 'Add Proposal' })).toHaveClass('MuiButton-outlined')
+    // What needs a site says so, on hover and in the Requests menu. STF Credit Check doesn't need one.
+    await userEvent.hover(adds.getByRole('link', { name: 'Add Proposal' }).parentElement!)
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Add a site first.')
+    const requests = await openRequests()
+    expect(requests.getByRole('menuitem', { name: 'Design Request' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    expect(requests.getByRole('menuitem', { name: 'Survey Request' })).toHaveAccessibleDescription(
+      'Add a site first.',
+    )
+    expect(requests.getByRole('menuitem', { name: 'STF Credit Check' })).not.toHaveAttribute('aria-disabled')
+    await userEvent.keyboard('{Escape}')
+    const addSites = screen.getAllByRole('button', { name: 'Add Site' })
+    expect(addSites).toHaveLength(2)
+    expect(addSites.filter((b) => b.classList.contains('MuiButton-contained'))).toHaveLength(1)
+    expect(await screen.findByRole('table', { name: 'Notes' })).toHaveTextContent(
+      'Call back after the HOA meets.',
+    )
+  })
+
+  it('creates the account with the Property step left blank', async () => {
+    const form = await openForm()
+    await fillCustomer(form)
+    await form.press('Next')
+    await form.press('Create Account')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
+    expect(screen.getByText('No sites yet. Add one to start a proposal.')).toBeInTheDocument()
+  })
+
+  it('asks for the address when the bill is filled in without one, or clears the property', async () => {
+    const form = await openForm()
+    await fillCustomer(form)
+    await form.press('Next')
+    await form.type(/^Energy Bill/, '185')
+    await form.press('Create Account')
+    expect(await form.findByText(/^Add the address to keep this property/)).toBeInTheDocument()
+    expect(form.getByText('Enter the street address')).toBeInTheDocument()
+    await form.press('Clear Property')
+    expect(form.getByRole('textbox', { name: /^Energy Bill/ })).toHaveValue('')
+    expect(form.queryByText('Enter the street address')).not.toBeInTheDocument()
+    await form.press('Create Account')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
+    expect(screen.getByText('No sites yet. Add one to start a proposal.')).toBeInTheDocument()
   })
 
   it('keeps the notes as the first note, and takes another rep', async () => {
     const form = await openForm()
     await fillCustomer(form)
+    await form.type(/^Notes/, 'Wants a quote before summer.')
     await userEvent.click(form.getByRole('button', { name: 'Change Rep' }))
     await userEvent.click(form.getByRole('combobox', { name: /^Account Rep/ }))
     const options = await screen.findAllByRole('option')
@@ -129,7 +206,6 @@ describe('the Add Account window', () => {
     await userEvent.click(options.find((o) => o.textContent === rep)!)
     await form.press('Next')
     await fillAddress(form)
-    await form.type(/^Notes/, 'Wants a quote before summer.')
     await form.press('Create Account')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
@@ -147,13 +223,17 @@ describe('the Add Account window', () => {
     await waitFor(() => expect(form.getByRole('textbox', { name: /^Legal Name/ })).toHaveFocus())
     await fillCustomer(form)
     await form.press('Next')
+    // A property that's started needs the rest of its address.
+    await form.type(/^Zip/, '85282')
     await form.press('Create Account')
     expect(await form.findByText('Enter the street address')).toBeInTheDocument()
+    expect(form.getByText('Enter the city')).toBeInTheDocument()
+    expect(form.queryByText(/^Add the address to keep/)).not.toBeInTheDocument()
     expect(form.queryByText('Pick a rate plan')).not.toBeInTheDocument()
     await form.press('Back')
     expect(form.getByRole('textbox', { name: /^Legal Name/ })).toHaveValue('Pat Sample')
     // The step line goes back to a step already reached.
-    await userEvent.click(form.getByRole('tab', { name: 'Property' }))
+    await userEvent.click(form.getByRole('tab', { name: 'Property (Optional)' }))
     expect(form.getByRole('textbox', { name: /^Address/ })).toBeInTheDocument()
   })
 

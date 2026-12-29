@@ -231,7 +231,8 @@ export function AccountView({
                 title="Site Address"
                 action={
                   !forDrm && (
-                    <Button variant="contained" onClick={() => setRequesting('site')}>
+                    // The header's Add Site is the main one.
+                    <Button variant="outlined" onClick={() => setRequesting('site')}>
                       Add Site
                     </Button>
                   )

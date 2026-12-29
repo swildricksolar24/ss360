@@ -143,7 +143,8 @@ test('opens an account from the list and moves around with its own menu', async 
   await page.keyboard.press('Enter')
   // The list, or the order itself when there is only one.
   await expect(page).toHaveURL(/\/orders(\/|$)/)
-  await page.getByRole('button', { name: 'STF Credit Check' }).click()
+  await page.getByRole('button', { name: 'Requests' }).click()
+  await page.getByRole('menuitem', { name: 'STF Credit Check' }).click()
   await expect(page.getByText(/"STF Credit Check" is being rebuilt/)).toBeVisible()
 })
 
@@ -294,7 +295,8 @@ test('a link to one tab of an account lands on it on a phone', async ({ page }) 
 
 test('a dealer can send a design request from an account', async ({ page }) => {
   await page.goto('/accounts/C1000130/details')
-  await page.getByRole('button', { name: 'Design Request' }).click()
+  await page.getByRole('button', { name: 'Requests' }).click()
+  await page.getByRole('menuitem', { name: 'Design Request' }).click()
   const form = page.getByRole('dialog', { name: 'Design Request' })
   await form.getByText('Battery Only', { exact: true }).click()
   await expect(form.getByRole('textbox', { name: /^Panel Qty/ })).toHaveCount(0)
@@ -306,7 +308,8 @@ test('a dealer can send a design request from an account', async ({ page }) => {
 
 test('a dealer can ask for a site survey from an account', async ({ page }) => {
   await page.goto('/accounts/C1000130/details')
-  await page.getByRole('button', { name: 'Survey Request' }).click()
+  await page.getByRole('button', { name: 'Requests' }).click()
+  await page.getByRole('menuitem', { name: 'Survey Request' }).click()
   const form = page.getByRole('dialog', { name: 'Site Survey Request' })
   await form.getByRole('textbox', { name: /^Note/ }).fill('Call before visiting')
   await form.getByRole('button', { name: 'Submit Request' }).click()
