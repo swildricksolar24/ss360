@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { accountDetail, accounts } from '../../mocks/data/dealer'
 import { areaChoices, detailsFromSite } from '../../mocks/data/projectDetails'
 import { utilitiesFor } from '../../mocks/data/utilities'
-import { withRouter } from '../../test/withRouter'
+import { withLeaveRouter } from '../../test/withRouter'
 import type { ProjectDetails, Site } from '../../api/types'
 import { ProjectDetailsForm } from '../sites/ProjectDetailsForm'
 import { signeesOf } from '../sites/signees'
@@ -59,7 +59,8 @@ const meta = {
     takenEmails: [busiest.account.email],
     projectDetails: (site) => siteCards(site),
   },
-  decorators: [withRouter(`/accounts/${busiest.account.accountNumber}/details`)],
+  // The Details cards ask before leaving with unsaved edits.
+  decorators: [withLeaveRouter],
 } satisfies Meta<typeof AccountView>
 
 export default meta

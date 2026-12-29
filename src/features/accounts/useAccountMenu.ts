@@ -101,6 +101,7 @@ export function accountMenuItems(
   whole?: AccountDetail,
   site?: string | null,
   details?: ProjectDetails,
+  record = false,
 ): AccountMenuItem[] {
   const siteNumber = whole && siteOnScreen(whole, site)
   const detail = whole && siteDetail(whole, siteNumber ?? '')
@@ -151,7 +152,7 @@ export function accountMenuItems(
       anchor: tableAnchor(id),
       count,
       warning: id === 'orders' && needChanges ? 'needs changes' : undefined,
-      current: id === tab,
+      current: record && id === tab,
     }
   })
   return [...list, ...cards, ...tables]
@@ -202,8 +203,8 @@ export function useAccountMenu(): AccountMenuData | undefined {
   const details = useProjectDetails(accountNumber, shownSite?.siteNumber ?? '').data
   if (!accountNumber || !tab || (isError && !data)) return undefined
   return {
-    items: accountMenuItems(accountNumber, tab, data, site, details),
+    items: accountMenuItems(accountNumber, tab, data, site, details, Boolean(record)),
     site: accountSiteSwitch(accountNumber, tab, data, site, role),
-    onePage: !record && tab === 'details',
+    onePage: !record && tab !== 'sites',
   }
 }

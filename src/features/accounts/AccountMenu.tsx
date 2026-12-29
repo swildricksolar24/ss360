@@ -93,18 +93,13 @@ export function AccountMenu({
       count !== undefined && <CountBadge count={count} warning={Boolean(warning)} small={icons} />
     )
     // On the single page, a part of it is scrolled to rather than opened.
-    const inPage = form === 'column' && onePage && anchor
+    const inPage = onePage && anchor
     const where = inPage
       ? {
           component: 'a',
           href: `#${anchor}`,
           onClick: (event: MouseEvent) => {
             event.preventDefault()
-            window.history.replaceState(
-              null,
-              '',
-              `${window.location.pathname}${window.location.search}#${anchor}`,
-            )
             goToSection(anchor)
             pick(anchor)
           },
