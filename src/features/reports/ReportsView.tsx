@@ -37,6 +37,7 @@ const money = <K extends string, T extends Record<K, number>>(
   render: (r) => formatDollars(r[id]),
   sortValue: (r) => r[id],
   exportValue: (r) => r[id],
+  excel: { value: (r) => r[id], format: 'dollars' },
   total: (rows) => formatDollars(sum(rows, id)),
   align: 'right',
 })
@@ -46,6 +47,7 @@ const kw = <T extends { kw: number }>(width: number): Column<T> => ({
   label: 'kW',
   width,
   render: (r) => formatKw(r.kw),
+  excel: { value: (r) => r.kw, format: 'kw' },
   sortValue: (r) => r.kw,
   total: (rows) => formatKw(sum(rows, 'kw')),
   align: 'right',
@@ -91,6 +93,7 @@ const projectColumns: Column<SalesReportRow>[] = [
     label: 'Approved On',
     width: 128,
     render: (r) => formatDate(r.approvedOn),
+    excel: { value: (r) => r.approvedOn, format: 'date' },
     sortValue: (r) => r.approvedOn,
   },
   kw(80),
@@ -173,6 +176,8 @@ export function ReportsView({
   const inPeriod = projects.filter((r) =>
     period === 'monthly' ? r.approvedOn.slice(0, 7) === month : r.approvedOn.slice(0, 4) === year,
   )
+  const periodName = period === 'annually' ? year : month && `${monthName(month)} ${month.slice(0, 4)}`
+  const excelName = `Sales report ${periodName}`.trim()
   const kwSold = sum(inPeriod, 'kw')
   const yearColumns = useMemo(
     () =>
@@ -287,6 +292,7 @@ export function ReportsView({
           columns={forOffice && !forDrm ? officeColumns : projectColumns}
           rows={inPeriod}
           tableId={forOffice && !forDrm ? 'office-sales-report' : 'sales-report-monthly'}
+          excelName={excelName}
           getRowId={(r) => r.proposalNumber}
           rowLabel={(r) => `${r.proposalNumber}, ${r.name}`}
           searchText={(r) =>
@@ -305,6 +311,7 @@ export function ReportsView({
           columns={yearColumns}
           rows={monthSummaries(projects, year, bonusTiers)}
           tableId="sales-report-annual"
+          excelName={excelName}
           getRowId={(r) => r.month}
           rowLabel={(r) => monthName(r.month)}
           printAllRows
