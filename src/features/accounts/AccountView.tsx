@@ -4,7 +4,7 @@ import Snackbar from '@mui/material/Snackbar'
 import type { Theme } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { AccountEdit } from '../../api/accounts'
 import type { FindUtilities } from '../../api/sites'
@@ -167,7 +167,8 @@ export function AccountView({
 
   // The page starts at the part the address names: a table, a Details card (…#details-utility, or
   // …&edit=utility from before), or the top, breadcrumb and all. The Details cards load on their own and
-  // push the tables down, so it looks again once they're in. Switching sites doesn't move the page.
+  // push the tables down, so the page keeps its place, or that of a part picked from the menu, each time it
+  // changes size, until the reader moves it. Switching sites doesn't move the page.
   const hash = location.hash.slice(1)
   const startCard = isDetailSection(editing)
     ? editing
@@ -178,19 +179,38 @@ export function AccountView({
     record || tab === 'sites'
       ? undefined
       : hash || (startCard ? detailSectionAnchor(startCard) : tab === 'details' ? '' : tableAnchor(tab))
-  useEffect(() => {
+  // As the page appears rather than just after, so it can't undo a pick made in between.
+  useLayoutEffect(() => {
     if (startAt === undefined) {
       const start = content.current?.getBoundingClientRect().top ?? 0
       if (start < 0 || start > window.innerHeight / 2) content.current?.scrollIntoView?.({ block: 'start' })
       return
     }
-    const go = () =>
-      startAt
-        ? goToSection(startAt, { smooth: false, focus: false })
-        : top.current?.closest('main')?.scrollTo?.({ top: 0 })
+    let part: string | undefined = startAt
+    const go = () => {
+      if (part) goToSection(part, { smooth: false, focus: false })
+      else if (part === '') top.current?.closest('main')?.scrollTo?.({ top: 0 })
+    }
     go()
-    const again = window.setTimeout(go, 500)
-    return () => window.clearTimeout(again)
+    const stay = () => {
+      part = undefined
+    }
+    // Picking a part from the menu puts the keyboard on it. Anything else in focus is being used.
+    const focused = ({ target }: FocusEvent) => {
+      const { id, tabIndex } = target as HTMLElement
+      part = id && tabIndex === -1 ? id : undefined
+    }
+    const main = top.current?.closest('main')
+    main?.addEventListener('focusin', focused)
+    const moves = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
+    for (const move of moves) document.addEventListener(move, stay, { passive: true })
+    const resized = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(go)
+    if (content.current) resized?.observe(content.current)
+    return () => {
+      resized?.disconnect()
+      main?.removeEventListener('focusin', focused)
+      for (const move of moves) document.removeEventListener(move, stay)
+    }
   }, [startAt])
 
   // The list of sites fills the window, as the Accounts page does, so only its rows scroll. Not on a

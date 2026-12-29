@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
@@ -151,6 +152,23 @@ test('opens an account from the list and moves around with its own menu', async 
   await page.getByRole('button', { name: 'Requests' }).click()
   await page.getByRole('menuitem', { name: 'STF Credit Check' }).click()
   await expect(page.getByText(/"STF Credit Check" is being rebuilt/)).toBeVisible()
+})
+
+test('a part picked the moment an account opens is not scrolled away from', async ({ page }) => {
+  await page.goto('/accounts')
+  await page.getByRole('table', { name: 'Accounts' }).getByRole('link').first().waitFor()
+  // From inside the page: Playwright's own clicks can come too late to be this quick.
+  await page.evaluate(async () => {
+    document.querySelector<HTMLElement>('table[aria-label="Accounts"] a')!.click()
+    const item = () =>
+      document.querySelector<HTMLElement>('nav[aria-label="Account"] a[href="#account-proposals"]')
+    while (!item() || !document.getElementById('account-proposals')) await new Promise(requestAnimationFrame)
+    item()!.click()
+  })
+  // The details load a moment later and push the table down.
+  await expect(page.getByRole('form', { name: 'Project Details' })).toBeVisible()
+  await page.waitForTimeout(1500)
+  await expect(page.getByRole('table', { name: 'Proposals' })).toBeInViewport()
 })
 
 test('checked accounts can be deactivated, activated, transferred and downloaded', async ({ page }) => {
