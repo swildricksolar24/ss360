@@ -225,7 +225,7 @@ export function DesignRequestAnswers({
                   ['Battery Location', listed(form.batteryLocations)],
                 ] satisfies [string, string][])
               : []),
-            ['Main Service Rating', `${form.mainService.serviceRating} A`],
+            ['Main Service Panel (MSP Rating)', `${form.mainService.serviceRating} A`],
             ['Main Breaker', `${form.mainService.mainBreaker} A`],
             ['Busbar Rating', `${form.mainService.busbarRating} A`],
           ]}

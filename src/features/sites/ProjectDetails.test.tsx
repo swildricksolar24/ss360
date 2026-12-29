@@ -47,19 +47,13 @@ describe('Project Details', () => {
     const form = within(await screen.findByRole('form', { name: 'Project Details' }))
     expect(screen.getByRole('heading', { level: 1, name: 'Marlow Finch' })).toBeInTheDocument()
     const cards = form.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
-    expect(cards).toEqual([
-      'Site Address6042 Agave Trl',
-      'Utility',
-      'MSP Details',
-      'Install Agreement',
-      'Utility Packet',
-    ])
+    expect(cards).toEqual(['Address', 'Utility', 'Main Service', 'Install Agreement', 'Utility Packet'])
     // A red asterisk alone marks what's needed: no "(optional)", and no note about the asterisk.
     expect(form.queryByText('(optional)')).not.toBeInTheDocument()
     expect(form.queryByText(/Indicates required field/)).not.toBeInTheDocument()
     expect(form.queryByRole('combobox', { name: /^Install Type/ })).not.toBeInTheDocument()
     expect(form.queryByText(/HOA/)).not.toBeInTheDocument()
-    expect(list(/^MSP Rating/)).toBeRequired()
+    expect(list(/^Main Service Panel \(MSP Rating\)/)).toBeRequired()
     expect(form.queryByRole('link', { name: /^Edit/ })).not.toBeInTheDocument()
     expect(box(/^Address/)).toHaveValue('6042 Agave Trl')
     expect(box(/^City/)).toHaveValue('Mesa')
@@ -85,7 +79,7 @@ describe('Project Details', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Monthly' }))
     await retype(/^Usage/, '1,000')
     expect(box(/^Usage/)).toHaveAccessibleDescription('12,000 kWh a year')
-    await pick(/^MSP Rating/, '400 AMP')
+    await pick(/^Main Service Panel \(MSP Rating\)/, '400 AMP')
     const agreement = within(screen.getByRole('region', { name: 'Install Agreement' }))
     await userEvent.click(agreement.getByRole('combobox', { name: /^Authorized Signee/ }))
     await userEvent.click(await screen.findByRole('option', { name: 'Marlow Finch' }))
@@ -109,7 +103,7 @@ describe('Project Details', () => {
       utilityPacket: { signeeEmail: '', autoSend: true },
     })
     expect(box(/^Address/)).toHaveValue('77 Copper Ridge Ave')
-    expect(list(/^MSP Rating/)).toHaveTextContent('400 AMP')
+    expect(list(/^Main Service Panel \(MSP Rating\)/)).toHaveTextContent('400 AMP')
     // The account menu says the agreement card is filled in now.
     expect(accountLink('Install Agreement')).toHaveAccessibleName('Install Agreement, complete')
     await userEvent.click(accountLink('Activity Log'))
@@ -121,7 +115,7 @@ describe('Project Details', () => {
     await pickSite(/3318 Cholla St/)
     await pickSite(/77 Copper Ridge Ave/)
     await waitFor(() => expect(box(/^Address/)).toHaveValue('77 Copper Ridge Ave'))
-    expect(list(/^MSP Rating/)).toHaveTextContent('400 AMP')
+    expect(list(/^Main Service Panel \(MSP Rating\)/)).toHaveTextContent('400 AMP')
   })
 
   it('changes the site between Residential and Commercial', async () => {

@@ -16,6 +16,7 @@ import { server } from '../mocks/node'
 import { accountLink, pickSite, siteSwitch } from '../test/accountMenu'
 import { pickFilter } from '../test/pickFilter'
 import { renderRoute } from '../test/renderRoute'
+import { siteDetail, siteToOpen } from './accounts/accountSites'
 import { openRequests, pickRequest } from '../test/accountRequests'
 
 /** Rows in a table, not counting the header row. */
@@ -281,10 +282,10 @@ describe('Account page', () => {
       expect(screen.getByRole('table', { name })).toBeInTheDocument()
     expect(screen.queryByText('Where it stands')).not.toBeInTheDocument()
 
-    // The status sits beside the name, with the button that edits the contact information.
+    // The status sits beside the name, with the button that edits the account.
     const header = screen.getByRole('heading', { level: 1 }).closest('header')!
     expect(within(header).getByText(account.status)).toBeInTheDocument()
-    expect(within(header).getByRole('button', { name: 'Edit contact information' })).toBeInTheDocument()
+    expect(within(header).getByRole('button', { name: 'Edit account' })).toBeInTheDocument()
     expect(
       within(screen.getByLabelText('Account facts'))
         .getAllByRole('term')
@@ -329,15 +330,53 @@ describe('Account page', () => {
     )
   })
 
-  it('edits the name, email and phone from beside the name', async () => {
+  it('shows how to reach the rep, and the dealer they work for', async () => {
     renderRoute(`/accounts/${account.accountNumber}/details`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit contact information' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Edit Contact Information' })
+    const rep = users.find((u) => u.name === account.accountRep)!
+    const dealer = users.find((u) => u.role === 'Dealer')!
+    await userEvent.click(await screen.findByRole('button', { name: /^Account Rep: / }))
+    const card = within(await screen.findByRole('dialog', { name: 'Account Rep' }))
+    expect(await card.findByText(rep.name)).toBeInTheDocument()
+    expect(card.getByText('Energy Consultant')).toBeInTheDocument()
+    expect(card.getByRole('link', { name: rep.phone })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/^tel:/),
+    )
+    expect(card.getByRole('link', { name: rep.email })).toHaveAttribute('href', `mailto:${rep.email}`)
+    expect(card.getByRole('heading', { name: 'Dealer' })).toBeInTheDocument()
+    expect(card.getByText(dealer.name)).toBeInTheDocument()
+    expect(card.getByText(/Sample Solar Co\./)).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    // Once the dealer looks after it themselves, there is just their card.
+    await userEvent.click(screen.getByRole('button', { name: 'Edit account' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Edit Account' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Change Rep' }))
+    await userEvent.click(dialog.getByRole('combobox', { name: /^Account Rep/ }))
+    await userEvent.click(await screen.findByRole('option', { name: dealer.name }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Save Changes' }))
+    await userEvent.click(
+      await screen.findByRole('button', { name: `Account Rep: ${dealer.name}. See how to reach them` }),
+    )
+    const own = within(await screen.findByRole('dialog', { name: 'Account Rep' }))
+    expect(await own.findByText(dealer.name)).toBeInTheDocument()
+    expect(own.queryByRole('heading', { name: 'Dealer' })).not.toBeInTheDocument()
+    expect(own.getByText(/^Dealer · Sample Solar Co\./)).toBeInTheDocument()
+  })
+
+  it('edits everything Add Account asked from beside the name', async () => {
+    renderRoute(`/accounts/${account.accountNumber}/details`)
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit account' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit Account' })
     const name = within(dialog).getByRole('textbox', { name: /^Legal Name/ })
     expect(name).toHaveValue(account.name)
+    // The lead too: role, source and the rep, as Add Account asked them.
+    expect(within(dialog).getByRole('combobox', { name: /^Source/ })).toHaveTextContent(account.source)
+    expect(within(dialog).getByRole('combobox', { name: /^Role/ })).toHaveTextContent('Homeowner')
+    expect(within(dialog).getByText(account.accountRep)).toBeInTheDocument()
     await userEvent.clear(name)
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }))
-    expect(within(dialog).getByText('Enter their full legal name')).toBeInTheDocument()
+    expect(within(dialog).getByText("Enter the customer's full legal name")).toBeInTheDocument()
     await userEvent.type(name, 'Jordan Sample')
     await userEvent.type(
       within(dialog).getByRole('textbox', { name: /^Phone/ }),
@@ -346,7 +385,7 @@ describe('Account page', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save Changes' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Jordan Sample' })).toBeInTheDocument()
     expect(screen.getByText(/\(602\) 555-0199/)).toBeInTheDocument()
-    expect(screen.getByText('Contact information saved.')).toBeInTheDocument()
+    expect(screen.getByText('Account saved.')).toBeInTheDocument()
   })
 
   it('shows the site in the Details cards, open to edit, with the live portal required fields', async () => {
@@ -364,13 +403,7 @@ describe('Account page', () => {
     const cards = within(form)
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent)
-    expect(cards).toEqual([
-      'Site Address6042 Agave Trl',
-      'Utility',
-      'MSP Details',
-      'Install Agreement',
-      'Utility Packet',
-    ])
+    expect(cards).toEqual(['Address', 'Utility', 'Main Service', 'Install Agreement', 'Utility Packet'])
     await pickSite(/3318 Cholla St/)
     await waitFor(() =>
       expect(screen.getByRole('textbox', { name: /^Address/ })).toHaveValue('3318 Cholla St'),
@@ -446,11 +479,7 @@ describe('Account page', () => {
     const canceled = proposals.find((p) => p.status === 'Canceled' && p.siteNumber.startsWith('130-'))!
     renderRoute(`/accounts/${canceled.accountNumber}/proposals?site=${canceled.siteNumber}`)
     const link = () => screen.queryByRole('link', { name: canceled.proposalNumber })
-    const show = async (option: string) => {
-      const proposalsTable = document.getElementById('account-proposals')!
-      await userEvent.click(await within(proposalsTable).findByRole('combobox', { name: 'Status' }))
-      await userEvent.click(await screen.findByRole('option', { name: option }))
-    }
+    const show = (option: string) => pickFilter(option, document.getElementById('account-proposals')!)
     await screen.findByRole('table', { name: 'Proposals' })
     expect(link()).not.toBeInTheDocument()
     await show('Canceled')
@@ -461,12 +490,13 @@ describe('Account page', () => {
   })
 
   it('filters files by type', async () => {
-    const files = accountDetail('C1000130')!.files
+    // Only the site on screen's files, and those about the whole account.
+    const whole = accountDetail('C1000130')!
+    const files = siteDetail(whole, siteToOpen(whole)).files
     renderRoute('/accounts/C1000130/files')
     const table = await screen.findByRole('table', { name: 'Files' })
     expect(bodyRows(table)).toHaveLength(files.length)
-    await userEvent.click(screen.getByRole('combobox', { name: 'Type' }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Utility' }))
+    await pickFilter('Utility', document.getElementById('account-files')!)
     expect(bodyRows(table)).toHaveLength(files.filter((f) => f.type === 'Utility').length)
   })
 

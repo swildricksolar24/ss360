@@ -2,9 +2,9 @@ import type { ProjectDetails, Site } from '../../api/types'
 
 /** The Details cards at the top of the account page, in order. The account menu uses the same names. */
 export const detailSections = [
-  { id: 'address', title: 'Site Address' },
+  { id: 'address', title: 'Address' },
   { id: 'utility', title: 'Utility' },
-  { id: 'service', title: 'MSP Details' },
+  { id: 'service', title: 'Main Service' },
   { id: 'installationAgreement', title: 'Install Agreement' },
   { id: 'utilityPacket', title: 'Utility Packet' },
 ] as const

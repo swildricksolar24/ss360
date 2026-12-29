@@ -435,7 +435,6 @@ function ShownParts(props: { parts: ProposalPart[]; onChange: ProposalEditing['o
   return (
     <CheckboxGroup
       label="Display in Proposal"
-      markOptional={false}
       helperText="Changes save right away."
       options={proposalParts.map((part) => ({ value: part.id, label: part.label }))}
       value={parts}

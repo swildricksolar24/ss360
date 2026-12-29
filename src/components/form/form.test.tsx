@@ -17,16 +17,17 @@ describe('form standard', () => {
   it('has one h1 and a heading per section', () => {
     renderForm()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    for (const name of ['Customer', 'System', 'Attachments (optional)', 'Notes']) {
+    for (const name of ['Customer', 'System', 'Attachments', 'Notes']) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
     }
   })
 
-  it('marks required fields and labels optional ones', () => {
+  it('marks required fields, and leaves optional ones unmarked', () => {
     renderForm()
     expect(screen.getByRole('textbox', { name: 'First name' })).toBeRequired()
-    expect(screen.getByRole('textbox', { name: 'Phone (optional)' })).not.toBeRequired()
-    expect(screen.getByRole('textbox', { name: 'Notes for the designer (optional)' })).toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Phone' })).not.toBeRequired()
+    expect(screen.getByRole('textbox', { name: 'Notes for the designer' })).toBeInTheDocument()
+    expect(screen.queryByText(/optional/i)).not.toBeInTheDocument()
   })
 
   it('shows errors under the fields instead of submitting', async () => {
@@ -56,7 +57,7 @@ describe('form standard', () => {
 
   it('lists attached files and removes them', async () => {
     renderForm()
-    const input = screen.getByLabelText('Files (optional)', { selector: 'input' })
+    const input = screen.getByLabelText('Files', { selector: 'input' })
     await userEvent.upload(input, new File(['x'], 'roof-photo.jpg', { type: 'image/jpeg' }))
     expect(screen.getByText('roof-photo.jpg')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Remove roof-photo.jpg' }))

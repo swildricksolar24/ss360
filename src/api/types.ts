@@ -88,6 +88,15 @@ export interface Account {
   role: string
   /** Who referred them, when the source is Referral. */
   referralName: string | null
+  /**
+   * The rest of what Add Account asked, kept for Edit Account. Older sample accounts don't have them:
+   * Edit Account then starts from `phone`, no copies and Homeowner.
+   */
+  cc?: string[]
+  bcc?: string[]
+  phones?: NewPerson['phones']
+  /** Whether the customer owns the home or is an agent for it. */
+  customerRole?: NewAccount['role']
   createdOn: string
   lastModified: string
   status: AccountStatus
@@ -135,6 +144,8 @@ export interface NewReferral extends NewPerson {
 export type NotifyPerson = 'Account Rep' | 'DRM' | 'Order Processor'
 
 export interface NewNote {
+  /** The site on screen when it was added. */
+  siteNumber?: string | null
   note: string
   /** Stays at the top of the account's notes. */
   pinned: boolean
@@ -142,6 +153,8 @@ export interface NewNote {
 }
 
 export interface NewFiles {
+  /** The site on screen when they were added. */
+  siteNumber?: string | null
   /** File names. The prototype doesn't upload the files themselves. */
   names: string[]
   /** Files them under Utility. */
@@ -610,6 +623,8 @@ export interface UserDetail {
 
 export interface AccountFile {
   id: string
+  /** The site it's about. Left out or null: about the whole account, so it shows on every site. */
+  siteNumber?: string | null
   name: string
   date: string
   type: 'Utility' | 'Archive' | 'Other'
@@ -617,6 +632,8 @@ export interface AccountFile {
 
 export interface AccountNote {
   id: string
+  /** The site it's about. Left out or null: about the whole account, so it shows on every site. */
+  siteNumber?: string | null
   type: 'Site Status' | 'Proposal' | 'General'
   proposalNumber: string | null
   note: string
@@ -628,6 +645,8 @@ export interface AccountNote {
 
 export interface ActivityEntry {
   id: string
+  /** The site it's about. Left out or null: about the whole account, so it shows on every site. */
+  siteNumber?: string | null
   activity: string
   modifiedBy: string
   modifiedOn: string
@@ -682,6 +701,23 @@ export interface NewSurveyRequest {
 }
 
 /** Everything the account page shows: the header, its sites and what the tabs list. Chats load on their own. */
+/** How to reach someone about an account: its rep, or the dealer the rep works for. */
+export interface RepContact {
+  name: string
+  role: string
+  phone: string
+  email: string
+}
+
+/**
+ * Who looks after an account. `rep` is null when the dealer looks after it themselves; an energy
+ * consultant's card shows their dealer too.
+ */
+export interface AccountRepInfo {
+  rep: RepContact | null
+  dealer: RepContact & { company: string }
+}
+
 export interface AccountDetail {
   account: Account
   sites: Site[]

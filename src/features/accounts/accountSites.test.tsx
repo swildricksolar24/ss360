@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest'
 import type { AccountDetail } from '../../api/types'
 import { accountDetail, accounts, dashboard, orders, proposals, sites } from '../../mocks/data/dealer'
 import { accountLink, openSiteSwitch, pickSite, siteSwitch } from '../../test/accountMenu'
+import { pickFilter } from '../../test/pickFilter'
 import { renderRoute } from '../../test/renderRoute'
-import { siteToOpen } from './accountSites'
+import { siteDetail, siteToOpen } from './accountSites'
 
 const account = accounts.find((a) => a.siteCount === 3)!
 const [first, second, third] = sites.filter((s) => s.accountNumber === account.accountNumber)
@@ -50,10 +51,11 @@ describe('Switching sites', () => {
     expect(router.state.location.search).toBe(`?site=${second.siteNumber}`)
     expect(picker()).toHaveAccessibleName(expect.stringContaining(second.address))
     expect(picker()).toHaveFocus()
-    // The first site isn't on screen now, but its order still needs changes.
-    expect(picker()).toHaveAccessibleName(/1 other site needs you$/)
+    // The first site's order still needs changes, but only the site switch's menu says so.
+    expect(picker()).not.toHaveAccessibleName(/other site/)
     expect(accountLink('Orders')).not.toHaveAccessibleName(/needs changes$/)
-    expect(accountLink('List')).toHaveAccessibleName(/another site needs you$/)
+    expect(accountLink('Site List')).not.toHaveAccessibleName(/needs you/)
+    expect(screen.queryByText(/other sites? needs? you/)).not.toBeInTheDocument()
     expect(screen.getByText(`Showing ${street(second.address)}`)).toBeInTheDocument()
 
     await openTab('Proposals')
@@ -68,9 +70,9 @@ describe('Switching sites', () => {
     )
   })
 
-  it('leaves the rest of the account alone, and says it covers every site', async () => {
+  it('leaves contacts and referrals alone, and says they cover every site', async () => {
     await open(`${base}/files?site=${first.siteNumber}`)
-    for (const name of ['Files', 'Notes', 'Activity Log', 'Contacts', 'Referrals']) {
+    for (const name of ['Contacts', 'Referrals']) {
       await openTab(name)
       const before = table(name).textContent
       expect(screen.getByRole('heading', { level: 2, name: `${name} All sites` })).toBeInTheDocument()
@@ -78,6 +80,19 @@ describe('Switching sites', () => {
       expect(table(name).textContent).toBe(before)
       await pick(first)
     }
+  })
+
+  it("shows each site's own files, notes and activity, with no address in the headings", async () => {
+    const whole = accountDetail(account.accountNumber)!
+    await open(`${base}/files?site=${first.siteNumber}`)
+    for (const name of ['Proposals', 'Orders', 'Files', 'Notes', 'Activity Log'])
+      expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
+    const rows = (name: string) => within(table(name)).getAllByRole('row').length - 1
+    const activity = (site: string) => Math.min(siteDetail(whole, site).activity.length, 10)
+    expect(rows('Activity Log')).toBe(activity(first.siteNumber))
+    await pick(second)
+    expect(rows('Activity Log')).toBe(activity(second.siteNumber))
+    expect(table('Activity Log')).not.toHaveTextContent(`Site ${first.siteNumber} status`)
   })
 
   it('keeps the part of the page when switching sites', async () => {
@@ -107,7 +122,7 @@ describe('Switching sites', () => {
     const router = await open(`/accounts/${single.accountNumber}/details`)
     const site = sites.find((s) => s.accountNumber === single.accountNumber)!
     expect(picker()).toHaveAccessibleName(expect.stringContaining(site.address))
-    expect(screen.queryByRole('link', { name: /^List/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /^Site List/ })).not.toBeInTheDocument()
     expect(screen.queryByText(`Showing ${street(site.address)}`)).not.toBeInTheDocument()
     const options = await openSiteSwitch()
     expect(options.map((o) => o.textContent)).toEqual([
@@ -137,15 +152,15 @@ describe('Switching sites', () => {
 })
 
 describe('The account menu on an account with several sites', () => {
-  it('splits into Site and Account, with List first', async () => {
+  it('splits into Site and Account, with Site List first', async () => {
     await open(`${base}/details`)
     const menu = screen.getByRole('navigation', { name: 'Account' })
     const names = (group: string) =>
       within(within(menu).getByRole('group', { name: group }))
         .getAllByRole('link')
         .map((l) => l.getAttribute('aria-label'))
-    expect(names('Site')[0]).toBe('List (3)')
-    expect(names('Site')[1]).toMatch(/^Site Address/)
+    expect(names('Site')[0]).toBe('Site List (3)')
+    expect(names('Site')[1]).toMatch(/^Address/)
     expect(names('Site')).toEqual(expect.arrayContaining([expect.stringMatching(/^Proposals \(/)]))
     expect(names('Site').some((n) => /^(Details|Chats)/.test(n ?? ''))).toBe(false)
     expect(names('Account').map((n) => n?.split(' ')[0])).toEqual(['Contacts', 'Referrals'])
@@ -156,13 +171,44 @@ describe('The account menu on an account with several sites', () => {
     await openSiteSwitch()
     await userEvent.click(screen.getByRole('menuitem', { name: 'See All Sites (3)' }))
     const list = await screen.findByRole('table', { name: 'Sites' })
-    expect(accountLink('List')).toHaveAttribute('aria-current', 'page')
+    expect(accountLink('Site List')).toHaveAttribute('aria-current', 'page')
     expect(within(list).getAllByRole('row')).toHaveLength(4)
     expect(within(list).getByText('Needs you')).toBeInTheDocument()
     await userEvent.click(within(list).getByRole('link', { name: second.address }))
     expect(router.state.location.pathname + router.state.location.search).toBe(
       `${base}/details?site=${second.siteNumber}`,
     )
+  })
+
+  it('lays the list out like Accounts: heading and tools over the table, which filters', async () => {
+    await open(`${base}/sites`)
+    const list = await screen.findByRole('table', { name: 'Sites' })
+    // The heading, search and Add Site sit outside the table's card.
+    const heading = screen.getByRole('heading', { level: 2, name: 'Site List' })
+    expect(list.closest('.MuiCard-root')).not.toContainElement(heading)
+    const search = screen.getByRole('searchbox', { name: /Search/ })
+    expect(list.closest('.MuiCard-root')).not.toContainElement(search)
+    // One in the account's card, one at the end of the tools.
+    expect(screen.getAllByRole('button', { name: 'Add Site' })).toHaveLength(2)
+    expect(within(list).getByRole('columnheader', { name: /Site Lead Status/ })).toBeInTheDocument()
+    await pickFilter('Needs you')
+    expect(within(list).getAllByRole('row')).toHaveLength(2)
+    expect(within(list).getByRole('link', { name: first.address })).toBeInTheDocument()
+  })
+
+  it("puts the site page's headings, searches and tools outside the cards", async () => {
+    await open(`${base}/details`)
+    const address = await screen.findByRole('region', { name: /^Address/ })
+    // The heading, then the card with the fields.
+    const fields = address.lastElementChild!
+    expect(fields).toContainElement(within(address).getByRole('textbox', { name: /^Address/ }))
+    expect(fields).not.toContainElement(within(address).getByRole('heading', { level: 2, name: /^Address/ }))
+    const files = document.getElementById('account-files')!
+    const table = within(files).getByRole('table', { name: 'Files' })
+    const card = table.closest('.MuiCard-root')!
+    expect(card).not.toContainElement(within(files).getByRole('heading', { level: 2, name: /^Files/ }))
+    expect(card).not.toContainElement(within(files).getByRole('searchbox'))
+    expect(card).not.toContainElement(within(files).getByRole('button', { name: 'Add File' }))
   })
 
   it('opens Add Site from the switch, on the page it was on', async () => {

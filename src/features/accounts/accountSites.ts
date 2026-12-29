@@ -13,8 +13,18 @@ export function siteDetail(detail: AccountDetail, siteNumber: string): AccountDe
     sites: detail.sites.filter((s) => s.siteNumber === siteNumber),
     proposals: detail.proposals.filter((p) => p.siteNumber === siteNumber),
     orders: detail.orders.filter((o) => o.siteNumber === siteNumber),
+    // Files, notes and activity are each about a site; those about the whole account show on all.
+    files: detail.files.filter(onSite(siteNumber)),
+    notes: detail.notes.filter(onSite(siteNumber)),
+    activity: detail.activity.filter(onSite(siteNumber)),
   }
 }
+
+const onSite = (siteNumber: string) => (record: { siteNumber?: string | null }) =>
+  !record.siteNumber || record.siteNumber === siteNumber
+
+/** The site a line of the activity log is about, from the site or proposal number in it. */
+export const siteInText = (text: string) => /\b\d{3}-\d{4}-\d{2}\b/.exec(text)?.[0] ?? null
 
 /** True when an order for the site was sent back to the dealer. */
 export const siteNeedsYou = (detail: AccountDetail, siteNumber: string) =>

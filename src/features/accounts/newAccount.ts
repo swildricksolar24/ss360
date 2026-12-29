@@ -1,5 +1,5 @@
 import type { Account, AccountSource, NewAccount } from '../../api/types'
-import { emptyPerson, personErrors, personFromForm } from './person'
+import { emptyPerson, personErrors, personFromForm, type PhoneRow } from './person'
 
 export const sources: readonly AccountSource[] = [
   'Canvassing',
@@ -49,4 +49,30 @@ export function findDuplicate(accounts: readonly Account[], v: AccountForm) {
   return accounts.find(
     (a) => (email !== '' && a.email.toLowerCase() === email) || phones.includes(digits(a.phone)),
   )
+}
+
+/** An account's answers as Edit Account starts with them. Older accounts only have one phone. */
+export function accountToForm(account: Account): AccountForm {
+  const phones: PhoneRow[] = account.phones?.length
+    ? account.phones.map((p, i) => ({ id: i + 1, type: p.type, number: p.number, smsOptIn: p.smsOptIn }))
+    : account.phone
+      ? [{ id: 1, type: 'Cell', number: account.phone, smsOptIn: true }]
+      : emptyPerson.phones
+  const primary = account.phones?.findIndex((p) => p.primary) ?? -1
+  return {
+    ...emptyAccount,
+    name: account.name,
+    email: account.email,
+    cc: (account.cc ?? []).join(', '),
+    bcc: (account.bcc ?? []).join(', '),
+    phones,
+    primaryPhone: primary >= 0 ? primary + 1 : 1,
+    isBusiness: account.company !== null,
+    company: account.company ?? '',
+    title: account.title ?? '',
+    source: account.source,
+    referredBy: account.referralName ?? '',
+    role: account.customerRole ?? 'Homeowner',
+    accountRep: account.accountRep,
+  }
 }

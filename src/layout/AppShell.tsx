@@ -85,6 +85,8 @@ export function AppShell() {
             pt: 3,
             pb: 'var(--page-pad-bottom)',
             '--page-pad-bottom': '64px',
+            // A page that fills the window (fillPageSx) takes the room left under the breadcrumb.
+            '&:has(> [data-fill-page])': { display: 'flex', flexDirection: 'column' },
             '@media print': { overflow: 'visible', scrollbarGutter: 'auto', p: 0 },
           }}
         >

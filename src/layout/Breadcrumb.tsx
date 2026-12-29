@@ -1,12 +1,18 @@
 import Box from '@mui/material/Box'
 import Link from '@mui/material/Link'
 import { Link as RouterLink, useLocation } from 'react-router'
+import { useAccount } from '../api/accounts'
 import { sections } from '../app/navigation'
 
-/** Breadcrumb from the address: the section, then the record (e.g. an account number). */
+/**
+ * Breadcrumb from the address: the section, then the record. An account goes by its name, once the page
+ * has it, rather than its number.
+ */
 function useCrumbs() {
   const { pathname, search } = useLocation()
   const [first, second, third, fourth, fifth] = pathname.split('/').filter(Boolean)
+  const accountNumber = first === 'accounts' && second ? decodeURIComponent(second) : ''
+  const accountName = useAccount(accountNumber).data?.account.name
   // Settings opens from the left menu's bottom row and the profile menu, so it isn't a section.
   if (first === 'settings') return [{ label: 'Settings', to: undefined }]
   const section = sections.find((s) => s.path === `/${first}`)
@@ -15,7 +21,7 @@ function useCrumbs() {
   const list = { label: section.label, to: section.path }
   // The office's page about one dealer. Its address only has an id, which means nothing to a person.
   if (first === 'users') return [list, { label: 'User Details', to: undefined }]
-  const record = decodeURIComponent(second)
+  const record = accountName ?? decodeURIComponent(second)
   // A saved proposal has its own page under its account.
   if (third === 'proposals' && fourth && fourth !== 'new') {
     const account = { label: record, to: `/accounts/${second}/proposals` }

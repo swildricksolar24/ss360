@@ -30,7 +30,7 @@ describe('Order page', () => {
     await heading(approved)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(nameOf(approved))
     expect(accountLink('Orders')).toHaveAttribute('aria-current', 'page')
-    expect(accountLink('Site Address')).toBeInTheDocument()
+    expect(accountLink('Address')).toBeInTheDocument()
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
       'Commission',
       'Overview',
@@ -39,7 +39,9 @@ describe('Order page', () => {
     ])
     const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
     expect(crumbs.getByText(`Order ${approved.proposalNumber}`)).toHaveAttribute('aria-current', 'page')
-    expect(crumbs.getByRole('link', { name: approved.accountNumber })).toHaveAttribute(
+    // The account goes by its name.
+    const owner = accounts.find((a) => a.accountNumber === approved.accountNumber)!
+    expect(crumbs.getByRole('link', { name: owner.name })).toHaveAttribute(
       'href',
       accountPath(approved.accountNumber, 'details'),
     )

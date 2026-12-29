@@ -6,9 +6,10 @@ import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import type { AccountContact } from '../../api/accounts'
+import type { AccountEdit } from '../../api/accounts'
 import type { FindUtilities } from '../../api/sites'
 import type {
+  Account,
   AccountDetail,
   NewDesignRequest,
   NewSite,
@@ -16,7 +17,7 @@ import type {
   Site,
   SiteStatus,
 } from '../../api/types'
-import { ConfirmDialog, useNotYetBuilt } from '../../components/data'
+import { ConfirmDialog, fillPageAttribute, fillPageSx, useNotYetBuilt } from '../../components/data'
 import { visuallyHiddenSx } from '../../components/form/fieldLayout'
 import { accountPath } from '../../lib/paths'
 import { DesignRequestDialog } from '../requests/DesignRequestDialog'
@@ -27,11 +28,12 @@ import { AccountAddDialog, type AccountAddition, type AccountAdditions } from '.
 import { AccountHeader, type AccountRequest } from './AccountHeader'
 import { AccountSection } from './AccountSection'
 import { AccountTable } from './AccountTables'
-import { EditContactDialog } from './EditContactDialog'
+import { EditAccountDialog } from './EditAccountDialog'
 import { AccountRequestsProvider } from './accountRequests'
 import { leadStatusHistory, siteDetail, siteNeedsYou } from './accountSites'
 import { accountTableTabs, tableAnchor, type AccountTab } from './accountTabs'
-import { detailSectionAnchor, isDetailSection } from './detailSections'
+import { detailSectionAnchor, detailSections, isDetailSection } from './detailSections'
+import { belowHeader, headerSpaceVar, stickyHeaderAttribute } from './stickyHeader'
 import { goToSection } from './useSectionOnScreen'
 import { SitePicker } from './SitePicker'
 import { addSiteRequest } from './SiteSwitch'
@@ -40,7 +42,7 @@ export interface AccountViewProps {
   detail: AccountDetail
   /** Which part of the account the address names: List, or a part of the single page to start at. */
   tab: AccountTab
-  /** A Details card the address asks for (…&edit=utility), to start at. */
+  /** A Details card the address asks for (…&edit=utility), to start at, or "account" for Edit Account. */
   editing?: string | null
   /** The site on screen, for accounts with more than one. */
   siteNumber: string
@@ -49,8 +51,14 @@ export interface AccountViewProps {
   /** Asks for a survey of one of the sites. */
   onSurveyRequest: (request: NewSurveyRequest) => Promise<void>
   findUtilities: FindUtilities
-  /** Saves the name, email and phone from the edit button beside the name. Left out for a DRM. */
-  onUpdateContact?: (contact: AccountContact) => Promise<void>
+  /** Saves Edit Account, from the edit button beside the name. Left out for a DRM. */
+  onUpdateAccount?: (edit: AccountEdit) => Promise<void>
+  /** Every account the person can see, for Edit Account's Referred By and duplicate check. */
+  accounts?: readonly Account[]
+  /** Who can look after the account, for Edit Account. */
+  reps?: readonly string[]
+  /** The person signed in. */
+  me?: string
   /** Changes the site's lead status, from the window behind it in the top card. Left out for a DRM. */
   onLeadStatus?: (siteNumber: string, status: SiteStatus, notes: string) => Promise<void>
   /** The permit office for the site on screen, once its details have loaded. */
@@ -93,7 +101,10 @@ export function AccountView({
   onSurveyRequest,
   findUtilities,
   onAddSite,
-  onUpdateContact,
+  onUpdateAccount,
+  accounts = [],
+  reps = [],
+  me = '',
   onLeadStatus,
   ahj,
   onAdd,
@@ -110,7 +121,10 @@ export function AccountView({
   const several = whole.sites.length > 1
   const siteAddress = sites[0]?.address.split(',')[0]
   const { show, notice } = useNotYetBuilt()
-  const [requesting, setRequesting] = useState<AccountRequest | 'contact' | 'lead status' | null>(null)
+  // The Accounts list's Edit opens the page with Edit Account open (…?edit=account).
+  const [requesting, setRequesting] = useState<AccountRequest | 'contact' | 'lead status' | null>(
+    editing === 'account' && onUpdateAccount ? 'contact' : null,
+  )
   const [adding, setAdding] = useState<AccountAddition | null>(null)
   const navigate = useNavigate()
   const location = useLocation()
@@ -129,6 +143,21 @@ export function AccountView({
   }
   if (askedToAdd && requesting !== 'site') setRequesting('site')
   const top = useRef<HTMLDivElement>(null)
+  const stickyHeader = useRef<HTMLDivElement>(null)
+  // How much room the card takes while it stays put, for where scrolled-to parts stop.
+  useEffect(() => {
+    const header = stickyHeader.current
+    const root = top.current
+    if (!header || !root || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const stays = getComputedStyle(header).position === 'sticky'
+      if (stays) root.style.setProperty(headerSpaceVar, `${header.offsetHeight}px`)
+      else root.style.removeProperty(headerSpaceVar)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(header)
+    return () => observer.disconnect()
+  }, [])
   const content = useRef<HTMLDivElement>(null)
 
   // Shown once: reloading the page shouldn't bring the message back.
@@ -140,7 +169,11 @@ export function AccountView({
   // …&edit=utility from before), or the top, breadcrumb and all. The Details cards load on their own and
   // push the tables down, so it looks again once they're in. Switching sites doesn't move the page.
   const hash = location.hash.slice(1)
-  const startCard = isDetailSection(editing) ? editing : editing ? 'address' : undefined
+  const startCard = isDetailSection(editing)
+    ? editing
+    : editing && editing !== 'account'
+      ? 'address'
+      : undefined
   const startAt =
     record || tab === 'sites'
       ? undefined
@@ -160,56 +193,86 @@ export function AccountView({
     return () => window.clearTimeout(again)
   }, [startAt])
 
+  // The list of sites fills the window, as the Accounts page does, so only its rows scroll. Not on a
+  // phone, where the account's card would leave it no room: there the page scrolls.
+  const listing = !record && tab === 'sites'
   return (
     <Box
       ref={top}
-      sx={{
+      {...(listing && fillPageAttribute)}
+      sx={(theme) => ({
         scrollMarginTop: 24,
         display: 'flex',
         flexDirection: 'column',
         gap: { xs: 2, lg: 3 },
         minWidth: 0,
-      }}
+        ...(listing && { [theme.breakpoints.up('sm')]: fillPageSx }),
+      })}
     >
       {card ?? (
-        <AccountHeader
-          account={account}
-          site={sites[0]}
-          ahj={ahj}
-          onEditContact={onUpdateContact && (() => setRequesting('contact'))}
-          onEditLeadStatus={onLeadStatus && (() => setRequesting('lead status'))}
-          picker={
-            sites.length > 0 &&
-            smallScreen && (
-              <SitePicker
-                sites={whole.sites}
-                picked={siteNumber}
-                onPick={(site) =>
-                  // Leaving a proposal or order for another site can be undone with Back.
-                  void navigate(accountPath(account.accountNumber, tab, several ? site : undefined), {
-                    replace: !record,
-                  })
-                }
-                needsYou={(site) => siteNeedsYou(whole, site)}
-              />
-            )
-          }
-          onRequest={setRequesting}
-          onNotBuilt={show}
-          forOffice={forOffice || forDrm}
-          canAddSite={!forDrm}
-          surveyComplete={onSurveyComplete !== undefined}
-        />
+        <Box
+          ref={stickyHeader}
+          {...stickyHeaderAttribute}
+          sx={(theme) => ({
+            // On wider screens the card stays at the top, so its buttons and whose account it is are
+            // always in view. The page's color above and below it (as deep as the gaps around it) hides
+            // what scrolls under it. Phones and small tablets have too little room for it to stay.
+            [theme.breakpoints.up('md')]: {
+              position: 'sticky',
+              // Up through the page's top padding, to the very top of the window.
+              top: theme.spacing(-3),
+              zIndex: theme.zIndex.appBar,
+              bgcolor: 'st.page',
+              // The breadcrumb's gap above it, and the page's gap under it.
+              pt: 2,
+              mt: -2,
+              pb: 2,
+              mb: -2,
+            },
+            [theme.breakpoints.up('lg')]: { pb: 3, mb: -3 },
+          })}
+        >
+          <AccountHeader
+            account={account}
+            site={sites[0]}
+            ahj={ahj}
+            onEditAccount={onUpdateAccount && (() => setRequesting('contact'))}
+            onEditLeadStatus={onLeadStatus && (() => setRequesting('lead status'))}
+            picker={
+              sites.length > 0 &&
+              smallScreen && (
+                <SitePicker
+                  sites={whole.sites}
+                  picked={siteNumber}
+                  onPick={(site) =>
+                    // Leaving a proposal or order for another site can be undone with Back.
+                    void navigate(accountPath(account.accountNumber, tab, several ? site : undefined), {
+                      replace: !record,
+                    })
+                  }
+                  needsYou={(site) => siteNeedsYou(whole, site)}
+                />
+              )
+            }
+            onRequest={setRequesting}
+            onNotBuilt={show}
+            forOffice={forOffice || forDrm}
+            canAddSite={!forDrm}
+            surveyComplete={onSurveyComplete !== undefined}
+          />
+        </Box>
       )}
       <Box
         ref={content}
         sx={{
-          scrollMarginTop: 24,
+          scrollMarginTop: belowHeader,
           display: 'flex',
           flexDirection: 'column',
           gap: { xs: 2, lg: 3 },
           minWidth: 0,
           flexGrow: 1,
+          // The list takes what's left under the account's card, and scrolls inside it.
+          ...(listing && { minHeight: 0 }),
         }}
       >
         {record ? (
@@ -227,8 +290,9 @@ export function AccountView({
               projectDetails(sites[0], several ? siteAddress : undefined)
             ) : (
               <AccountSection
+                titleOutside
                 id={detailSectionAnchor('address')}
-                title="Site Address"
+                title={detailSections[0].title}
                 action={
                   !forDrm && (
                     // The header's Add Site is the main one.
@@ -242,7 +306,12 @@ export function AccountView({
               </AccountSection>
             )}
             {accountTableTabs.map(({ id }) => (
-              <Box key={id} id={tableAnchor(id)} tabIndex={-1} sx={{ scrollMarginTop: 24, outline: 'none' }}>
+              <Box
+                key={id}
+                id={tableAnchor(id)}
+                tabIndex={-1}
+                sx={{ scrollMarginTop: belowHeader, outline: 'none' }}
+              >
                 <AccountTable
                   tab={id}
                   // Another site starts with its own search, filters and checked rows.
@@ -301,13 +370,16 @@ export function AccountView({
           <Typography>The Account Rep will be told that the survey of {siteAddress} is complete.</Typography>
         </ConfirmDialog>
       )}
-      {requesting === 'contact' && onUpdateContact && (
-        <EditContactDialog
+      {requesting === 'contact' && onUpdateAccount && (
+        <EditAccountDialog
           account={account}
-          onSubmit={async (contact) => {
-            await onUpdateContact(contact)
+          accounts={accounts}
+          reps={reps}
+          me={me}
+          onSubmit={async (edit) => {
+            await onUpdateAccount(edit)
             setRequesting(null)
-            setDone('Contact information saved.')
+            setDone('Account saved.')
           }}
           onClose={() => setRequesting(null)}
         />
@@ -344,7 +416,12 @@ export function AccountView({
           adding={adding}
           customer={account.name}
           takenEmails={takenEmails}
-          save={onAdd}
+          // Files and notes go on the site on screen.
+          save={{
+            ...onAdd,
+            file: (files) => onAdd.file({ ...files, siteNumber: sites[0]?.siteNumber ?? null }),
+            note: (note) => onAdd.note({ ...note, siteNumber: sites[0]?.siteNumber ?? null }),
+          }}
           onAdded={(message) => {
             setAdding(null)
             setDone(message)

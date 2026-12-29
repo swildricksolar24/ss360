@@ -4,6 +4,7 @@ import { SectionTitle } from '../../components/data'
 import { spanSx, type FieldSpan } from '../../components/form'
 import { radius, size } from '../../theme'
 import { accountCard, accountCardPadding } from './accountCard'
+import { belowHeader } from './stickyHeader'
 
 export interface AccountSectionProps {
   title: string
@@ -13,46 +14,64 @@ export interface AccountSectionProps {
   action?: ReactNode
   /** For linking to the card, e.g. from the account menu. */
   id?: string
+  /** Puts the heading and its button over the card instead of inside it, as on the site page. */
+  titleOutside?: boolean
   children: ReactNode
 }
 
 /** One white card on the account page, named by its heading. */
-export function AccountSection({ title, aside, action, id, children }: AccountSectionProps) {
+export function AccountSection({ title, aside, action, id, titleOutside, children }: AccountSectionProps) {
   const titleId = useId()
+  const heading = (
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: 1,
+      }}
+    >
+      <SectionTitle id={titleId} title={title} aside={aside} />
+      {action}
+    </Box>
+  )
+  const card = { display: 'flex', flexDirection: 'column', gap: 1.25, minWidth: 0 } as const
+  if (titleOutside)
+    return (
+      <Box
+        component="section"
+        id={id}
+        tabIndex={id ? -1 : undefined}
+        aria-labelledby={titleId}
+        sx={{ ...sectionSx, gap: 1.5 }}
+      >
+        {heading}
+        <Box sx={{ ...card, ...accountCard, p: accountCardPadding }}>{children}</Box>
+      </Box>
+    )
   return (
     <Box
       component="section"
       id={id}
       tabIndex={id ? -1 : undefined}
       aria-labelledby={titleId}
-      sx={{
-        // Clear of the top of the page when the menu scrolls to it.
-        scrollMarginTop: 24,
-        '&:focus': { outline: 'none' },
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1.25,
-        minWidth: 0,
-        ...accountCard,
-        p: accountCardPadding,
-      }}
+      sx={{ ...sectionSx, ...card, ...accountCard, p: accountCardPadding }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 1,
-        }}
-      >
-        <SectionTitle id={titleId} title={title} aside={aside} />
-        {action}
-      </Box>
+      {heading}
       {children}
     </Box>
   )
 }
+
+const sectionSx = {
+  // Clear of the top of the page, and of the account's card, when the menu scrolls to it.
+  scrollMarginTop: belowHeader,
+  '&:focus': { outline: 'none' },
+  display: 'flex',
+  flexDirection: 'column',
+  minWidth: 0,
+} as const
 
 export interface FactsProps {
   /** Label, value and, if wider than one column, how many it takes. An empty value says "Not given". */

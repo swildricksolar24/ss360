@@ -30,7 +30,7 @@ describe('Design Request', () => {
     expect(screen.getByRole('dialog', { name: 'Design Request' })).toHaveTextContent(site.address)
     expect(screen.getByRole('radio', { name: 'Solar + Battery' })).toBeChecked()
     await userEvent.type(screen.getByRole('textbox', { name: /^Panel Qty/ }), '24')
-    await userEvent.click(box(/^Panel \(/, 'REC'))
+    await userEvent.click(box(/^Panel$/, 'REC'))
     await userEvent.type(screen.getByRole('textbox', { name: /^Additional Notes/ }), 'Two arrays')
     await submit()
     expect(onSubmit).toHaveBeenCalledExactlyOnceWith({
@@ -79,11 +79,13 @@ describe('Design Request', () => {
       await userEvent.click(screen.getByRole('combobox', { name: field }))
       await userEvent.click(await screen.findByRole('option', { name: option }))
     }
-    await pick(/^MSP Rating/, '600 AMP')
+    await pick(/^Main Service Panel \(MSP Rating\)/, '600 AMP')
     expect(screen.getByRole('combobox', { name: /^Main Breaker/ })).toHaveTextContent('600 AMP')
     expect(screen.getByRole('combobox', { name: /^Busbar Rating/ })).toHaveTextContent('600 AMP')
     await pick(/^Main Breaker/, '175 AMP')
-    expect(screen.getByRole('combobox', { name: /^MSP Rating/ })).toHaveTextContent('600 AMP')
+    expect(screen.getByRole('combobox', { name: /^Main Service Panel \(MSP Rating\)/ })).toHaveTextContent(
+      '600 AMP',
+    )
   })
 
   it('shows what to fix, and goes to the first field with a problem', async () => {

@@ -17,6 +17,7 @@ import { formatDate } from '../../lib/format'
 import { newProposalPath } from '../../lib/paths'
 import { textStyle } from '../../theme'
 import { accountCard, accountCardPadding } from './accountCard'
+import { RepButton } from './RepButton'
 
 /** Why the site's buttons are switched off on an account with no site. */
 const needsSite = 'Add a site first.'
@@ -46,8 +47,8 @@ export interface AccountHeaderProps {
   /** Opens one of the forms. */
   onRequest: (request: AccountRequest) => void
   onNotBuilt: (form: string) => void
-  /** Opens the window that changes the name, email and phone. Left out for someone who can't. */
-  onEditContact?: () => void
+  /** Opens Edit Account. Left out for someone who can't. */
+  onEditAccount?: () => void
   /** Opens the Lead Status window for the site on screen. Without it, the status is only shown. */
   onEditLeadStatus?: () => void
   /** Live's buttons for the office and the DRM, who don't send design requests. */
@@ -70,7 +71,7 @@ export function AccountHeader({
   picker,
   onRequest,
   onNotBuilt,
-  onEditContact,
+  onEditAccount,
   onEditLeadStatus,
   forOffice = false,
   surveyComplete = false,
@@ -115,7 +116,7 @@ export function AccountHeader({
     },
   ]
   const facts: [string, ReactNode][] = [
-    ['Rep', account.accountRep],
+    ['Rep', <RepButton key="rep" accountNumber={account.accountNumber} name={account.accountRep} />],
     [
       'Lead Status',
       site && onEditLeadStatus ? (
@@ -159,9 +160,9 @@ export function AccountHeader({
         <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1.25, rowGap: 0.5 }}>
           <Typography variant="h1">{account.name}</Typography>
           <StatusChip label={account.status} tone={account.status === 'Active' ? 'success' : 'neutral'} />
-          {onEditContact && (
-            <Tooltip title="Edit contact information">
-              <IconButton aria-label="Edit contact information" size="small" onClick={onEditContact}>
+          {onEditAccount && (
+            <Tooltip title="Edit account">
+              <IconButton aria-label="Edit account" size="small" onClick={onEditAccount}>
                 <EditOutlined fontSize="small" />
               </IconButton>
             </Tooltip>

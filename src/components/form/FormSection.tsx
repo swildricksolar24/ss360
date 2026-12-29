@@ -8,8 +8,6 @@ export interface FormSectionProps {
   title: string
   /** One line saying what goes here or why. */
   description?: ReactNode
-  /** Marks the whole section "(optional)", e.g. Attachments. */
-  optional?: boolean
   /** 2 on a page. 3 in a <FormDialog>, whose title is the h2. */
   headingLevel?: 2 | 3
   /** Beside the title, e.g. an edit button. */
@@ -19,14 +17,7 @@ export interface FormSectionProps {
 }
 
 /** A titled card that groups related fields. Sections stack inside <FormPage>. */
-export function FormSection({
-  title,
-  description,
-  optional = false,
-  headingLevel = 2,
-  action,
-  children,
-}: FormSectionProps) {
+export function FormSection({ title, description, headingLevel = 2, action, children }: FormSectionProps) {
   const headingId = useId()
   return (
     <Card
@@ -41,12 +32,7 @@ export function FormSection({
     >
       <Box sx={{ position: action ? 'relative' : undefined, pr: action ? 5 : undefined }}>
         <Typography id={headingId} variant="h2" component={`h${headingLevel}`}>
-          {optional ? `${title} ` : title}
-          {optional && (
-            <Box component="span" sx={{ color: 'text.secondary', fontWeight: 'fontWeightMedium' }}>
-              (optional)
-            </Box>
-          )}
+          {title}
         </Typography>
         {description && (
           <Typography variant="body2" color="textSecondary">

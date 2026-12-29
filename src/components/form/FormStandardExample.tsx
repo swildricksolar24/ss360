@@ -205,7 +205,6 @@ export function FormStandardExample({ onSubmit, initialFiles = [] }: FormStandar
 
       <FormSection
         title="Attachments"
-        optional
         description="Site photos, utility bills and plans. Up to 10 files, 25 MB each."
       >
         <AttachmentDropzone

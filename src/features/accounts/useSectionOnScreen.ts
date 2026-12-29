@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { headerBottom } from './stickyHeader'
 
-/** How far down the page a part's top has to come to count as the one being read: a third of the way. */
+/**
+ * How far down the page a part's top has to come to count as the one being read: a third of the way, and
+ * past the account's card while it stays at the top.
+ */
 const readLine = (main: HTMLElement) =>
-  main.getBoundingClientRect().top + Math.min(200, main.clientHeight / 3)
+  Math.max(main.getBoundingClientRect().top + Math.min(200, main.clientHeight / 3), headerBottom(main) + 40)
 
 /** How long a picked part stays lit while the page scrolls to it, which may stop short of it. */
 const holdMs = 900

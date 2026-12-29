@@ -470,12 +470,18 @@ test('a dealer can add an account and its first site', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Pat Sample' })).toBeVisible()
   await expect(page.getByText('Pat Sample was added.')).toBeAttached()
   await expect(page.getByText('pat.sample@example.com · (480) 555-0199')).toBeVisible()
-  await expect(page.getByRole('textbox', { name: /^Address/ })).toHaveValue('410 Palo Verde Ln')
+  await expect(
+    page.getByRole('region', { name: 'Address' }).getByRole('textbox', { name: /^Address/ }),
+  ).toHaveValue('410 Palo Verde Ln')
 })
 
 test('a dealer can add a proposal', async ({ page }) => {
   await page.goto('/accounts/C1000130/details?site=130-0030-03')
-  await page.getByRole('link', { name: 'Add Proposal' }).click()
+  // The account card's button; the Proposals table has one too.
+  await page
+    .getByRole('group', { name: 'Add to the account' })
+    .getByRole('link', { name: 'Add Proposal' })
+    .click()
   await expect(page.getByRole('heading', { level: 1, name: 'Add Proposal' })).toBeInViewport()
   await page.getByRole('button', { name: 'Add Array' }).click()
   await page.getByRole('textbox', { name: /^Qty/ }).fill('20')

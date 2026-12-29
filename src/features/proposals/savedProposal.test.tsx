@@ -465,7 +465,7 @@ describe("The cards' options", () => {
     await open(accepted)
     // The account's own card above still has its buttons.
     const options =
-      /^(Edit (?!Details|contact information)|Add \/ Modify|Add (Array|Notes|Allowance|Discount|Plan)|Remove|Generate)/
+      /^(Edit (?!Details|account)|Add \/ Modify|Add (Array|Notes|Allowance|Discount|Plan)|Remove|Generate)/
     expect(screen.queryAllByRole('button', { name: options })).toEqual([])
     expect(card('Price').getByRole('list', { name: 'Display in Proposal' })).toHaveTextContent(
       'Proposal Name: shown',

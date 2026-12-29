@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { apiCreate, apiGet, apiPost } from './client'
 import type {
   Account,
+  AccountRepInfo,
   AccountDetail,
   AccountStatus,
   NewAccount,
@@ -89,19 +90,23 @@ export function useSetAccountStatus() {
   })
 }
 
-/** The contact information at the top of the account page. */
-export interface AccountContact {
-  name: string
-  email: string
-  /** US format, e.g. "(602) 555-0101". May be empty. */
-  phone: string
+/** Who looks after the account and the dealer they work for. Asks only once `open` is true. */
+export function useAccountRep(accountNumber: string, open: boolean) {
+  return useQuery({
+    queryKey: ['accounts', accountNumber, 'rep'],
+    queryFn: () => apiGet<AccountRepInfo>(`/accounts/${accountNumber}/rep`),
+    enabled: open,
+  })
 }
 
-/** Changes an account's name, email and phone. Finishes once the account on screen has them. */
-export function useUpdateContact(accountNumber: string) {
+/** Everything Add Account asked about the customer, as Edit Account changes it. */
+export type AccountEdit = NewAccount
+
+/** Saves Edit Account. Finishes once the account on screen has the changes. */
+export function useUpdateAccount(accountNumber: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (contact: AccountContact) => apiPost(`/accounts/${accountNumber}/contact`, contact),
+    mutationFn: (edit: AccountEdit) => apiPost(`/accounts/${accountNumber}/edit`, edit),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
   })
 }

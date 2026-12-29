@@ -53,7 +53,10 @@ function watchSaves() {
 describe('Add Proposal', () => {
   it('opens from the account page for the site on screen, with the dealer’s defaults', async () => {
     const { router } = renderRoute(`/accounts/C1000130/details?site=${siteNumber}`)
-    await userEvent.click(await screen.findByRole('link', { name: 'Add Proposal' }))
+    // The account's card has one, and so do the site's Proposals.
+    const [inCard, inProposals] = await screen.findAllByRole('link', { name: 'Add Proposal' })
+    expect(inProposals).toHaveAttribute('href', inCard.getAttribute('href'))
+    await userEvent.click(inCard)
     await screen.findByRole('heading', { level: 1, name: 'Add Proposal' })
     expect(router.state.location.search).toBe(`?site=${siteNumber}`)
     const defaults = systemSettings.own.residential

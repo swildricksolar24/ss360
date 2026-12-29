@@ -145,7 +145,7 @@ describe('the Add Account window', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
     expect(screen.getByText('No sites yet. Add one to start a proposal.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Site:/ })).not.toBeInTheDocument()
-    // With no site, the header's Add Site is the main button, and the Site Address card's is not.
+    // With no site, the header's Add Site is the main button, and the Address card's is not.
     const adds = within(screen.getByRole('group', { name: 'Add to the account' }))
     expect(adds.getByRole('button', { name: 'Add Site' })).toHaveClass('MuiButton-contained')
     expect(adds.getByRole('link', { name: 'Add Proposal' })).toHaveClass('MuiButton-outlined')

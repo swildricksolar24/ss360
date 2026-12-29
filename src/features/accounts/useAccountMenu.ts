@@ -109,19 +109,16 @@ export function accountMenuItems(
   const several = (whole?.sites.length ?? 0) > 1
   const keep = several ? siteNumber : undefined
   const needChanges = detail?.orders.some((o) => o.orderStatus === 'Attention Required')
-  const othersNeedYou = whole?.sites.some(
-    (s) => s.siteNumber !== siteNumber && siteNeedsYou(whole, s.siteNumber),
-  )
   const list: AccountMenuItem[] = several
     ? [
         {
           id: 'sites',
-          label: 'List',
+          label: 'Site List',
           icon: FormatListBulleted,
           section: 'site',
           to: accountPath(accountNumber, 'sites', keep),
+          // Which other sites need the dealer shows in the site switch, not here.
           count: whole?.sites.length,
-          warning: othersNeedYou ? 'another site needs you' : undefined,
           current: tab === 'sites',
         },
       ]
