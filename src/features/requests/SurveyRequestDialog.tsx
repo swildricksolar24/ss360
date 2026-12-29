@@ -49,7 +49,6 @@ export function SurveyRequestDialog({ customer, site, onSubmit, onClose }: Surve
       dirty={note.trim() !== '' || files.length > 0}
       state={state}
       size="sm"
-      requiredNote={false}
     >
       <FormSection title="Note and attachments" headingLevel={3}>
         <FieldGrid columns={1}>

@@ -366,7 +366,21 @@ export function ProjectDetailsForm({
             ratePlanError={errors.ratePlan}
           />
         </FieldGrid>
-        <CardPart title="Current Usage">
+        <CardPart
+          title="Current Usage"
+          // On the heading line, for the part it fills in. Detail is typed month by month, so it hides.
+          action={
+            !byMonth && (
+              <AutoCheck
+                text="Auto Calculate"
+                field="usage"
+                tip={autoCalculateTip(choice.utility)}
+                on={values.autoCalculate}
+                onChange={(on) => set('autoCalculate', on)}
+              />
+            )
+          }
+        >
           {/* The bill, the usage, the offset and demand side by side: four short numbers. */}
           <FieldGrid columns={4}>
             <RadioCards
@@ -385,15 +399,6 @@ export function ProjectDetailsForm({
                 onUsageKwh={setKwh}
                 errors={errors}
                 hints={false}
-                autoCalculate={
-                  <AutoCheck
-                    text="Auto Calculate"
-                    field="usage"
-                    tip={autoCalculateTip(choice.utility)}
-                    on={values.autoCalculate}
-                    onChange={(on) => set('autoCalculate', on)}
-                  />
-                }
               />
             )}
             <ConditionalField value={values.usagePeriod} showWhen="Detail" title="Utility Usage">

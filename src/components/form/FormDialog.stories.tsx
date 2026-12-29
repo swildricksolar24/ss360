@@ -28,6 +28,6 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
-export const Small: Story = { args: { size: 'sm', requiredNote: false } }
+export const Small: Story = { args: { size: 'sm' } }
 export const Sending: Story = { args: { state: 'sending' } }
 export const SendingFailed: Story = { args: { state: 'failed' } }

@@ -11,6 +11,7 @@ import { ResetPasswordPage } from '../features/auth/ResetPasswordPage'
 import { ChatPage } from '../features/chat/ChatPage'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { OrderPage } from '../features/orders/OrderPage'
+import { ActivityLogPage } from '../features/accounts/ActivityLogPage'
 import { OrdersPage } from '../features/orders/OrdersPage'
 import { NewProposalPage } from '../features/proposals/NewProposalPage'
 import { EditProposalPage, SavedProposalPage } from '../features/proposals/SavedProposalPage'
@@ -65,6 +66,7 @@ export const routes: RouteObject[] = [
             element: <SectionPage section={s.id}>{pages[s.id]}</SectionPage>,
           })),
           { path: 'accounts/:accountNumber/:tab?', element: <AccountPage /> },
+          { path: 'accounts/:accountNumber/activity-log', element: <ActivityLogPage /> },
           { path: 'accounts/:accountNumber/details/edit', element: <EditDetailsRedirect /> },
           { path: 'accounts/:accountNumber/proposals/new', element: <NewProposalPage /> },
           { path: 'accounts/:accountNumber/proposals/:proposalNumber', element: <SavedProposalPage /> },

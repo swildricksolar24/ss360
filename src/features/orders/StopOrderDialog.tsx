@@ -67,7 +67,6 @@ export function StopOrderDialog({ kind, orders, onConfirm, onClose }: StopOrderD
           : `Order ${orders[0].proposalNumber}, ${orders[0].name}`
       }
       size="sm"
-      requiredNote={false}
       submitLabel="Confirm"
       onSubmit={() => void confirm()}
       onClose={onClose}

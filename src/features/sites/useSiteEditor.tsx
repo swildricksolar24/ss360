@@ -54,9 +54,17 @@ export function useSiteEditor(onChanged: (siteNumbers: string[]) => void) {
           <DeleteSitesDialog
             sites={open.sites}
             proposals={proposals}
-            onConfirm={async () => {
-              await actions.remove(numbers(open.sites))
-              finish(open.sites, `${which(open.sites)} deleted.`)
+            onConfirm={async (going) => {
+              await actions.remove(numbers(going))
+              finish(going, `${which(going)} deleted.`)
+            }}
+            onMarkLost={async (staying) => {
+              await actions.setStatus({
+                siteNumbers: numbers(staying),
+                status: 'Lost',
+                notes: 'Marked Lost instead of deleted',
+              })
+              finish(staying, `${which(staying)} ${staying.length === 1 ? 'is' : 'are'} now Lost.`)
             }}
             onClose={close}
           />

@@ -290,13 +290,37 @@ describe('the Add Account window', () => {
     expect(await screen.findByRole('textbox', { name: /^Unit #/ })).toHaveValue('2B')
   })
 
-  it('asks who referred them, from a list or by typing a new name', async () => {
+  it('searches for who referred them, without a full list', async () => {
     const form = await openForm()
     await form.pick(/^Source/, 'Referral')
     const who = await form.findByRole('combobox', { name: /^Referred By/ })
     await userEvent.click(who)
-    await userEvent.paste('Someone New')
-    expect(who).toHaveValue('Someone New')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    await userEvent.keyboard('Marlow')
+    await userEvent.click(await screen.findByRole('option', { name: 'Marlow Finch' }))
+    expect(who).toHaveValue('Marlow Finch')
+  })
+
+  it("adds someone who isn't there yet, and keeps them under the account's Referrals", async () => {
+    const form = await openForm()
+    await fillCustomer(form)
+    await form.pick(/^Source/, 'Referral')
+    await userEvent.click(await form.findByRole('combobox', { name: /^Referred By/ }))
+    await userEvent.keyboard('Quinn Example')
+    await userEvent.click(await screen.findByRole('option', { name: 'Add “Quinn Example”' }))
+    const add = within(await screen.findByRole('dialog', { name: 'Add Referrer' }))
+    expect(add.getByRole('textbox', { name: /^Name/ })).toHaveValue('Quinn Example')
+    await userEvent.type(add.getByRole('textbox', { name: /^Email/ }), 'quinn.example@example.com')
+    await userEvent.click(add.getByRole('button', { name: 'Add Referrer' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add Referrer' })).not.toBeInTheDocument(),
+    )
+    expect(form.getByRole('combobox', { name: /^Referred By/ })).toHaveValue('Quinn Example')
+    await form.press('Create Account')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Pat Sample' })).toBeInTheDocument()
+    const referrals = within(await screen.findByRole('table', { name: 'Referrals' }))
+    expect(await referrals.findByText('Quinn Example')).toBeInTheDocument()
+    expect(referrals.getByText('quinn.example@example.com')).toBeInTheDocument()
   })
 
   it('keeps the answers when saving fails', async () => {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { accounts, proposals, sites } from '../../mocks/data/dealer'
 import { accountLink, siteSwitch } from '../../test/accountMenu'
+import { holdDown, letGoEarly } from '../../test/hold'
 import { renderRoute } from '../../test/renderRoute'
 
 const several = accounts.find((a) => a.siteCount === 3)!
@@ -21,18 +22,18 @@ async function askToDelete(siteNumber: string) {
 }
 
 describe('Delete Site', () => {
-  it('says what goes with the site, and deletes it only once its number is typed', async () => {
+  it('says what goes with the site, and deletes it only once Delete Site is held down', async () => {
     const dialog = await askToDelete(free.siteNumber)
     expect(dialog.getByRole('heading', { name: `Delete Site ${free.siteNumber}?` })).toBeInTheDocument()
     expect(dialog.getByRole('list', { name: 'Deleted with the site' })).toHaveTextContent(/proposal/)
     expect(dialog.getByText("This can't be undone.")).toBeInTheDocument()
     const remove = dialog.getByRole('button', { name: 'Delete Site' })
-    expect(remove).toBeDisabled()
-    await userEvent.type(dialog.getByRole('textbox', { name: `Type ${free.siteNumber} to confirm` }), 'nope')
-    expect(remove).toBeDisabled()
-    await userEvent.clear(dialog.getByRole('textbox', { name: /to confirm/ }))
-    await userEvent.type(dialog.getByRole('textbox', { name: /to confirm/ }), free.siteNumber)
+    expect(remove).toHaveAccessibleDescription(/press and hold Delete Site until the bar fills/)
+    // A click, or letting go too soon, does nothing.
     await userEvent.click(remove)
+    await letGoEarly(remove)
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    await holdDown(remove)
     expect(
       await screen.findByText(`Site ${free.siteNumber} deleted.`, {}, { timeout: 5000 }),
     ).toBeInTheDocument()

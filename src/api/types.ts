@@ -122,6 +122,8 @@ export interface NewAccount extends NewPerson {
   source: AccountSource
   /** Only when the source is Referral. */
   referredBy: string | null
+  /** Prototype only: a referrer added from Referred By, kept under the account's Referrals. */
+  newReferrer?: NewPerson | null
   role: 'Homeowner' | 'Agent'
   /**
    * Prototype only, not on the live form: who looks after the account. Left out or null, the person

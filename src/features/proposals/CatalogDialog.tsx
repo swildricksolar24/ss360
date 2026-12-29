@@ -60,7 +60,6 @@ export function CatalogDialog({
       title={title}
       description="Tick what this proposal needs and enter how many."
       submitLabel="Save"
-      requiredNote={false}
       dirty={JSON.stringify(chosen) !== JSON.stringify(picked)}
       onClose={onClose}
       state={state}

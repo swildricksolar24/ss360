@@ -7,6 +7,7 @@ import { dealershipOf } from '../mocks/data/dealerships'
 import { designRequests } from '../mocks/data/designRequests'
 import { every } from '../mocks/data/everyDealer'
 import { findProposal } from '../mocks/data/proposalStore'
+import { holdDown } from '../test/hold'
 import { renderRoute } from '../test/renderRoute'
 import { sampleAccounts } from './auth/sampleAccounts'
 import { rememberUser, signedInUser } from './auth/signedInUser'
@@ -230,7 +231,13 @@ describe('the lists, for the office', () => {
   })
 
   it("changes a site's status, and deletes it, from its row", async () => {
-    const [site] = every.sites
+    // One without an order or an accepted proposal, so it can be deleted.
+    const site = every.sites.find(
+      (s) =>
+        !every.proposals.some(
+          (p) => p.siteNumber === s.siteNumber && (p.orderStatus || p.status === 'Accepted'),
+        ),
+    )!
     renderRoute('/sites')
     await search(site.siteNumber)
     await fromMenu(site.siteNumber, 'Update Site Status')
@@ -241,7 +248,9 @@ describe('the lists, for the office', () => {
     expect(await screen.findByText(`Site ${site.siteNumber} is now Contacted.`)).toBeInTheDocument()
 
     await fromMenu(site.siteNumber, 'Delete')
-    await userEvent.click(within(await dialog(/Delete this site/)).getByRole('button', { name: 'Delete' }))
+    await holdDown(
+      within(await dialog(`Delete Site ${site.siteNumber}?`)).getByRole('button', { name: 'Delete Site' }),
+    )
     expect(await screen.findByText(`Site ${site.siteNumber} deleted.`)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: site.siteNumber })).not.toBeInTheDocument()
   })

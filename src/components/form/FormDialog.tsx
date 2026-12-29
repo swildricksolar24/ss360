@@ -49,8 +49,6 @@ export interface FormDialogProps {
   size?: 'sm' | 'md'
   /** Things to do with the record besides saving the form, beside the title. */
   actions?: ReactNode
-  /** Turn off when no field is required, to leave out the "* Indicates required field" line. */
-  requiredNote?: boolean
 }
 
 /**
@@ -71,7 +69,6 @@ export function FormDialog({
   tabs,
   steps,
   size = 'md',
-  requiredNote = true,
   actions,
 }: FormDialogProps) {
   const busy = state === 'sending'
@@ -143,14 +140,6 @@ export function FormDialog({
               {description && (
                 <Typography variant="body1" color="textSecondary">
                   {description}
-                </Typography>
-              )}
-              {requiredNote && (
-                <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
-                  <Box component="span" sx={{ color: 'error.main' }}>
-                    *
-                  </Box>{' '}
-                  Indicates required field
                 </Typography>
               )}
             </Box>

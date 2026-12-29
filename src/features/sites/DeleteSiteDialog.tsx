@@ -7,8 +7,8 @@ import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import Typography from '@mui/material/Typography'
 import { useId, useState } from 'react'
-import type { AccountDetail, Site } from '../../api/types'
-import { TextField } from '../../components/form'
+import type { AccountDetail, Proposal, Site } from '../../api/types'
+import { HoldButton } from '../../components/form'
 
 export interface DeleteSiteDialogProps {
   site: Site
@@ -24,7 +24,7 @@ export interface DeleteSiteDialogProps {
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 /** Why a site can't be deleted, or nothing: an order, or a proposal the customer accepted. */
-export function whySiteStays({ proposals }: AccountDetail, siteNumber: string) {
+export function whySiteStays(proposals: readonly Proposal[], siteNumber: string) {
   const theirs = proposals.filter((p) => p.siteNumber === siteNumber)
   if (theirs.some((p) => p.orderStatus)) return 'has an order'
   if (theirs.some((p) => p.status === 'Accepted')) return 'has an accepted proposal'
@@ -33,19 +33,18 @@ export function whySiteStays({ proposals }: AccountDetail, siteNumber: string) {
 
 /**
  * Asks before deleting a site from its account page, with care: it lists what goes with the site, says
- * it can't be undone, and the red Delete Site button only works once the site number is typed. A site
+ * it can't be undone, and the red Delete Site button only deletes once held down for 3 seconds. A site
  * with an order or an accepted proposal can't be deleted at all; it can be marked Lost instead.
  */
 export function DeleteSiteDialog({ site, detail, onConfirm, onMarkLost, onClose }: DeleteSiteDialogProps) {
-  const [typed, setTyped] = useState('')
   const [state, setState] = useState<'ready' | 'busy' | 'failed'>('ready')
   const titleId = useId()
   const busy = state === 'busy'
-  const stays = whySiteStays(detail, site.siteNumber)
+  const stays = whySiteStays(detail.proposals, site.siteNumber)
   const own = <T extends { siteNumber?: string | null }>(all: T[]) =>
     all.filter((r) => r.siteNumber === site.siteNumber).length
   const street = site.address.split(',')[0]
-  const matches = typed.trim() === site.siteNumber
+  const holdId = useId()
 
   async function run(action: () => Promise<void>) {
     setState('busy')
@@ -87,13 +86,9 @@ export function DeleteSiteDialog({ site, detail, onConfirm, onMarkLost, onClose 
               The account, its contacts and referrals, and files and notes for the whole account stay.
             </Typography>
             <Alert severity="warning">This can't be undone.</Alert>
-            <TextField
-              label={`Type ${site.siteNumber} to confirm`}
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              autoComplete="off"
-              disabled={busy}
-            />
+            <Typography id={holdId} variant="body2">
+              To delete it, press and hold Delete Site until the bar fills (3 seconds).
+            </Typography>
           </>
         )}
         {state === 'failed' && (
@@ -115,15 +110,15 @@ export function DeleteSiteDialog({ site, detail, onConfirm, onMarkLost, onClose 
             </Button>
           )
         ) : (
-          <Button
+          <HoldButton
             variant="contained"
             color="error"
-            disabled={!matches}
+            aria-describedby={holdId}
             loading={busy}
-            onClick={() => void run(onConfirm)}
+            onConfirm={() => void run(onConfirm)}
           >
             {state === 'failed' ? 'Try Again' : 'Delete Site'}
-          </Button>
+          </HoldButton>
         )}
       </DialogActions>
     </Dialog>

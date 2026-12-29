@@ -7,11 +7,11 @@ const nothing = async () => {}
 export interface InsideAccountProps {
   accountNumber: string
   siteNumber: string
-  tab: 'proposals' | 'orders'
+  tab: 'proposals' | 'orders' | 'activity'
   children: ReactNode
 }
 
-/** For stories: a proposal or order as it is on the page, under its account's own card. */
+/** For stories: a proposal, an order or another page of the account, under its account's own card. */
 export function InsideAccount({ accountNumber, siteNumber, tab, children }: InsideAccountProps) {
   const detail = accountDetail(accountNumber)!
   return (

@@ -490,13 +490,14 @@ describe('Account page', () => {
     await waitFor(() => expect(contacts.queryByText(contact.email)).not.toBeInTheDocument())
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-    // Five of the site's activity, then the rest on asking. The contact's change and deletion are on it now.
-    const logged = site.activity.length + 2
+    // Five of the site's activity, and the whole list on a page of its own. The contact's change and
+    // deletion are on it now.
+    expect(site.activity.length + 2).toBeGreaterThan(5)
     expect(activity.getAllByRole('row')).toHaveLength(1 + 5)
-    await userEvent.click(screen.getByRole('button', { name: `Show All (${logged})` }))
-    expect(activity.getAllByRole('row')).toHaveLength(1 + logged)
-    await userEvent.click(screen.getByRole('button', { name: 'Show Fewer' }))
-    expect(activity.getAllByRole('row')).toHaveLength(1 + 5)
+    expect(screen.getByRole('link', { name: 'View Full List' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/accounts/C1000130/activity-log'),
+    )
 
     // A file can be downloaded or deleted; activity can only be read.
     const files = within(screen.getByRole('table', { name: 'Files' }))

@@ -88,7 +88,8 @@ export function AutoCheck({ text, field, on, onChange, tip }: AutoCheckProps) {
 /** Auto Calculate's info text, with the rate it uses once the utility is known. */
 export function autoCalculateTip(utility: Utility | undefined) {
   const what = 'Fills in the bill from the kWh, or the kWh from the bill'
+  const when = 'Applies when usage is entered as Monthly or Annual.'
   return utility
-    ? `${what}, at ${utility.name}'s average rate of $${utility.pricePerKwh.toFixed(2)} per kWh.`
-    : `${what}, at the utility company's average rate. Pick the utility company first.`
+    ? `${what}, at ${utility.name}'s average rate of $${utility.pricePerKwh.toFixed(2)} per kWh. ${when}`
+    : `${what}, at the utility company's average rate. Pick the utility company first. ${when}`
 }

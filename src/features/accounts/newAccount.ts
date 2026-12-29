@@ -1,5 +1,6 @@
 import type { Account, AccountSource, NewAccount } from '../../api/types'
 import { emptyPerson, personErrors, personFromForm, type PhoneRow } from './person'
+import { referrerPerson, type NewReferrer } from './referrer'
 
 export const sources: readonly AccountSource[] = [
   'Canvassing',
@@ -18,6 +19,8 @@ export const emptyAccount = {
   ...emptyPerson,
   source: 'Self-generated' as AccountSource,
   referredBy: '',
+  /** Added from Referred By, to save under the account's Referrals. */
+  newReferrer: null as NewReferrer | null,
   role: 'Homeowner' as NewAccount['role'],
   /** Prototype only. Empty: the person adding the account. */
   accountRep: '',
@@ -35,6 +38,11 @@ export function accountFromForm(v: AccountForm): NewAccount {
     ...personFromForm(v),
     source: v.source,
     referredBy: v.source === 'Referral' ? v.referredBy.trim() || null : null,
+    // Only while they're still the one picked.
+    newReferrer:
+      v.source === 'Referral' && v.newReferrer && v.newReferrer.name === v.referredBy.trim()
+        ? referrerPerson(v.newReferrer)
+        : null,
     role: v.role,
     accountRep: v.accountRep || null,
   }

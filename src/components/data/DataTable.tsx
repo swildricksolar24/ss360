@@ -21,6 +21,7 @@ import type { Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { Link as RouterLink } from 'react-router'
 import { downloadCsv, toCsv, type CsvValue } from '../../lib/csv'
 import { downloadExcel, type ExcelFormat } from '../../lib/excel'
 import { formatNumber } from '../../lib/format'
@@ -104,6 +105,13 @@ export interface DataTableProps<T> {
    * place of paging. For tables that share a page with others.
    */
   preview?: number
+  /**
+   * With preview: where the whole table lives, on a page of its own. "View Full List" under the rows
+   * goes there, in place of "Show All".
+   */
+  fullListLink?: string
+  /** Turn off for a table whose rows can't be picked: no checkbox column at all. */
+  checkable?: boolean
   /** A checkbox at the top of the checkbox column that checks every row the search and filters show. */
   selectAll?: boolean
   initialSort?: { columnId: string; direction: SortDirection }
@@ -269,6 +277,8 @@ export function DataTable<T>({
   fillHeight = false,
   rowOpensLink = false,
   preview,
+  fullListLink,
+  checkable = true,
   selectAll = false,
   initialSort,
   pinned,
@@ -302,7 +312,9 @@ export function DataTable<T>({
   const setSelected = onSelectedChange ?? setOwnSelected
   const { settings, save, visibleColumns, frozenCount } = useColumnSettings(tableId, columns)
   const tableMinWidth =
-    checkboxColumnWidth + visibleColumns.reduce((total, c) => total + c.width, 0) + (rowActions?.width ?? 0)
+    (checkable ? checkboxColumnWidth : 0) +
+    visibleColumns.reduce((total, c) => total + c.width, 0) +
+    (rowActions?.width ?? 0)
   // How wide the card is, to tell when the table no longer fits and would scroll sideways.
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardWidth, setCardWidth] = useState(0)
@@ -474,7 +486,7 @@ export function DataTable<T>({
     const before = visibleColumns.slice(0, index).reduce((total, c) => total + c.width, 0)
     // Overlaps its neighbor by 1px, so nothing shows through a gap between them when zoomed.
     return stickySx(
-      (fit ? fitCheckboxColumnWidth : checkboxColumnWidth) + before - 1 - index,
+      (checkable ? (fit ? fitCheckboxColumnWidth : checkboxColumnWidth) - 1 : 0) + before - index,
       scrolled && index === frozenCount - 1,
     )
   }
@@ -755,7 +767,7 @@ export function DataTable<T>({
           >
             <TableHead>
               <TableRow sx={{ bgcolor: 'background.paper' }}>
-                {selectAll ? (
+                {!checkable ? null : selectAll ? (
                   // Not a column heading: it names no column.
                   <TableCell component="td" padding="checkbox" sx={{ ...checkboxSx, ...pinnedHeadSx(true) }}>
                     <Checkbox
@@ -841,14 +853,16 @@ export function DataTable<T>({
                     // Frozen cells take their row's color, so it can't be see-through.
                     sx={{ bgcolor: 'background.paper', cursor: rowOpensLink ? 'pointer' : undefined }}
                   >
-                    <TableCell padding="checkbox" sx={checkboxSx}>
-                      <Checkbox
-                        size="small"
-                        checked={selected.has(id)}
-                        onChange={(e) => setChecked(id, e.target.checked)}
-                        slotProps={{ input: { 'aria-label': `Select ${rowLabel(row)}` } }}
-                      />
-                    </TableCell>
+                    {checkable && (
+                      <TableCell padding="checkbox" sx={checkboxSx}>
+                        <Checkbox
+                          size="small"
+                          checked={selected.has(id)}
+                          onChange={(e) => setChecked(id, e.target.checked)}
+                          slotProps={{ input: { 'aria-label': `Select ${rowLabel(row)}` } }}
+                        />
+                      </TableCell>
+                    )}
                     {visibleColumns.map((c, i) => (
                       <TableCell
                         key={c.id}
@@ -873,7 +887,7 @@ export function DataTable<T>({
               {pageRows.length === 0 && (
                 <TableRow>
                   <TableCell
-                    colSpan={visibleColumns.length + (rowActions ? 2 : 1)}
+                    colSpan={visibleColumns.length + (rowActions ? 1 : 0) + (checkable ? 1 : 0)}
                     sx={{ py: 6, textAlign: 'center' }}
                   >
                     <Typography color="textSecondary">{emptyText}</Typography>
@@ -885,7 +899,7 @@ export function DataTable<T>({
               <TableFooter>
                 {/* Darker than the page behind the card, so the row doesn't look like a gap in it. */}
                 <TableRow sx={{ bgcolor: 'st.total' }}>
-                  <TableCell padding="checkbox" sx={checkboxSx} />
+                  {checkable && <TableCell padding="checkbox" sx={checkboxSx} />}
                   {visibleColumns.map((c, i) => (
                     <TableCell
                       key={c.id}
@@ -936,7 +950,18 @@ export function DataTable<T>({
             )}
           </>
         )}
-        {preview !== undefined && visible.length > preview && (
+        {preview !== undefined && visible.length > preview && fullListLink && (
+          <Button
+            component={RouterLink}
+            to={fullListLink}
+            color="info"
+            size="small"
+            sx={{ ml: 'auto', mr: 1, my: 1 }}
+          >
+            View Full List
+          </Button>
+        )}
+        {preview !== undefined && visible.length > preview && !fullListLink && (
           <Button
             color="info"
             size="small"

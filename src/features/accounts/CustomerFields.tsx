@@ -10,19 +10,13 @@ import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
 import type { Account, AccountSource, NewAccount } from '../../api/types'
-import {
-  ConditionalField,
-  FieldGrid,
-  FormSection,
-  SearchSelectField,
-  SelectField,
-  TextField,
-} from '../../components/form'
+import { ConditionalField, FieldGrid, FormSection, SelectField, TextField } from '../../components/form'
 import { accountPath } from '../../lib/paths'
 import { findDuplicate, maxReferredBy, sources, type AccountForm } from './newAccount'
 import { personLimits, type PersonErrors } from './person'
 import { BusinessFields } from './PersonFields'
 import { PhoneFields } from './PhoneFields'
+import { ReferredByField } from './ReferredByField'
 
 const toOptions = (names: readonly string[]) => names.map((name) => ({ value: name, label: name }))
 const sourceOptions = toOptions(sources)
@@ -167,14 +161,12 @@ export function CustomerFields({
             onChange={(source) => set({ source: source as AccountSource })}
           />
           <ConditionalField value={values.source} showWhen="Referral">
-            <SearchSelectField
-              label="Referred By"
-              options={[...new Set(accounts.map((a) => a.name))].sort()}
+            <ReferredByField
+              names={accounts.map((a) => a.name)}
               value={values.referredBy}
               onChange={(referredBy) => set({ referredBy })}
-              allowNew
+              onAdd={(newReferrer) => set({ newReferrer })}
               maxLength={maxReferredBy}
-              helperText="Pick someone you know, or type a new name."
             />
           </ConditionalField>
           {changingRep ? (

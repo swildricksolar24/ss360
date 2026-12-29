@@ -262,6 +262,13 @@ const listed = ({ name, email, phones, title }: NewPerson, modified: string) => 
   modified,
 })
 
+/** Someone added from Referred By goes under the account's Referrals. */
+function addReferrer({ accountNumber }: Account, { newReferrer }: NewAccount) {
+  if (!newReferrer) return
+  const now = new Date().toISOString()
+  add(accountNumber, 'referrals', { ...listed(newReferrer, now), relation: null, type: null })
+}
+
 /** The next number in the signed-in person's dealership. What the office adds goes to the first one. */
 function nextAccountNumber() {
   const own = signedInUser().dealerId ?? dealerships[0].id
@@ -336,9 +343,11 @@ export const dealerHandlers = [
   http.get('/api/accounts', () => HttpResponse.json(allAccounts().map(current))),
   http.post('/api/accounts', async ({ request }) => {
     if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
-    const account = makeAccount((await request.json()) as NewAccount)
+    const sent = (await request.json()) as NewAccount
+    const account = makeAccount(sent)
     newAccounts = [...newAccounts, account]
     addActivity(account, 'Account created')
+    addReferrer(account, sent)
     return HttpResponse.json(account, { status: 201 })
   }),
   http.post('/api/accounts/status', async ({ request }) => {
@@ -371,6 +380,7 @@ export const dealerHandlers = [
     if (!account || signedInUser().role === 'DRM') return new HttpResponse(null, { status: 404 })
     const sent = (await request.json()) as AccountEdit
     addActivity(account, 'Account details changed')
+    addReferrer(account, sent)
     return changeAccounts([account.accountNumber], {
       ...customerFields(sent),
       // A new rep brings their role, as a transfer does.
@@ -523,6 +533,12 @@ export const dealerHandlers = [
     const { siteNumbers } = (await request.json()) as { siteNumbers: string[] }
     const chosen = chosenSites(siteNumbers)
     if (!chosen) return new HttpResponse(null, { status: 404 })
+    // As on the account page: never a site with an order or an accepted proposal.
+    const held = (siteNumber: string) =>
+      currentProposals().some(
+        (p) => p.siteNumber === siteNumber && (p.orderStatus || p.status === 'Accepted'),
+      )
+    if (chosen.some(({ site }) => held(site.siteNumber))) return new HttpResponse(null, { status: 409 })
     for (const { site, account } of chosen) {
       deleteSite(site.siteNumber)
       addActivity(account, `Site ${site.siteNumber} deleted`, null)

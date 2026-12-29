@@ -156,7 +156,6 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
       title={titles[part]}
       description={`Proposal ${saved.proposal.proposalNumber}`}
       submitLabel="Save"
-      requiredNote={part === 'system' || part === 'addArray' || part === 'addAllowance'}
       size={part === 'system' || part === 'addArray' ? 'md' : 'sm'}
       dirty={JSON.stringify(form) !== JSON.stringify(start)}
       state={state}

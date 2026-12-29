@@ -510,13 +510,27 @@ const activityFilters: TableFilter<ActivityEntry>[] = [
   { id: 'modified', label: 'Modified On', choices: dateChoices((a) => a.modifiedOn) },
 ]
 
-function ActivityTab({ detail }: AccountTableProps) {
-  const { activity } = detail
+/**
+ * The site's activity, newest first. Nothing in it can be picked or changed. On the account page it
+ * shows the 5 latest, with "View Full List" to its own page; there, `full` shows it all, in pages.
+ */
+export function ActivityLogTable({
+  activity,
+  fullListLink,
+  full = false,
+}: {
+  activity: ActivityEntry[]
+  fullListLink?: string
+  full?: boolean
+}) {
   const [open, setOpen] = useState<string | null>(null)
   return (
-    <TableTab title="Activity Log">
+    <>
       <DataTable
         {...above}
+        preview={full ? undefined : above.preview}
+        fullListLink={fullListLink}
+        checkable={false}
         filterGroups={activityFilters}
         label="Activity Log"
         tableId="account-activity"
@@ -529,6 +543,18 @@ function ActivityTab({ detail }: AccountTableProps) {
         emptyText={whenEmpty(activity, 'No activity yet.')}
       />
       <ActivityPanel record={activity.find((a) => a.id === open)} onClose={() => setOpen(null)} />
+    </>
+  )
+}
+
+function ActivityTab({ detail }: AccountTableProps) {
+  const site = detail.sites.length === 1 ? detail.sites[0].siteNumber : undefined
+  return (
+    <TableTab title="Activity Log">
+      <ActivityLogTable
+        activity={detail.activity}
+        fullListLink={accountPath(detail.account.accountNumber, 'activity-log', site)}
+      />
     </TableTab>
   )
 }

@@ -40,8 +40,11 @@ export interface AccountScreenProps {
   site?: string | null
   /** A Details card to start at, from older links: "true" for the first, or one card's id. */
   editing?: string | null
-  /** One of the account's proposals or orders, shown on its tab in place of the list. */
-  record?: { proposalNumber: string; content: ReactNode; card?: ReactNode }
+  /**
+   * Shown in place of the single page: one of the account's proposals or orders (with its number), or
+   * a page of its own such as the full Activity Log.
+   */
+  record?: { proposalNumber?: string; content: ReactNode; card?: ReactNode }
 }
 
 /** The account page with its data: any of its tabs, or one of its proposals or orders. */
@@ -73,13 +76,16 @@ export function AccountScreen({
   const customers = useAccounts().data ?? []
   // The site on screen's details give the top card its AHJ; the Details tab asks for the same ones.
   const shownSite = query.data
-    ? siteOnScreen(query.data, record ? recordSite(query.data, record.proposalNumber) : named)
+    ? siteOnScreen(query.data, record?.proposalNumber ? recordSite(query.data, record.proposalNumber) : named)
     : ''
   const ahj = useProjectDetails(accountNumber, shownSite).data?.ahj
   return (
     <QueryState query={query} label="this account">
       {(detail) => {
-        const siteNumber = siteOnScreen(detail, record ? recordSite(detail, record.proposalNumber) : named)
+        const siteNumber = siteOnScreen(
+          detail,
+          record?.proposalNumber ? recordSite(detail, record.proposalNumber) : named,
+        )
         // List is for accounts with more than one site.
         if (tab === 'sites' && detail.sites.length < 2)
           return <Navigate to={accountPath(accountNumber, 'details')} replace state={state} />

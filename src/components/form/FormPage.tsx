@@ -75,12 +75,6 @@ export function FormPage({
               {description}
             </Typography>
           )}
-          <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
-            <Box component="span" sx={{ color: 'error.main' }}>
-              *
-            </Box>{' '}
-            Indicates required field
-          </Typography>
         </Box>
         {children}
       </Box>

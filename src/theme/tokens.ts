@@ -322,4 +322,9 @@ export const layout = {
 } as const
 
 /** Animation times in ms. `menu` is Round 12's left-menu slide (0.18s); `filter` matches it. */
-export const motion = { menu: 180, filter: 180 } as const
+export const motion = {
+  menu: 180,
+  filter: 180,
+  /** Not in Round 12: how long Delete Site is held down before it deletes. */
+  hold: 3000,
+} as const
