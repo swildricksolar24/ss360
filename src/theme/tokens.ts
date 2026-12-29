@@ -258,7 +258,7 @@ export const layout = {
   sideNavWidth: 240,
   sideNavCollapsedWidth: 72,
   /** Not in Round 12: an account's own menu, beside its page. Wide enough for "Install Agreement" on one line. */
-  accountMenuWidth: 216,
+  accountMenuWidth: 200,
   /** Not in Round 12: cards that sit side by side stack when they would be narrower than this. */
   pairedCardMinWidth: 400,
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */
