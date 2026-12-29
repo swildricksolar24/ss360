@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { AccountDetail } from '../../api/types'
 import { accounts, sites } from '../../mocks/data/dealer'
+import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 
 const several = accounts.find((a) => a.siteCount === 3)!
@@ -21,24 +22,27 @@ async function busySite() {
 const dataRows = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
 
 describe('the Activity Log', () => {
-  it('shows the 5 latest, with nothing to pick, and the whole list on a page of its own', async () => {
+  it('is a page of its own, first in the account menu, with nothing to pick', async () => {
     const all = await busySite()
     expect(all).toBeGreaterThan(5)
     const { router } = renderRoute(`/accounts/${several.accountNumber}/details?site=${site.siteNumber}`)
-    const table = await screen.findByRole('table', { name: 'Activity Log' })
-    expect(within(table).queryByRole('checkbox')).not.toBeInTheDocument()
-    expect(dataRows(table)).toHaveLength(5)
-    expect(screen.queryByRole('button', { name: /^Show All/ })).not.toBeInTheDocument()
+    await screen.findByRole('heading', { level: 1, name: several.name })
+    expect(screen.queryByRole('table', { name: 'Activity Log' })).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('link', { name: 'View Full List' }))
-    expect(router.state.location.pathname).toBe(`/accounts/${several.accountNumber}/activity-log`)
+    await userEvent.click(accountLink('Activity Log'))
+    expect(router.state.location.pathname + router.state.location.search).toBe(
+      `/accounts/${several.accountNumber}/activity?site=${site.siteNumber}`,
+    )
+    expect(accountLink('Activity Log')).toHaveAttribute('aria-current', 'page')
     expect(await screen.findByRole('heading', { name: 'Activity Log' })).toBeInTheDocument()
     const full = screen.getByRole('table', { name: 'Activity Log' })
     expect(within(full).queryByRole('checkbox')).not.toBeInTheDocument()
     expect(dataRows(full).length).toBe(Math.min(all, 10))
+  })
 
-    await userEvent.click(screen.getByRole('link', { name: 'Back to Account' }))
-    expect(await screen.findByRole('table', { name: 'Activity Log' })).toBeInTheDocument()
-    expect(router.state.location.search).toBe(`?site=${site.siteNumber}`)
+  it('takes older links to the page', async () => {
+    const { router } = renderRoute(`/accounts/${several.accountNumber}/activity-log`)
+    await screen.findByRole('table', { name: 'Activity Log' })
+    expect(router.state.location.pathname).toBe(`/accounts/${several.accountNumber}/activity`)
   })
 })

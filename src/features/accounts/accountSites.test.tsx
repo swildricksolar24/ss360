@@ -86,22 +86,26 @@ describe('Switching sites', () => {
   it("shows each site's own files, notes and activity, with no address in the headings", async () => {
     const whole = accountDetail(account.accountNumber)!
     await open(`${base}/files?site=${first.siteNumber}`)
-    for (const name of ['Proposals', 'Orders', 'Files', 'Notes', 'Activity Log'])
+    for (const name of ['Proposals', 'Orders', 'Files', 'Notes'])
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
     const rows = (name: string) => within(table(name)).getAllByRole('row').length - 1
     const activity = (site: string) => Math.min(siteDetail(whole, site).activity.length, 10)
+    await userEvent.click(accountLink('Activity Log'))
+    await screen.findByRole('table', { name: 'Activity Log' })
     expect(rows('Activity Log')).toBe(activity(first.siteNumber))
     await pick(second)
+    await userEvent.click(accountLink('Activity Log'))
+    await screen.findByRole('table', { name: 'Activity Log' })
     expect(rows('Activity Log')).toBe(activity(second.siteNumber))
     expect(table('Activity Log')).not.toHaveTextContent(`Site ${first.siteNumber} status`)
   })
 
-  it('keeps the part of the page when switching sites', async () => {
+  it('opens another site at its Address, wherever the page was', async () => {
     const router = await open(`${base}/orders?site=${second.siteNumber}`)
     expect(picker()).toHaveAccessibleName(expect.stringContaining(second.address))
     await pick(first)
     expect(router.state.location.pathname + router.state.location.search).toBe(
-      `${base}/orders?site=${first.siteNumber}`,
+      `${base}/details?site=${first.siteNumber}`,
     )
     expect(picker()).toHaveAccessibleName(expect.stringContaining(first.address))
     expect(table('Orders')).toHaveTextContent(first.siteNumber)
@@ -154,15 +158,16 @@ describe('Switching sites', () => {
 })
 
 describe('The account menu on an account with several sites', () => {
-  it('splits into Site and Account, with Site List first', async () => {
+  it('splits into Site and Account, with Activity Log, Site List and a line first', async () => {
     await open(`${base}/details`)
     const menu = screen.getByRole('navigation', { name: 'Account' })
     const names = (group: string) =>
       within(within(menu).getByRole('group', { name: group }))
         .getAllByRole('link')
         .map((l) => l.getAttribute('aria-label'))
-    expect(names('Site')[0]).toBe('Site List (3)')
-    expect(names('Site')[1]).toMatch(/^Address/)
+    expect(names('Site')[0]).toBe('Activity Log')
+    expect(names('Site')[1]).toBe('Site List (3)')
+    expect(names('Site')[2]).toMatch(/^Address/)
     expect(names('Site')).toEqual(expect.arrayContaining([expect.stringMatching(/^Proposals \(/)]))
     expect(names('Site').some((n) => /^(Details|Chats)/.test(n ?? ''))).toBe(false)
     expect(names('Account').map((n) => n?.split(' ')[0])).toEqual(['Contacts', 'Referrals'])

@@ -22,7 +22,6 @@ import {
   TableButton,
   TableLink,
   dateChoices,
-  useNotYetBuilt,
   type Column,
   type TableFilter,
 } from '../../components/data'
@@ -30,14 +29,10 @@ import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { accountPath, newProposalPath, orderLinkPath, proposalPath } from '../../lib/paths'
 import type { AccountAddition } from './AccountAddDialog'
 import { accountCardPadding } from './accountCard'
-import {
-  ActivityPanel,
-  ContactPanel,
-  FilePanel,
-  NotePanel,
-  ReferralPanel,
-  type RecordActions,
-} from './AccountRecordPanel'
+import { FileViewer } from './FileViewer'
+import { NoteViewer } from './NoteViewer'
+import { ActivityPanel, type RecordActions } from './AccountRecordPanel'
+import { ContactWindow, ReferralWindow } from './PersonWindows'
 import { siteNeedsYou } from './accountSites'
 import type { AccountTab } from './accountTabs'
 
@@ -53,6 +48,8 @@ export interface AccountTableProps {
   onAddSite?: () => void
   /** Changes and deletes records from their side panels. Left out, the panels only show them. */
   records?: RecordActions
+  /** Every site on the account, for a file's For. Left out: the sites in `detail`. */
+  sites?: readonly Site[]
 }
 
 /**
@@ -353,10 +350,11 @@ const fileFilters: TableFilter<AccountFile>[] = [
   { id: 'date', label: 'Date', choices: dateChoices((f) => f.date) },
 ]
 
-function FilesTab({ detail, onAdd, records }: AccountTableProps) {
+function FilesTab({ detail, onAdd, records, sites }: AccountTableProps) {
   const { files } = detail
   const [open, setOpen] = useState<string | null>(null)
-  const { show, notice } = useNotYetBuilt()
+  // The arrows in a file's window step through them newest first, as the table starts.
+  const newestFirst = [...files].sort((x, y) => y.date.localeCompare(x.date))
   return (
     <TableTab title="Files">
       <DataTable
@@ -374,13 +372,13 @@ function FilesTab({ detail, onAdd, records }: AccountTableProps) {
         initialSort={{ columnId: 'date', direction: 'desc' }}
         emptyText={whenEmpty(files, 'No files yet.')}
       />
-      <FilePanel
-        record={files.find((f) => f.id === open)}
-        onClose={() => setOpen(null)}
+      <FileViewer
+        files={newestFirst}
+        openId={open}
+        onOpen={setOpen}
+        sites={sites ?? detail.sites}
         actions={records}
-        onDownload={() => show('Download')}
       />
-      {notice}
     </TableTab>
   )
 }
@@ -467,11 +465,15 @@ function NotesTab({ detail, onAdd, records }: AccountTableProps) {
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(notes, 'No notes yet.')}
       />
-      <NotePanel
-        record={notes.find((n) => n.id === open)}
-        onClose={() => setOpen(null)}
-        actions={records}
+      <NoteViewer
+        // As the table starts: pinned first, then newest.
+        notes={[...notes].sort(
+          (x, y) => Number(isPinned(y)) - Number(isPinned(x)) || y.modifiedOn.localeCompare(x.modifiedOn),
+        )}
+        openId={open}
+        onOpen={setOpen}
         accountNumber={account.accountNumber}
+        actions={records}
       />
     </TableTab>
   )
@@ -510,26 +512,14 @@ const activityFilters: TableFilter<ActivityEntry>[] = [
   { id: 'modified', label: 'Modified On', choices: dateChoices((a) => a.modifiedOn) },
 ]
 
-/**
- * The site's activity, newest first. Nothing in it can be picked or changed. On the account page it
- * shows the 5 latest, with "View Full List" to its own page; there, `full` shows it all, in pages.
- */
-export function ActivityLogTable({
-  activity,
-  fullListLink,
-  full = false,
-}: {
-  activity: ActivityEntry[]
-  fullListLink?: string
-  full?: boolean
-}) {
+/** The site's activity, newest first, on the Activity Log page. Nothing in it can be picked or changed. */
+export function ActivityLogTable({ activity }: { activity: ActivityEntry[] }) {
   const [open, setOpen] = useState<string | null>(null)
   return (
     <>
       <DataTable
         {...above}
-        preview={full ? undefined : above.preview}
-        fullListLink={fullListLink}
+        preview={undefined}
         checkable={false}
         filterGroups={activityFilters}
         label="Activity Log"
@@ -544,18 +534,6 @@ export function ActivityLogTable({
       />
       <ActivityPanel record={activity.find((a) => a.id === open)} onClose={() => setOpen(null)} />
     </>
-  )
-}
-
-function ActivityTab({ detail }: AccountTableProps) {
-  const site = detail.sites.length === 1 ? detail.sites[0].siteNumber : undefined
-  return (
-    <TableTab title="Activity Log">
-      <ActivityLogTable
-        activity={detail.activity}
-        fullListLink={accountPath(detail.account.accountNumber, 'activity-log', site)}
-      />
-    </TableTab>
   )
 }
 
@@ -608,8 +586,9 @@ function ContactsTab({ detail, siteLabel, onAdd, records }: AccountTableProps) {
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(contacts, 'No contacts yet.')}
       />
-      <ContactPanel
+      <ContactWindow
         record={contacts.find((c) => c.id === open)}
+        accountNumber={detail.account.accountNumber}
         onClose={() => setOpen(null)}
         actions={records}
       />
@@ -673,8 +652,9 @@ function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true, records
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(referrals, 'No referrals yet.')}
       />
-      <ReferralPanel
+      <ReferralWindow
         record={referrals.find((r) => r.id === open)}
+        accountNumber={detail.account.accountNumber}
         onClose={() => setOpen(null)}
         actions={records}
       />
@@ -795,7 +775,7 @@ function SitesTab({ detail, onAddSite }: AccountTableProps) {
   )
 }
 
-type TableTabId = Exclude<AccountTab, 'details' | 'chats'>
+type TableTabId = Exclude<AccountTab, 'details' | 'chats' | 'activity'>
 
 const tabs: Record<TableTabId, (props: AccountTableProps) => ReactElement> = {
   sites: SitesTab,
@@ -803,7 +783,6 @@ const tabs: Record<TableTabId, (props: AccountTableProps) => ReactElement> = {
   orders: OrdersTab,
   files: FilesTab,
   notes: NotesTab,
-  activity: ActivityTab,
   contacts: ContactsTab,
   referrals: ReferralsTab,
 }

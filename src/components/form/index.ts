@@ -5,7 +5,7 @@ export { AttachmentDropzone, type AttachedFile, type AttachmentDropzoneProps } f
 export { CheckboxGroup, type CheckboxGroupProps, type CheckboxOption } from './CheckboxGroup'
 export { ConditionalField, type ConditionalFieldProps } from './ConditionalField'
 export { FieldError } from './FieldError'
-export { fileNameErrors, formatSize } from './fileNames'
+export { fileNameErrors, formatSize, splitFileName } from './fileNames'
 export { goToFirstError } from './firstError'
 export { FieldGrid, type FieldGridProps } from './FieldGrid'
 export { FieldLabel, type FieldLabelProps } from './FieldLabel'

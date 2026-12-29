@@ -143,7 +143,8 @@ export interface NewReferral extends NewPerson {
   notes: string
 }
 
-export type NotifyPerson = 'Account Rep' | 'DRM' | 'Order Processor'
+/** Who can be told about a new note. */
+export type NotifyPerson = 'Installer' | 'Dealer' | 'Energy Consultant' | 'DRM'
 
 export interface NewNote {
   /** The site on screen when it was added. */
@@ -151,16 +152,16 @@ export interface NewNote {
   note: string
   /** Stays at the top of the account's notes. */
   pinned: boolean
+  /** Shows in a pop-up each time the account is opened. */
+  popup: boolean
   notify: NotifyPerson[]
 }
 
 export interface NewFiles {
   /** The site on screen when they were added. */
   siteNumber?: string | null
-  /** File names. The prototype doesn't upload the files themselves. */
-  names: string[]
-  /** Files them under Utility. */
-  utility: boolean
+  /** Each file's name, and whether it goes under Utility. The prototype doesn't upload the files themselves. */
+  files: { name: string; utility: boolean }[]
 }
 
 /** An electrical panel's ratings, in amps. */
@@ -642,6 +643,7 @@ export interface AccountFile {
   name: string
   date: string
   type: 'Utility' | 'Archive' | 'Other'
+  addedBy?: string
 }
 
 export interface AccountNote {
@@ -653,6 +655,8 @@ export interface AccountNote {
   note: string
   /** Stays at the top of the list. */
   pinned?: boolean
+  /** Shows in a pop-up each time the account is opened. */
+  popup?: boolean
   createdBy: string
   modifiedOn: string
 }

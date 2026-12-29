@@ -16,10 +16,10 @@ describe('Account menu', () => {
     renderRoute(`/accounts/${several.accountNumber}/details?site=${second.siteNumber}`)
     await screen.findByRole('heading', { level: 1, name: several.name })
     expect(accountLink('Proposals')).toHaveAccessibleName(`Proposals (${at(second.siteNumber)})`)
-    // On the single page, everything but List is a part of it.
+    // On the single page, everything but Activity Log and List is a part of it.
     const links = within(menu()!).getAllByRole('link').slice(1)
     expect(links).toHaveLength(13)
-    expect(links.filter((link) => link.getAttribute('href')?.startsWith('#'))).toHaveLength(12)
+    expect(links.filter((link) => link.getAttribute('href')?.startsWith('#'))).toHaveLength(11)
     expect(accountLink('Site List')).toHaveAttribute(
       'href',
       expect.stringMatching(keepsSite(second.siteNumber)),

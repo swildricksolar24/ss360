@@ -40,6 +40,12 @@ export interface AttachmentDropzoneProps {
   renamable?: boolean
   /** What's wrong with a file's name, by its place in the list. */
   nameErrors?: Record<number, string>
+  /** Something at the start of a file's row, e.g. a checkbox to pick it. */
+  rowStart?: (index: number) => ReactNode
+  /** Something after a file's name, e.g. a tag for what it's filed under. */
+  rowTag?: (index: number) => ReactNode
+  /** Something above the list of files, e.g. buttons for the picked ones. */
+  listTools?: ReactNode
 }
 
 /** The live portal's limit. */
@@ -62,6 +68,9 @@ export function AttachmentDropzone({
   span = 'full',
   renamable = false,
   nameErrors,
+  rowStart,
+  rowTag,
+  listTools,
 }: AttachmentDropzoneProps) {
   const id = useId()
   const inputId = `${id}-input`
@@ -180,6 +189,7 @@ export function AttachmentDropzone({
           <FieldError>{message}</FieldError>
         </FormHelperText>
       )}
+      {files.length > 0 && listTools}
       {files.length > 0 && (
         <Box
           component="ul"
@@ -203,7 +213,11 @@ export function AttachmentDropzone({
                 borderRadius: `${radius.control}px`,
               }}
             >
-              <InsertDriveFileOutlined sx={{ color: 'text.secondary' }} aria-hidden />
+              {rowStart ? (
+                rowStart(index)
+              ) : (
+                <InsertDriveFileOutlined sx={{ color: 'text.secondary' }} aria-hidden />
+              )}
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 {renamable ? (
                   <FileNameField
@@ -223,6 +237,7 @@ export function AttachmentDropzone({
                   </>
                 )}
               </Box>
+              {rowTag?.(index)}
               <IconButton
                 aria-label={`Remove ${file.name}`}
                 onClick={() => onChange(files.filter((_, i) => i !== index))}

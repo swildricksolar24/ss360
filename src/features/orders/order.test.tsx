@@ -39,11 +39,11 @@ describe('Order page', () => {
     ])
     const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
     expect(crumbs.getByText(`Order ${approved.proposalNumber}`)).toHaveAttribute('aria-current', 'page')
-    // The account goes by its name.
+    // The account goes by its name, and going back to it stays on the order's site.
     const owner = accounts.find((a) => a.accountNumber === approved.accountNumber)!
     expect(crumbs.getByRole('link', { name: owner.name })).toHaveAttribute(
       'href',
-      accountPath(approved.accountNumber, 'details'),
+      accountPath(approved.accountNumber, 'details', approved.siteNumber),
     )
   })
 

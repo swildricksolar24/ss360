@@ -112,7 +112,7 @@ describe('Project Details', () => {
     // The account menu says the agreement card is filled in now.
     expect(accountLink('Install Agreement')).toHaveAccessibleName('Install Agreement, complete')
     await userEvent.click(accountLink('Activity Log'))
-    expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(
+    expect(await screen.findByRole('table', { name: 'Activity Log' })).toHaveTextContent(
       `Project details updated for site ${siteNumber}`,
     )
 

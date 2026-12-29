@@ -14,27 +14,28 @@ export type AccountMenuSection = 'site' | 'account'
 
 /**
  * The account's addresses (/accounts/:n/:tab). List is a page of every site, on an account with
- * more than one. Every other one is the same single page, scrolled to that part: Details to the top,
- * the rest to their tables. Contacts and referrals are the account's; everything else is the site's.
+ * more than one, and Activity Log a page of everything done on the site. Every other one is the same
+ * single page, scrolled to that part: Details to the top, the rest to their tables. Contacts and
+ * referrals are the account's; everything else is the site's.
  */
 export const accountTabs = [
+  { id: 'activity', label: 'Activity Log', icon: History, section: 'site' },
   { id: 'sites', label: 'Site List', icon: FormatListBulleted, section: 'site' },
   { id: 'details', label: 'Details', icon: InfoOutlined, section: 'site' },
   { id: 'proposals', label: 'Proposals', icon: RequestQuoteOutlined, section: 'site' },
   { id: 'orders', label: 'Orders', icon: ReceiptLongOutlined, section: 'site' },
   { id: 'files', label: 'Files', icon: FolderOutlined, section: 'site' },
   { id: 'notes', label: 'Notes', icon: StickyNote2Outlined, section: 'site' },
-  { id: 'activity', label: 'Activity Log', icon: History, section: 'site' },
   { id: 'contacts', label: 'Contacts', icon: ContactsOutlined, section: 'account' },
   { id: 'referrals', label: 'Referrals', icon: HandshakeOutlined, section: 'account' },
 ] as const satisfies readonly { id: string; label: string; icon: unknown; section: AccountMenuSection }[]
 export type AccountTab = (typeof accountTabs)[number]['id']
 
 /** The tables on the single page, in order. */
-export type AccountTableTab = Exclude<AccountTab, 'sites' | 'details'>
+export type AccountTableTab = Exclude<AccountTab, 'sites' | 'details' | 'activity'>
 export const accountTableTabs = accountTabs.filter(
   (t): t is Extract<(typeof accountTabs)[number], { id: AccountTableTab }> =>
-    t.id !== 'sites' && t.id !== 'details',
+    t.id !== 'sites' && t.id !== 'details' && t.id !== 'activity',
 )
 
 /** Where a table sits on the single page, for the account menu to scroll to. */
@@ -49,6 +50,7 @@ export const accountTabsFor = (_role: Role, several = false) =>
  * account; its address opens the page at the top.
  */
 const aliases: Record<string, AccountTab> = {
+  'activity-log': 'activity',
   overview: 'details',
   people: 'contacts',
   chat: 'details',

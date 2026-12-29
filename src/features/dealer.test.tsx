@@ -273,13 +273,19 @@ describe('Account page', () => {
     expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/details`)
     expect(screen.getByText(new RegExp(account.email))).toBeInTheDocument()
     const menu = screen.getByRole('navigation', { name: 'Account' })
-    // Back to the accounts list, the five Details cards, then the seven tables (one site, so no List).
+    // Back to the accounts list, Activity Log, the five Details cards, then the six tables (one site, so no List).
     expect(within(menu).getAllByRole('link')).toHaveLength(13)
+    expect(within(menu).getByRole('link', { name: 'Activity Log' })).toHaveAttribute(
+      'href',
+      `/accounts/${account.accountNumber}/activity`,
+    )
     expect(within(menu).getByRole('link', { name: 'Back to Accounts' })).toHaveAttribute('href', '/accounts')
     expect(within(menu).queryByRole('link', { name: /^(Details|Chats|List)/ })).not.toBeInTheDocument()
     expect(await screen.findByRole('form', { name: 'Project Details' })).toBeInTheDocument()
-    for (const name of ['Proposals', 'Orders', 'Files', 'Notes', 'Activity Log', 'Contacts', 'Referrals'])
+    for (const name of ['Proposals', 'Orders', 'Files', 'Notes', 'Contacts', 'Referrals'])
       expect(screen.getByRole('table', { name })).toBeInTheDocument()
+    // The Activity Log is a page of its own.
+    expect(screen.queryByRole('table', { name: 'Activity Log' })).not.toBeInTheDocument()
     expect(screen.queryByText('Where it stands')).not.toBeInTheDocument()
 
     // The status sits beside the name, with the button that edits the account.
@@ -439,7 +445,6 @@ describe('Account page', () => {
       ],
       ['files', 'Files', 'Name, Date, Type'],
       ['notes', 'Notes', 'Type, Proposal #, Note, Created by, Modified On'],
-      ['activity', 'Activity Log', 'Activity, Modified By, Modified On'],
       ['contacts', 'Contacts', 'Name, Email, Title, Phone, Modified'],
       ['referrals', 'Referrals', 'Name, Phone, Email, Relation, Type, Modified'],
     ] as const
@@ -464,55 +469,68 @@ describe('Account page', () => {
     }
   })
 
-  it('opens a row at the side to see it, change it or delete it, and shows five rows until asked', async () => {
+  it('opens a contact ready to change, saves it and deletes it, and shows five rows until asked', async () => {
     const whole = accountDetail('C1000130')!
     const site = siteDetail(whole, siteToOpen(whole))
-    renderRoute('/accounts/C1000130/details')
-    const activity = within(await screen.findByRole('table', { name: 'Activity Log' }))
+    const { router } = renderRoute('/accounts/C1000130/details')
     // A click anywhere on the row opens it, not just on the name.
     const contact = whole.contacts[0]
-    const contacts = within(screen.getByRole('table', { name: 'Contacts' }))
+    const contacts = within(await screen.findByRole('table', { name: 'Contacts' }))
     await userEvent.click(contacts.getByText(contact.email))
-    let panel = within(await screen.findByRole('dialog', { name: contact.name }))
-    expect(panel.getByRole('link', { name: contact.email })).toHaveAttribute(
-      'href',
-      `mailto:${contact.email}`,
-    )
-    await userEvent.click(panel.getByRole('button', { name: 'Edit' }))
-    await userEvent.clear(panel.getByRole('textbox', { name: /^Title/ }))
-    await userEvent.type(panel.getByRole('textbox', { name: /^Title/ }), 'Property Manager')
-    await userEvent.click(panel.getByRole('button', { name: 'Save' }))
-    expect(await panel.findByText('Property Manager')).toBeInTheDocument()
+    const card = within(await screen.findByRole('dialog', { name: contact.name }))
+    expect(card.getByRole('link', { name: contact.email })).toHaveAttribute('href', `mailto:${contact.email}`)
+    // No Edit to press: the fields are there, filled in.
+    expect(card.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(card.getByRole('button', { name: 'Done' })).toBeInTheDocument()
+    const title = card.getByRole('textbox', { name: /^Title/ })
+    await userEvent.clear(title)
+    await userEvent.type(title, 'Property Manager')
+    await userEvent.click(card.getByRole('button', { name: 'Save' }))
     expect(await contacts.findByText('Property Manager')).toBeInTheDocument()
-    await userEvent.click(panel.getByRole('button', { name: 'Delete' }))
+    expect(await card.findByRole('button', { name: 'Done' })).toBeInTheDocument()
+    await userEvent.click(card.getByRole('button', { name: 'Delete' }))
     const ask = within(await screen.findByRole('dialog', { name: 'Delete this contact?' }))
     await userEvent.click(ask.getByRole('button', { name: 'Delete contact' }))
     await waitFor(() => expect(contacts.queryByText(contact.email)).not.toBeInTheDocument())
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-    // Five of the site's activity, and the whole list on a page of its own. The contact's change and
-    // deletion are on it now.
-    expect(site.activity.length + 2).toBeGreaterThan(5)
-    expect(activity.getAllByRole('row')).toHaveLength(1 + 5)
-    expect(screen.getByRole('link', { name: 'View Full List' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/accounts/C1000130/activity-log'),
-    )
-
-    // A file can be downloaded or deleted; activity can only be read.
+    // A file can be downloaded or deleted.
     const files = within(screen.getByRole('table', { name: 'Files' }))
     const file = site.files[0]
     await userEvent.click(
       files.getAllByRole('row').find((r) => r.textContent?.includes(file.name))!.lastElementChild!,
     )
-    panel = within(await screen.findByRole('dialog', { name: file.name }))
-    expect(panel.getByRole('button', { name: 'Download' })).toBeInTheDocument()
-    expect(panel.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
+    const viewer = within(await screen.findByRole('dialog', { name: file.name }))
+    expect(viewer.getByRole('button', { name: 'Download' })).toBeInTheDocument()
+    expect(viewer.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    // Activity can only be read, on its own page; the contact's change and deletion are on it now.
+    await userEvent.click(accountLink('Activity Log'))
+    expect(router.state.location.pathname).toBe('/accounts/C1000130/activity')
+    const activity = within(await screen.findByRole('table', { name: 'Activity Log' }))
+    expect(activity.getByText('Contact deleted')).toBeInTheDocument()
     await userEvent.click(activity.getAllByRole('row')[1].querySelector('td:last-child')!)
-    panel = within(await screen.findByRole('dialog'))
-    expect(panel.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+    const entry = within(await screen.findByRole('dialog'))
+    expect(entry.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
+
+  it("opens a referral ready to change, with the way to the referrer's own account", async () => {
+    const whole = accounts.map((a) => accountDetail(a.accountNumber)!).find((d) => d.referrals.length)!
+    const from = whole.account.accountNumber
+    const referral = whole.referrals[0]
+    const own = accounts.find((a) => a.email === referral.email && a.accountNumber !== from)!
+    const { router } = renderRoute(`/accounts/${from}/referrals`)
+    const referrals = within(await screen.findByRole('table', { name: 'Referrals' }, { timeout: 3000 }))
+    await userEvent.click(referrals.getByText(referral.email))
+    const card = within(await screen.findByRole('dialog', { name: referral.name }))
+    await userEvent.click(card.getByRole('combobox', { name: /^Relation/ }))
+    await userEvent.click(screen.getByRole('option', { name: 'Brother' }))
+    await userEvent.click(card.getByRole('button', { name: 'Save' }))
+    expect(await referrals.findByText('Brother')).toBeInTheDocument()
+    await userEvent.click(card.getByRole('link', { name: `Open ${own.name}'s account` }))
+    expect(router.state.location.pathname).toBe(`/accounts/${own.accountNumber}/details`)
   })
 
   it.each([

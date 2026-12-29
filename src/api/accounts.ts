@@ -61,7 +61,7 @@ export function useCreateCustomer() {
       const { accountNumber } = made.current
       const added = site ? await apiCreate<Site>(`/accounts/${accountNumber}/sites`, site) : null
       if (note.trim()) {
-        const first: NewNote = { note: note.trim(), pinned: false, notify: [] }
+        const first: NewNote = { note: note.trim(), pinned: false, popup: false, notify: [] }
         await apiPost(`/accounts/${accountNumber}/notes`, first)
       }
       return { account: made.current, site: added }

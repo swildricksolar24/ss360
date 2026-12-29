@@ -280,6 +280,9 @@ export const layout = {
   reviewColumns: 900,
   /** Not in Round 12: the Manage Columns and Support panels. */
   sidePanelWidth: 360,
+  /** Not in Round 12: how tall a file shows in its window, and the Details beside it when asked for. */
+  filePreviewHeight: 560,
+  fileDetailsWidth: 280,
   /** Not in Round 12: the panel that slides in with one of a dealer's requests. */
   requestPanelWidth: 600,
   /** Not in Round 12: the Filter and Sort boxes over a list, from House Cue. */

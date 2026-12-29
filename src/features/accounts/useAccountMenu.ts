@@ -3,6 +3,7 @@ import BoltOutlined from '@mui/icons-material/BoltOutlined'
 import DrawOutlined from '@mui/icons-material/DrawOutlined'
 import ElectricalServicesOutlined from '@mui/icons-material/ElectricalServicesOutlined'
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted'
+import History from '@mui/icons-material/History'
 import HistoryEduOutlined from '@mui/icons-material/HistoryEduOutlined'
 import HomeOutlined from '@mui/icons-material/HomeOutlined'
 import { useMatch, useSearchParams } from 'react-router'
@@ -58,8 +59,10 @@ export interface AccountMenuItem {
   fillNote?: string
   /** Why the item needs attention, e.g. "needs changes". */
   warning?: string
-  /** The page it opens is the one on screen (List, or a proposal or order). */
+  /** The page it opens is the one on screen (List, Activity Log, or a proposal or order). */
   current: boolean
+  /** A line after it, setting it apart from the items below. */
+  dividerAfter?: boolean
 }
 
 /** The site on screen in the account menu, and the way to switch to another or add one. */
@@ -92,7 +95,8 @@ export interface AccountMenuData {
 const filledNote = (filled: number, total: number) => `${filled} of ${total}`
 
 /**
- * The account menu's items. Site: List (with several sites), the Details cards, then the tables;
+ * The account menu's items. Site: Activity Log and List (with several sites), a line, the Details
+ * cards, then the tables;
  * Account: contacts and referrals. Proposals and orders are counted for the site on screen, and every
  * link keeps that site. Without `whole`, the account is still loading; without `details`, the site's
  * details are.
@@ -111,20 +115,33 @@ export function accountMenuItems(
   const several = (whole?.sites.length ?? 0) > 1
   const keep = several ? siteNumber : undefined
   const needChanges = detail?.orders.some((o) => o.orderStatus === 'Attention Required')
-  const list: AccountMenuItem[] = several
-    ? [
-        {
-          id: 'sites',
-          label: 'Site List',
-          icon: FormatListBulleted,
-          section: 'site',
-          to: accountPath(accountNumber, 'sites', keep),
-          // Which other sites need the dealer shows in the site switch, not here.
-          count: whole?.sites.length,
-          current: tab === 'sites',
-        },
-      ]
-    : []
+  // Activity Log, then List on an account with several sites; a line sets them apart from the rest.
+  const pages: AccountMenuItem[] = [
+    {
+      id: 'activity',
+      label: 'Activity Log',
+      icon: History,
+      section: 'site',
+      to: accountPath(accountNumber, 'activity', keep),
+      current: tab === 'activity',
+      dividerAfter: !several,
+    },
+    ...(several
+      ? [
+          {
+            id: 'sites',
+            label: 'Site List',
+            icon: FormatListBulleted,
+            section: 'site',
+            to: accountPath(accountNumber, 'sites', keep),
+            // Which other sites need the dealer shows in the site switch, not here.
+            count: whole?.sites.length,
+            current: tab === 'sites',
+            dividerAfter: true,
+          } satisfies AccountMenuItem,
+        ]
+      : []),
+  ]
   // An account with no sites yet has no Details cards.
   const cards: AccountMenuItem[] =
     whole && !shown
@@ -157,26 +174,24 @@ export function accountMenuItems(
       current: record && id === tab,
     }
   })
-  return [...list, ...cards, ...tables]
+  return [...pages, ...cards, ...tables]
 }
 
 /** The site switch at the top of the menu's Site part. Undefined while loading or with no sites. */
 export function accountSiteSwitch(
   accountNumber: string,
-  tab: AccountTab,
   whole: AccountDetail | undefined,
   site: string | null | undefined,
   role: Role = 'Dealer',
 ): AccountSiteSwitch | undefined {
   if (!whole || whole.sites.length === 0) return undefined
   const several = whole.sites.length > 1
-  // From the list, a site opens on the single page.
-  const page = tab === 'sites' ? 'details' : tab
   return {
     accountNumber,
     sites: whole.sites,
     current: siteOnScreen(whole, site),
-    pathFor: (siteNumber) => accountPath(accountNumber, page, several ? siteNumber : undefined),
+    // Another site always opens at its Address, at the top of the single page.
+    pathFor: (siteNumber) => accountPath(accountNumber, 'details', several ? siteNumber : undefined),
     listPath: several ? accountPath(accountNumber, 'sites', siteOnScreen(whole, site)) : undefined,
     needsYou: (siteNumber) => siteNeedsYou(whole, siteNumber),
     canAdd: role !== 'DRM',
@@ -207,7 +222,7 @@ export function useAccountMenu(): AccountMenuData | undefined {
   if (!accountNumber || !tab || (isError && !data)) return undefined
   return {
     items: accountMenuItems(accountNumber, tab, data, site, details, Boolean(record)),
-    site: accountSiteSwitch(accountNumber, tab, data, site, role),
-    onePage: !record && tab !== 'sites',
+    site: accountSiteSwitch(accountNumber, data, site, role),
+    onePage: !record && tab !== 'sites' && tab !== 'activity',
   }
 }

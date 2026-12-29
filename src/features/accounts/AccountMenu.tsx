@@ -163,7 +163,20 @@ export function AccountMenu({
         </Box>
       )}
       {id === 'site' && site && <SiteSwitch site={site} icon={icons} />}
-      {items.filter((item) => item.section === id).map(link)}
+      {items
+        .filter((item) => item.section === id)
+        .flatMap((item) =>
+          item.dividerAfter
+            ? [
+                link(item),
+                <Box
+                  key={`${item.id}-line`}
+                  aria-hidden
+                  sx={{ borderTop: 1, borderColor: 'divider', mx: 1, my: 0.75 }}
+                />,
+              ]
+            : [link(item)],
+        )}
     </Box>
   ))
 

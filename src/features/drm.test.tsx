@@ -302,10 +302,11 @@ describe("the DRM's other pages", () => {
     renderRoute(accountPath(account.accountNumber, 'notes'))
     await press('Add Note')
     const form = within(await screen.findByRole('dialog', { name: 'Add Note' }))
-    expect(form.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual([
-      'Pin Note',
-      'Account Rep',
-      'Order Processor',
+    const notify = within(form.getByRole('group', { name: 'Notify' }))
+    expect(notify.getAllByRole('button').map((chip) => chip.textContent)).toEqual([
+      'Installer',
+      'Dealer',
+      'Energy Consultant',
     ])
   })
 

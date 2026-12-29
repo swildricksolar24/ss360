@@ -24,25 +24,17 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-const pick = async (...names: string[]) =>
-  userEvent.upload(
-    await screen.findByLabelText(/^Files/),
-    names.map((name) => new File(['sample'], name)),
-  )
-
 export const AddFile: Story = {}
-/** Files can be renamed before they are added. */
+/** Files picked, one ticked and filed under Utility. */
 export const AddFilePicked: Story = {
   play: async () => {
-    await pick('utility-bill.pdf', 'roof-photo.jpg')
-    await expect(await screen.findByRole('button', { name: 'Add 2 Files' })).toBeInTheDocument()
-  },
-}
-export const AddFileSameName: Story = {
-  play: async () => {
-    await pick('roof-photo.jpg', 'roof-photo.jpg')
-    await userEvent.click(await screen.findByRole('button', { name: 'Add 2 Files' }))
-    await expect(await screen.findByText(/^Another file has this name/)).toBeInTheDocument()
+    await userEvent.upload(await screen.findByLabelText(/^Files/), [
+      new File(['sample'], 'utility-bill.pdf'),
+      new File(['sample'], 'roof.jpg'),
+    ])
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select utility-bill.pdf' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Apply to Utility' }))
+    await expect(await screen.findByText('Utility')).toBeInTheDocument()
   },
 }
 export const AddNote: Story = { args: { adding: 'note' } }
@@ -50,7 +42,7 @@ export const AddNoteEmpty: Story = {
   args: { adding: 'note' },
   play: async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add Note' }))
-    await expect(await screen.findByText('Write a note')).toBeInTheDocument()
+    await expect(await screen.findByText('Write the note first.')).toBeInTheDocument()
   },
 }
 export const AddContact: Story = { args: { adding: 'contact' } }

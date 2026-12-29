@@ -42,14 +42,14 @@ export function AccountAddDialog({
           {...common}
           onSubmit={async (files) => {
             await save.file(files)
-            onAdded(files.names.length > 1 ? `${files.names.length} files added.` : 'File added.')
+            onAdded(files.files.length > 1 ? `${files.files.length} files added.` : 'File added.')
           }}
         />
       )
     case 'note':
       return (
         <AddNoteDialog
-          {...common}
+          onClose={onClose}
           onSubmit={async (note) => {
             await save.note(note)
             onAdded('Note added.')

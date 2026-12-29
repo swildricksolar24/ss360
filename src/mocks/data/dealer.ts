@@ -776,6 +776,7 @@ export function accountDetail(
     name: ['utility-bill-october.pdf', 'roof-photos.zip', 'signed-agreement.pdf', 'site-survey.pdf'][i],
     date: daysAgo(age + 10 + i * 7),
     type: (['Utility', 'Other', 'Archive', 'Other'] as const)[i],
+    addedBy: account.accountRep,
   }))
   const notes: AccountNote[] = Array.from({ length: n(3) }, (_, i) => ({
     id: `N${i + 1}`,
@@ -830,13 +831,15 @@ export function accountDetail(
       modified: daysAgo(age + 20 + i),
     }
   })
+  // Someone who sent the customer here is often a customer too: another sample account.
+  const referrer = from.accounts[(from.accounts.indexOf(account) + 1) % from.accounts.length]
   const referrals: Referral[] = Array.from({ length: n(1) }, () => {
-    const name = `${firstNames[(Number(accountNumber.slice(1)) + 5) % firstNames.length]} Oakes`
+    const name = referrer.name
     return {
       id: 'R1',
       name,
       phone: '(480) 555-0177',
-      email: emailFor(name),
+      email: referrer.email ?? emailFor(name),
       relation: 'Friend',
       type: 'Homeowner',
       modified: daysAgo(age + 14),

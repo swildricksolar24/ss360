@@ -64,12 +64,18 @@ function asChanged<T extends { id: string }>(accountNumber: string, tab: keyof A
     return change ? [{ ...r, ...change }] : []
   })
 }
+/** Only whoever wrote a note can change or delete it. */
+function notTheirNote(accountNumber: string, tab: string, id: string) {
+  if (tab !== 'notes') return false
+  const notes = [...(accountDetail(accountNumber)?.notes ?? []), ...additionsTo(accountNumber).notes]
+  return notes.find((n) => n.id === id)?.createdBy !== author()
+}
 /** The tabs whose records can be changed or deleted, and what can be changed on each. */
 const editable: Partial<Record<keyof Additions, string[]>> = {
-  files: [],
-  notes: ['note', 'pinned'],
+  files: ['name'],
+  notes: ['note', 'pinned', 'popup'],
   contacts: ['name', 'email', 'phone', 'title'],
-  referrals: [],
+  referrals: ['name', 'phone', 'email', 'relation', 'type'],
 }
 const recordName: Record<keyof Additions, string> = {
   files: 'File',
@@ -424,18 +430,25 @@ export const dealerHandlers = [
   ),
   siteRequest('survey-requests', 'Site survey request sent'),
   siteRequest('survey-complete', 'Site survey marked complete'),
-  addition<NewFiles>('files', (accountNumber, { names, utility, siteNumber = null }, now) => {
-    for (const name of names)
-      add(accountNumber, 'files', { siteNumber, name, date: now, type: utility ? 'Utility' : 'Other' })
-    return names.length > 1 ? `${names.length} files added` : `File ${names[0]} added`
+  addition<NewFiles>('files', (accountNumber, { files, siteNumber = null }, now) => {
+    for (const { name, utility } of files)
+      add(accountNumber, 'files', {
+        siteNumber,
+        name,
+        date: now,
+        type: utility ? 'Utility' : 'Other',
+        addedBy: author(),
+      })
+    return files.length > 1 ? `${files.length} files added` : `File ${files[0].name} added`
   }),
-  addition<NewNote>('notes', (accountNumber, { note, pinned, notify, siteNumber = null }, now) => {
+  addition<NewNote>('notes', (accountNumber, { note, pinned, popup, notify, siteNumber = null }, now) => {
     add(accountNumber, 'notes', {
       siteNumber,
       type: 'General',
       proposalNumber: null,
       note,
       pinned,
+      popup,
       createdBy: author(),
       modifiedOn: now,
     })
@@ -455,6 +468,8 @@ export const dealerHandlers = [
     const tab = String(params.tab) as keyof Additions
     const fields = editable[tab]
     if (!account || !fields?.length) return new HttpResponse(null, { status: 404 })
+    if (notTheirNote(account.accountNumber, tab, String(params.id)))
+      return new HttpResponse(null, { status: 403 })
     const sent = (await request.json()) as Record<string, unknown>
     const change = Object.fromEntries(fields.filter((f) => f in sent).map((f) => [f, sent[f]]))
     const key = recordKey(account.accountNumber, tab, String(params.id))
@@ -482,6 +497,8 @@ export const dealerHandlers = [
     const account = findAccount(params.accountNumber)
     const tab = String(params.tab) as keyof Additions
     if (!account || !editable[tab]) return new HttpResponse(null, { status: 404 })
+    if (notTheirNote(account.accountNumber, tab, String(params.id)))
+      return new HttpResponse(null, { status: 403 })
     recordChanges.set(recordKey(account.accountNumber, tab, String(params.id)), null)
     addActivity(account, `${recordName[tab]} deleted`)
     return new HttpResponse(null, { status: 204 })

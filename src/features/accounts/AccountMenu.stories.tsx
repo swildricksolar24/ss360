@@ -8,7 +8,7 @@ import { accountMenuItems, accountSiteSwitch } from './useAccountMenu'
 
 const { accountNumber } = orders.find((o) => o.orderStatus === 'Attention Required')!
 const items = accountMenuItems(accountNumber, 'details', accountDetail(accountNumber))
-const site = accountSiteSwitch(accountNumber, 'details', accountDetail(accountNumber), null)
+const site = accountSiteSwitch(accountNumber, accountDetail(accountNumber), null)
 const single = accounts.find((a) => a.siteCount === 1)!.accountNumber
 
 /** The open account's menu. The page frame picks the form that fits the screen. */
@@ -39,7 +39,7 @@ export const Column: Story = {}
 export const OneSite: Story = {
   args: {
     items: accountMenuItems(single, 'details', accountDetail(single)),
-    site: accountSiteSwitch(single, 'details', accountDetail(single), null),
+    site: accountSiteSwitch(single, accountDetail(single), null),
     title: single,
   },
 }

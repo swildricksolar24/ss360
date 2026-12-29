@@ -41,8 +41,9 @@ describe('Delete Site', () => {
     // The account moves on to another site, and its Activity Log keeps a note of it for the whole account.
     expect(siteSwitch()).not.toHaveAccessibleName(new RegExp(free.siteNumber))
     expect(accountLink('Site List')).toHaveAccessibleName(`Site List (${theirs.length - 1})`)
+    await userEvent.click(accountLink('Activity Log'))
     expect(
-      await within(screen.getByRole('table', { name: 'Activity Log' })).findByText(
+      await within(await screen.findByRole('table', { name: 'Activity Log' })).findByText(
         `Site ${free.siteNumber} deleted`,
       ),
     ).toBeInTheDocument()

@@ -66,7 +66,7 @@ export const routes: RouteObject[] = [
             element: <SectionPage section={s.id}>{pages[s.id]}</SectionPage>,
           })),
           { path: 'accounts/:accountNumber/:tab?', element: <AccountPage /> },
-          { path: 'accounts/:accountNumber/activity-log', element: <ActivityLogPage /> },
+          { path: 'accounts/:accountNumber/activity', element: <ActivityLogPage /> },
           { path: 'accounts/:accountNumber/details/edit', element: <EditDetailsRedirect /> },
           { path: 'accounts/:accountNumber/proposals/new', element: <NewProposalPage /> },
           { path: 'accounts/:accountNumber/proposals/:proposalNumber', element: <SavedProposalPage /> },

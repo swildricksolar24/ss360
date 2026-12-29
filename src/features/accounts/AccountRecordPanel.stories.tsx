@@ -1,21 +1,21 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { accountDetail, accounts } from '../../mocks/data/dealer'
 import { withRouter } from '../../test/withRouter'
-import { ContactPanel, FilePanel } from './AccountRecordPanel'
+import { ContactWindow, ReferralWindow } from './PersonWindows'
 
-const { contacts, files } = accountDetail(accounts[0].accountNumber)!
+const { contacts, referrals, account } = accountDetail(accounts[0].accountNumber)!
 const actions = { change: async () => {}, remove: async () => {} }
 
 /**
- * A row of one of the account page's tables, opened at the side: everything kept about it, with what
- * can be done to it. Sample data is made up.
+ * A contact or referral from the account page's tables, in a window ready to change, with a way to
+ * their own account when they have one. Sample data is made up.
  */
 const meta = {
-  title: 'Pages/Dealer/Account/Record panel',
-  component: ContactPanel,
-  args: { record: contacts[0], onClose: () => {}, actions },
+  title: 'Pages/Dealer/Account/Contact and referral',
+  component: ContactWindow,
+  args: { record: contacts[0], accountNumber: account.accountNumber, onClose: () => {}, actions },
   decorators: [withRouter('/accounts')],
-} satisfies Meta<typeof ContactPanel>
+} satisfies Meta<typeof ContactWindow>
 
 export default meta
 type Story = StoryObj<typeof meta>
@@ -23,6 +23,13 @@ type Story = StoryObj<typeof meta>
 export const Contact: Story = {}
 /** Without actions, as a DRM sees it: nothing to change or delete. */
 export const ReadOnly: Story = { args: { actions: undefined } }
-export const File: Story = {
-  render: () => <FilePanel record={files[0]} onClose={() => {}} actions={actions} onDownload={() => {}} />,
+export const Referral: Story = {
+  render: () => (
+    <ReferralWindow
+      record={referrals[0]}
+      accountNumber={account.accountNumber}
+      onClose={() => {}}
+      actions={actions}
+    />
+  ),
 }

@@ -30,6 +30,7 @@ import { AccountSection } from './AccountSection'
 import type { RecordActions } from './AccountRecordPanel'
 import { ActionBarSlotProvider } from '../../components/form'
 import { AccountTable } from './AccountTables'
+import { NotePopups } from './NotePopups'
 import { EditAccountDialog } from './EditAccountDialog'
 import { AccountRequestsProvider } from './accountRequests'
 import { leadStatusHistory, siteDetail, siteNeedsYou } from './accountSites'
@@ -198,7 +199,7 @@ export function AccountView({
       ? 'address'
       : undefined
   const startAt =
-    record || tab === 'sites'
+    record || tab === 'sites' || tab === 'activity'
       ? undefined
       : hash || (startCard ? detailSectionAnchor(startCard) : tab === 'details' ? '' : tableAnchor(tab))
   // As the page appears rather than just after, so it can't undo a pick made in between.
@@ -364,6 +365,7 @@ export function AccountView({
                     onAdd={setAdding}
                     canAddReferral={!forDrm}
                     records={onRecord}
+                    sites={whole.sites}
                   />
                 </Box>
               ))}
@@ -489,6 +491,7 @@ export function AccountView({
           onClose={() => setRequesting(null)}
         />
       )}
+      <NotePopups accountNumber={account.accountNumber} notes={detail.notes} />
       {adding && (
         <AccountAddDialog
           adding={adding}

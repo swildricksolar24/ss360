@@ -21,7 +21,6 @@ import type { Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
-import { Link as RouterLink } from 'react-router'
 import { downloadCsv, toCsv, type CsvValue } from '../../lib/csv'
 import { downloadExcel, type ExcelFormat } from '../../lib/excel'
 import { formatNumber } from '../../lib/format'
@@ -105,11 +104,6 @@ export interface DataTableProps<T> {
    * place of paging. For tables that share a page with others.
    */
   preview?: number
-  /**
-   * With preview: where the whole table lives, on a page of its own. "View Full List" under the rows
-   * goes there, in place of "Show All".
-   */
-  fullListLink?: string
   /** Turn off for a table whose rows can't be picked: no checkbox column at all. */
   checkable?: boolean
   /** A checkbox at the top of the checkbox column that checks every row the search and filters show. */
@@ -277,7 +271,6 @@ export function DataTable<T>({
   fillHeight = false,
   rowOpensLink = false,
   preview,
-  fullListLink,
   checkable = true,
   selectAll = false,
   initialSort,
@@ -950,18 +943,7 @@ export function DataTable<T>({
             )}
           </>
         )}
-        {preview !== undefined && visible.length > preview && fullListLink && (
-          <Button
-            component={RouterLink}
-            to={fullListLink}
-            color="info"
-            size="small"
-            sx={{ ml: 'auto', mr: 1, my: 1 }}
-          >
-            View Full List
-          </Button>
-        )}
-        {preview !== undefined && visible.length > preview && !fullListLink && (
+        {preview !== undefined && visible.length > preview && (
           <Button
             color="info"
             size="small"
