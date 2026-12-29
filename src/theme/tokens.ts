@@ -187,6 +187,8 @@ export const textStyle = {
   /** Not in Round 12: the second line on the left menu's profile card (the person's role). */
   menuCardDetail: { fontSize: 12.5, fontWeight: 500, lineHeight: '16px' },
   button: { fontSize: 14.5, fontWeight: 500, lineHeight: 1.2 },
+  /** Not in Round 12: an item in an account's own menu, a little smaller so each name fits on one line. */
+  accountMenuItem: { fontSize: 13, fontWeight: 500, lineHeight: 1.2 },
 } as const
 
 /** Corners: cards and panels 10, buttons, inputs and menu items 8, chips round. */
@@ -225,6 +227,8 @@ export const size = {
   countBadgeSmall: 16,
   /** Not in Round 12: an icon button in the left menu's top and bottom rows, from House Cue. */
   menuIcon: 40,
+  /** Not in Round 12: the column at the right of an account's menu, for a count or a fill circle. */
+  menuMark: 24,
   /** Not in Round 12: a step's circle on a timeline (an order's phases), from House Cue. */
   timelineMarker: 24,
   /** Not in Round 12: the picture on the left menu's profile card. */
@@ -253,8 +257,8 @@ export const layout = {
   /** Round 12's 216px, widened for the profile card's name and role (docs/design-decisions.md, 2026-12-28). */
   sideNavWidth: 240,
   sideNavCollapsedWidth: 72,
-  /** Not in Round 12: an account's own menu, beside its page. */
-  accountMenuWidth: 200,
+  /** Not in Round 12: an account's own menu, beside its page. Wide enough for "Install Agreement" on one line. */
+  accountMenuWidth: 216,
   /** Not in Round 12: cards that sit side by side stack when they would be narrower than this. */
   pairedCardMinWidth: 400,
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */

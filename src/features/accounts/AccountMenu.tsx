@@ -86,7 +86,12 @@ export function AccountMenu({
   const link = (item: AccountMenuItem) => {
     const { id, label, icon: Icon, to, anchor, count, warning, fill } = item
     const lit = isCurrent(item)
-    const badge = count !== undefined && <CountBadge count={count} warning={Boolean(warning)} small={icons} />
+    // On the right, in one column: a table's count, or how filled in a Details card is.
+    const mark = fill ? (
+      <FillIcon fill={fill} size={icons ? 14 : undefined} />
+    ) : (
+      count !== undefined && <CountBadge count={count} warning={Boolean(warning)} small={icons} />
+    )
     // On the single page, a part of it is scrolled to rather than opened.
     const inPage = onePage && anchor
     const where = inPage
@@ -111,22 +116,28 @@ export function AccountMenu({
           sx={{
             ...navItemSx,
             minHeight: size.control,
-            ...(icons ? { justifyContent: 'center', position: 'relative' } : { gap: 1.25, px: 1.25 }),
-            // The fill circles keep their own colours.
-            ...(fill && { '& svg': {} }),
+            ...(icons
+              ? { justifyContent: 'center', position: 'relative' }
+              : { ...textStyle.accountMenuItem, gap: 1, px: 1 }),
           }}
         >
-          {fill ? <FillIcon fill={fill} /> : Icon && <Icon fontSize="small" />}
+          <Icon fontSize="small" />
           {icons ? (
             <Box component="span" sx={{ position: 'absolute', top: 2, right: 2, display: 'flex' }}>
-              {badge}
+              {mark}
             </Box>
           ) : (
             <>
               <Box component="span" sx={{ flexGrow: 1, minWidth: 0, whiteSpace: 'normal', py: 0.5 }}>
                 {label}
               </Box>
-              {badge}
+              {/* As wide as a circle, so circles and counts line up. */}
+              <Box
+                component="span"
+                sx={{ display: 'flex', justifyContent: 'center', minWidth: size.menuMark, flexShrink: 0 }}
+              >
+                {mark}
+              </Box>
             </>
           )}
         </Box>

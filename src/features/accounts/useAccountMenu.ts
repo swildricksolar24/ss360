@@ -1,5 +1,11 @@
 import type { SvgIconComponent } from '@mui/icons-material'
+import BoltOutlined from '@mui/icons-material/BoltOutlined'
+import DrawOutlined from '@mui/icons-material/DrawOutlined'
+import ElectricalServicesOutlined from '@mui/icons-material/ElectricalServicesOutlined'
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted'
+import HistoryEduOutlined from '@mui/icons-material/HistoryEduOutlined'
+import HolidayVillageOutlined from '@mui/icons-material/HolidayVillageOutlined'
+import HomeOutlined from '@mui/icons-material/HomeOutlined'
 import { useMatch, useSearchParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
 import { useProjectDetails } from '../../api/sites'
@@ -15,13 +21,28 @@ import {
   type AccountMenuSection,
   type AccountTab,
 } from './accountTabs'
-import { detailSectionAnchor, detailSections, sectionFill, type SectionFill } from './detailSections'
+import {
+  detailSectionAnchor,
+  detailSections,
+  sectionFill,
+  type DetailSectionId,
+  type SectionFill,
+} from './detailSections'
+
+/** The Details cards in the menu: shorter names than the cards' own titles, so they fit on one line. */
+const cardItems: Record<DetailSectionId, { label: string; icon: SvgIconComponent }> = {
+  address: { label: 'Site Address', icon: HomeOutlined },
+  utility: { label: 'Utility', icon: BoltOutlined },
+  service: { label: 'MSP Details', icon: ElectricalServicesOutlined },
+  hoa: { label: 'HOA Details', icon: HolidayVillageOutlined },
+  installationAgreement: { label: 'Install Agreement', icon: DrawOutlined },
+  utilityPacket: { label: 'Utility Packet', icon: HistoryEduOutlined },
+}
 
 export interface AccountMenuItem {
   id: string
   label: string
-  /** Left out for the Details cards, which show how filled in they are instead. */
-  icon?: SvgIconComponent
+  icon: SvgIconComponent
   /** Site: about the site on screen. Account: the whole account's. */
   section: AccountMenuSection
   /** Where it goes from another page: the single page at this part, or List. */
@@ -33,7 +54,7 @@ export interface AccountMenuItem {
    * site on screen), and List counts the sites.
    */
   count?: number
-  /** How filled in it is: the Details cards, contacts and referrals. Not there until loaded. */
+  /** How filled in it is: the Details cards. Not there until loaded. */
   fill?: SectionFill
   /** For the fill: "3 of 8". */
   fillNote?: string
@@ -111,11 +132,11 @@ export function accountMenuItems(
   const cards: AccountMenuItem[] =
     whole && !shown
       ? []
-      : detailSections.map(({ id, title }) => {
+      : detailSections.map(({ id }) => {
           const fill = details && shown ? sectionFill(id, details, shown) : undefined
           return {
             id,
-            label: title,
+            ...cardItems[id],
             section: 'site',
             to: `${accountPath(accountNumber, 'details', keep)}#${detailSectionAnchor(id)}`,
             anchor: detailSectionAnchor(id),
@@ -126,7 +147,6 @@ export function accountMenuItems(
         })
   const tables: AccountMenuItem[] = accountTableTabs.map(({ id, label, icon, section }) => {
     const count = detail?.[id].length
-    const peopleFill = section === 'account' && count !== undefined
     return {
       id,
       label,
@@ -135,7 +155,6 @@ export function accountMenuItems(
       to: accountPath(accountNumber, id, keep),
       anchor: tableAnchor(id),
       count,
-      fill: peopleFill ? (count ? 'full' : 'empty') : undefined,
       warning: id === 'orders' && needChanges ? 'needs changes' : undefined,
       current: record && id === tab,
     }

@@ -52,17 +52,22 @@ describe('Account menu', () => {
     expect(accountLink('Files')).toHaveAttribute('href', `/accounts/${single.accountNumber}/files`)
   })
 
-  it('shows how filled in each Details card is, and that there are contacts', async () => {
+  it('shows how filled in each Details card is, under short names, and counts the contacts', async () => {
     renderRoute(`/accounts/${several.accountNumber}/details?site=${second.siteNumber}`)
     await screen.findByRole('form', { name: 'Project Details' })
     expect(accountLink('Site Address')).toHaveAccessibleName(
       /^Site Address, (complete|partly filled, \d+ of \d+)$/,
     )
     expect(accountLink('HOA Details')).toHaveAccessibleName('HOA Details, not started')
+    // The menu's names are shorter than the cards' titles.
+    for (const name of ['MSP Details', 'Install Agreement', 'Utility Packet'])
+      expect(accountLink(name)).toHaveAccessibleName(new RegExp(`^${name}, `))
+    // Contacts and referrals are counted, with no circle.
     const contacts = accountDetail(several.accountNumber)!.contacts.length
-    expect(accountLink('Contacts')).toHaveAccessibleName(
-      `Contacts (${contacts}), ${contacts ? 'complete' : 'not started'}`,
-    )
+    expect(accountLink('Contacts')).toHaveAccessibleName(`Contacts (${contacts})`)
+    // Every item has an icon.
+    for (const link of within(menu()!).getAllByRole('link', { name: /^(?!Back to Accounts)/ }))
+      expect(link.querySelector('svg')).not.toBeNull()
   })
 
   it('shows only on the pages of an account', async () => {
