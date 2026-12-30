@@ -20,6 +20,7 @@ import { StatusChip } from '../../components/data'
 import { navIconButtonSx } from '../../layout/navItemSx'
 import { layout, radius, textStyle } from '../../theme'
 import { rememberSite, recentSites } from './recentSites'
+import { SiteLines } from './SiteCard'
 import type { AccountSiteSwitch } from './useAccountMenu'
 
 /** What the account page reads from the address's state to open the Add Site form. */
@@ -28,7 +29,6 @@ export const addSiteRequest = 'add-site'
 export const deleteSiteRequest = 'delete-site'
 
 const street = (address: string) => address.split(',')[0]
-const town = (address: string) => address.split(',').slice(1).join(',').trim()
 
 export interface SiteSwitchProps {
   site: AccountSiteSwitch
@@ -96,50 +96,7 @@ export function SiteSwitch({ site, icon = false }: SiteSwitchProps) {
               },
             }}
           >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
-              <Box
-                sx={{
-                  ...textStyle.label,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {street(shown.address)}
-              </Box>
-              <Box
-                sx={{
-                  ...textStyle.tiny,
-                  fontWeight: 400,
-                  color: 'text.secondary',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {town(shown.address)}
-              </Box>
-              <Box sx={{ ...textStyle.tiny, fontWeight: 400, color: 'text.secondary', mt: 0.25 }}>
-                Site #{' '}
-                <Box component="span" sx={{ color: 'text.primary', fontWeight: 600 }}>
-                  {shown.siteNumber}
-                </Box>
-              </Box>
-              {shown.siteName && (
-                <Box
-                  sx={{
-                    ...textStyle.tiny,
-                    fontWeight: 400,
-                    color: 'text.secondary',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {shown.siteName}
-                </Box>
-              )}
-            </Box>
+            <SiteLines site={shown} />
             <ExpandMore fontSize="small" sx={{ color: 'text.secondary', flexShrink: 0 }} />
           </ButtonBase>
         </Box>

@@ -20,11 +20,11 @@ const setup = {
  * the account page. Equipment, prices and estimates are made up.
  */
 const meta = {
-  title: 'Pages/Dealer/Account/Add Proposal',
+  title: 'Pages/Dealer/Account/New Proposal',
   component: NewProposalView,
   parameters: { layout: 'fullscreen' },
   args: {
-    customer: account.name,
+    account,
     site: sites[0],
     setup,
     backTo: '/',
@@ -57,7 +57,7 @@ export const Catalog: Story = {
 }
 export const Errors: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Change Type' }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Type: / }))
     await userEvent.click(await screen.findByRole('button', { name: 'Service' }))
     await screen.findByRole('radio', { name: /^Existing/ })
     await userEvent.click(screen.getByRole('button', { name: 'Add Array' }))
@@ -65,7 +65,7 @@ export const Errors: Story = {
     await expect(await screen.findByText('Enter how many panels')).toBeInTheDocument()
   },
 }
-/** Settings → System → "Hide All Equipment Costs from User" is on, so there is no switch for costs. */
+/** Settings → System → "Hide All Equipment Costs from User" is on. */
 export const CostsHidden: Story = {
   args: {
     setup: {
@@ -86,6 +86,8 @@ export const CostsHidden: Story = {
 export const SaveFailed: Story = {
   args: { onSave: () => Promise.reject(new Error('offline')) },
   play: async () => {
+    // Save shows once something is changed.
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Internal Note/ }), 'Call first')
     await userEvent.click(await screen.findByRole('button', { name: 'Save Proposal' }))
     await expect(await screen.findByText(/Couldn't save the proposal/)).toBeInTheDocument()
   },

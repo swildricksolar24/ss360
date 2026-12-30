@@ -4,19 +4,21 @@ import Dialog from '@mui/material/Dialog'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import IconButton from '@mui/material/IconButton'
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 
 export interface LargePictureProps {
   open: boolean
   title: string
-  url: string
+  url?: string
   /** What the picture shows. */
-  alt: string
+  alt?: string
+  /** In place of `url`, a drawing made on the page. */
+  children?: ReactNode
   onClose: () => void
 }
 
 /** A picture in a window of its own, as large as fits. */
-export function LargePicture({ open, title, url, alt, onClose }: LargePictureProps) {
+export function LargePicture({ open, title, url, alt, children, onClose }: LargePictureProps) {
   const titleId = useId()
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby={titleId} fullWidth maxWidth="xl">
@@ -29,7 +31,7 @@ export function LargePicture({ open, title, url, alt, onClose }: LargePicturePro
         </IconButton>
       </Box>
       <DialogContent>
-        <Box component="img" src={url} alt={alt} sx={{ display: 'block', width: '100%' }} />
+        {children ?? <Box component="img" src={url} alt={alt} sx={{ display: 'block', width: '100%' }} />}
       </DialogContent>
     </Dialog>
   )

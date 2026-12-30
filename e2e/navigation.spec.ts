@@ -504,7 +504,7 @@ test('a dealer can add a proposal', async ({ page }) => {
     .getByRole('button', { name: 'Add Proposal' })
     .click()
   await page.getByRole('dialog', { name: 'Add Proposal' }).getByRole('button', { name: 'Solar' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Add Proposal' })).toBeInViewport()
+  await expect(page.getByRole('heading', { level: 1, name: 'New Proposal' })).toBeInViewport()
   await page.getByRole('button', { name: 'Add Array' }).click()
   await page.getByRole('textbox', { name: /^Qty/ }).fill('20')
   await page.getByRole('combobox', { name: /^Install Type/ }).click()
@@ -519,7 +519,7 @@ test('a dealer can add a proposal', async ({ page }) => {
   await page.getByRole('button', { name: 'Save proposal' }).click()
   await expect(page).toHaveURL(/\/accounts\/C1000130\/proposals\/130-0030-03-01$/)
   await expect(page.getByText('Proposal 130-0030-03-01 saved.')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 1, name: '20 panel system' })).toBeInViewport()
+  await expect(page.getByRole('heading', { level: 1, name: '130-0030-03-01' })).toBeInViewport()
 
   // Then its plans, then the customer's pick.
   await page
@@ -569,7 +569,7 @@ test('a dealer can finish the checklist and submit an order', async ({ page }) =
   await page.goto('/accounts/C1000130/proposals?site=130-0030-02')
   await page.getByRole('table', { name: 'Proposals' }).getByRole('link', { name: '130-0030-02-01' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '18 panel system' })).toBeInViewport()
-  // The footer stays in sight, from the top of the page to the checklist.
+  // The top card stays in sight, from the top of the page to the checklist.
   const footer = page.getByRole('group', { name: 'Proposal actions' })
   const submit = footer.getByRole('button', { name: 'Submit Order' })
   await expect(submit).toBeInViewport({ ratio: 1 })
@@ -578,7 +578,7 @@ test('a dealer can finish the checklist and submit an order', async ({ page }) =
   await expect(answers).toHaveCount(7)
   for (const yes of await answers.all()) await yes.check()
   await expect(submit).toBeInViewport({ ratio: 1 })
-  await footer.getByRole('button', { name: 'Save Checklist' }).click()
+  await page.getByRole('button', { name: 'Save Checklist' }).click()
   await submit.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Submit Order' }).click()
   await expect(page.getByText('Order submitted.')).toBeVisible()

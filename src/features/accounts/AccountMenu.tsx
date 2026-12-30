@@ -7,6 +7,7 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useEffect, useRef, type MouseEvent } from 'react'
 import { Link as RouterLink } from 'react-router'
+import type { Site } from '../../api/types'
 import { CountBadge } from '../../components/data'
 import { navIconButtonSx, navItemSx } from '../../layout/navItemSx'
 import { sectionShortcut } from '../../layout/useMenuFocus'
@@ -14,6 +15,7 @@ import { layout, motion, radius, size, textStyle } from '../../theme'
 import { fillText } from './detailSections'
 import { FillIcon } from './FillIcon'
 import { goToSection, useSectionOnScreen } from './useSectionOnScreen'
+import { SiteCard } from './SiteCard'
 import { SiteSwitch } from './SiteSwitch'
 import type { AccountMenuItem, AccountSiteSwitch } from './useAccountMenu'
 
@@ -28,6 +30,8 @@ export interface AccountMenuProps {
   form: AccountMenuForm
   /** The site on screen and the way to switch or add one, at the top of the Site part. */
   site?: AccountSiteSwitch
+  /** For a proposal: the site it's for, in the same place, which can't be switched. */
+  fixedSite?: Site
   /** The account's single page is on screen: items scroll to their part of it and light up as it's read. */
   onePage?: boolean
   /** Whose menu it is. A proposal has one of its own, in place of its account's. */
@@ -83,6 +87,7 @@ export function AccountMenu({
   back = { to: '/accounts', label: 'Back to Accounts' },
   title,
   site,
+  fixedSite,
   onePage = false,
   collapsed = false,
   onToggle,
@@ -163,8 +168,9 @@ export function AccountMenu({
     )
   }
 
-  // A new proposal has no plans or order yet, so not their heading either.
-  const filled = sections.filter(({ id }) => (id === 'site' && site) || items.some((i) => i.section === id))
+  const filled = sections.filter(
+    ({ id }) => (id === 'site' && (site || fixedSite)) || items.some((i) => i.section === id),
+  )
   const list = filled.map(({ id, heading }, i) => (
     <Box
       key={id}
@@ -183,6 +189,7 @@ export function AccountMenu({
         </Box>
       )}
       {id === 'site' && site && <SiteSwitch site={site} icon={icons} />}
+      {id === 'site' && fixedSite && <SiteCard site={fixedSite} icon={icons} />}
       {items
         .filter((item) => item.section === id)
         .flatMap((item) =>

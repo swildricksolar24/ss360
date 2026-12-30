@@ -254,6 +254,8 @@ export const size = {
   quantity: 112,
   /** Not in Round 12: one solar panel in a proposal's drawing of its design. */
   solarPanel: 12,
+  /** Not in Round 12: the same, with the drawing in a window of its own. */
+  solarPanelLarge: 40,
 } as const
 
 export const layout = {

@@ -89,7 +89,7 @@ describe('Account menu', () => {
     expect(menu()).not.toBeInTheDocument()
     await router.navigate(`${page}/new?site=${proposal.siteNumber}`)
     // Loads four things first, which can take a while on a busy computer.
-    await screen.findByRole('heading', { level: 1, name: 'Add Proposal' }, { timeout: 5000 })
+    await screen.findByRole('heading', { level: 1, name: 'New Proposal' }, { timeout: 5000 })
     expect(menu()).not.toBeInTheDocument()
   })
 

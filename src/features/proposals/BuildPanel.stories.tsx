@@ -24,7 +24,7 @@ const meta = {
       usageKwh: 12000,
     },
     designStatus: 'Completed',
-    onDownloadDesign: fn(),
+    onDesignRequest: fn(),
     generate: { onGenerate: fn(), busy: false, note: 'Saves the proposal first.' },
   },
 } satisfies Meta<typeof BuildPanel>

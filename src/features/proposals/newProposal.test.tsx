@@ -24,7 +24,7 @@ const figure = (label: string) =>
   within(screen.getByLabelText('Proposal summary')).getByText(label).nextElementSibling
 async function open() {
   const view = renderRoute(form)
-  await screen.findByRole('heading', { level: 1, name: 'Add Proposal' })
+  await screen.findByRole('heading', { level: 1, name: 'New Proposal' })
   // The tests' window is narrow, so the build panel starts folded.
   await userEvent.click(button('Expand Your Build'))
   return view
@@ -33,6 +33,13 @@ async function fill(field: HTMLElement, value: string) {
   await userEvent.clear(field)
   await userEvent.click(field)
   await userEvent.paste(value)
+}
+async function name(text: string) {
+  await userEvent.click(button('Edit Proposal Name'))
+  const window_ = within(await screen.findByRole('dialog', { name: 'Proposal Name' }))
+  await fill(window_.getByRole('textbox', { name: /^Proposal Name/ }), text)
+  await userEvent.click(window_.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 }
 async function pick(field: RegExp, option: string) {
   await userEvent.click(list(field))
@@ -71,7 +78,7 @@ describe('Add Proposal', () => {
     await waitFor(() => expect(window_).not.toBeInTheDocument())
     await userEvent.click(inCard)
     await userEvent.click(await screen.findByRole('button', { name: 'Solar' }))
-    await screen.findByRole('heading', { level: 1, name: 'Add Proposal' })
+    await screen.findByRole('heading', { level: 1, name: 'New Proposal' })
     expect(router.state.location.search).toBe(`?site=${siteNumber}&type=solar`)
     const defaults = systemSettings.own.residential
     expect(list(/^Panel Manufacturer/)).toHaveTextContent(defaults.panelMaker)
@@ -86,24 +93,67 @@ describe('Add Proposal', () => {
 
   it('works out the totals as the form is filled in', async () => {
     await open()
-    expect(figure('Panels')).toHaveTextContent('0')
+    const summary = screen.getByLabelText('Proposal summary')
+    expect(
+      within(summary)
+        .getAllByRole('term')
+        .map((t) => t.textContent),
+    ).toEqual(['System size', 'Offset', 'Production', 'Usage'])
+    expect(figure('System size')).toHaveTextContent('--')
     await addArray('20')
-    expect(figure('Panels')).toHaveTextContent('20')
     expect(figure('System size')).toHaveTextContent('8.2 kW')
     await userEvent.click(button('Copy Array 1'))
     expect(screen.getByRole('group', { name: 'Array 2' })).toBeInTheDocument()
-    expect(figure('Panels')).toHaveTextContent('40')
+    expect(figure('System size')).toHaveTextContent('16.4 kW')
     await userEvent.click(button('Remove Array 2'))
-    expect(figure('Panels')).toHaveTextContent('20')
-    await userEvent.click(button('Hide Costs'))
-    expect(screen.queryByText('Equipment cost')).not.toBeInTheDocument()
-    expect(screen.queryByText(/Net cost/)).not.toBeInTheDocument()
+    expect(figure('System size')).toHaveTextContent('8.2 kW')
+  })
+
+  it('says whose it is and for which site, with how to reach them', async () => {
+    await open()
+    const facts = screen.getByLabelText('Proposal facts')
+    expect(
+      within(facts)
+        .getAllByRole('term')
+        .map((t) => t.textContent),
+    ).toEqual(['Type', 'Proposal Status', 'Customer', 'Rep', 'Utility', 'Last Modified'])
+    const menu = within(screen.getByRole('navigation', { name: 'Proposal' }))
+    expect(menu.getByRole('img', { name: new RegExp(`^Site: .*${siteNumber}`) })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Customer: Marlow Finch/ }))
+    const customer = within(await screen.findByRole('dialog', { name: 'Customer' }))
+    expect(customer.getByRole('link', { name: 'marlow.finch@example.com' })).toBeInTheDocument()
+    expect(customer.queryByText('Energy Consultant')).not.toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(await screen.findByRole('button', { name: /^Account Rep: / }))
+    expect(await screen.findByRole('dialog', { name: 'Account Rep' })).toBeInTheDocument()
+  })
+
+  it('has the Save bar only while something is changed, and Cancel puts it back', async () => {
+    await open()
+    expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
+    await fill(box(/^Internal Note/), 'Call before noon')
+    expect(button('Save Proposal')).toBeInTheDocument()
+    await userEvent.click(button('Cancel'))
+    expect(box(/^Internal Note/)).toHaveValue('')
+    expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
+  })
+
+  it('sends a design request and shows the design large from the build panel', async () => {
+    await open()
+    await userEvent.click(button('Design Request'))
+    const request = within(await screen.findByRole('dialog', { name: 'Design Request' }))
+    await userEvent.click(request.getByRole('button', { name: 'Submit Request' }))
+    expect(await screen.findByText(/^Design request sent for/)).toBeInTheDocument()
+    for (const tool of ['Set Location', 'Upload Design', 'Download Design'])
+      expect(button(tool)).toBeInTheDocument()
+    await userEvent.click(button('Expand Design'))
+    expect(await screen.findByRole('dialog', { name: 'Design' })).toBeInTheDocument()
   })
 
   it('says what is missing and goes to the first problem', async () => {
     const saved = watchSaves()
     await open()
-    await userEvent.click(button('Change Type'))
+    await userEvent.click(button('Type: Solar. Change it'))
     await userEvent.click(await screen.findByRole('button', { name: 'Service' }))
     await screen.findByRole('radio', { name: /^Existing/ })
     await userEvent.click(button('Add Array'))
@@ -144,7 +194,8 @@ describe('Add Proposal', () => {
   it('saves, then opens the proposal, and the account shows it with its note', async () => {
     const saved = watchSaves()
     const { router } = await open()
-    await fill(box(/^Proposal Name/), ' Roof and garage ')
+    await name(' Roof and garage ')
+    expect(screen.getByRole('heading', { level: 1, name: 'Roof and garage' })).toBeInTheDocument()
     await addArray('20')
     await pick(/^Rebate/, 'SAMPLE500 ($500.00)')
     await fill(box(/^Down Payment/), '1,500')
@@ -263,7 +314,7 @@ describe('Add Proposal', () => {
 
   it('starts with the type picked in the window', async () => {
     renderRoute(`${form}&type=service`)
-    await screen.findByRole('heading', { level: 1, name: 'Add Proposal' })
+    await screen.findByRole('heading', { level: 1, name: 'New Proposal' })
     expect(screen.getByRole('radio', { name: /^Existing/ })).toBeInTheDocument()
   })
 
@@ -307,10 +358,10 @@ describe('Add Proposal', () => {
       ),
     )
     await open()
-    await fill(box(/^Proposal Name/), 'Garage')
+    await name('Garage')
     await userEvent.click(button('Save Proposal'))
     expect(await screen.findByText(/Couldn't save the proposal/)).toBeInTheDocument()
-    await userEvent.click(button('Cancel'))
+    await userEvent.click(screen.getByRole('link', { name: 'Back to Account' }))
     expect(await screen.findByRole('dialog', { name: 'Save your changes?' })).toBeInTheDocument()
   })
 

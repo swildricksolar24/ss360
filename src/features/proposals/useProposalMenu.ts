@@ -1,7 +1,8 @@
 import { useMatch, useSearchParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
+import type { Site } from '../../api/types'
 import { accountPath } from '../../lib/paths'
-import { recordSite } from '../accounts/accountSites'
+import { recordSite, siteToOpen } from '../accounts/accountSites'
 import type { AccountMenuItem } from '../accounts/useAccountMenu'
 import {
   proposalAnchor,
@@ -21,6 +22,8 @@ export interface ProposalMenuData {
   title: string
   /** The account it's for, at its proposals. */
   back: { to: string; label: string }
+  /** The site it's for. Not there until the account has loaded. */
+  site?: Site
   onePage: boolean
 }
 
@@ -55,7 +58,9 @@ export function useProposalMenu(): ProposalMenuData | undefined {
   const state = useShownProposalMenu()
   if (!page) return undefined
   const isNew = proposalNumber === 'new'
-  const site = isNew ? params.get('site') : data && recordSite(data, proposalNumber)
+  const site = isNew
+    ? (params.get('site') ?? (data && siteToOpen(data)))
+    : data && recordSite(data, proposalNumber)
   return {
     items: proposalMenuItems(state ?? whileLoading),
     title: isNew ? 'New' : proposalNumber,
@@ -63,6 +68,7 @@ export function useProposalMenu(): ProposalMenuData | undefined {
       to: accountPath(accountNumber, 'proposals', data && data.sites.length > 1 && site ? site : undefined),
       label: 'Back to Account',
     },
+    site: data?.sites.find((s) => s.siteNumber === site),
     onePage: !state?.onPick,
   }
 }

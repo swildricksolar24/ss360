@@ -4,7 +4,6 @@ import ChecklistOutlined from '@mui/icons-material/ChecklistOutlined'
 import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined'
 import ElectricalServicesOutlined from '@mui/icons-material/ElectricalServicesOutlined'
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined'
-import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined'
 import SolarPowerOutlined from '@mui/icons-material/SolarPowerOutlined'
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined'
@@ -16,6 +15,8 @@ import type { SectionFill } from '../accounts/detailSections'
 
 /** The proposal menu's parts. */
 export const proposalMenuSections = [
+  // Has only the site it's for.
+  { id: 'site', heading: 'Site' },
   { id: 'build', heading: 'Build' },
   { id: 'terms', heading: 'Price and Terms' },
   { id: 'order', heading: 'Plans and Order' },
@@ -23,7 +24,6 @@ export const proposalMenuSections = [
 
 /** Everything a proposal's page has, in its order. All of it shows from the start, also what comes later. */
 export const proposalSections = [
-  { id: 'overview', label: 'Overview', icon: InfoOutlined, section: 'build' },
   { id: 'system', label: 'System', icon: SolarPowerOutlined, section: 'build' },
   { id: 'batteries', label: 'Battery', icon: BatteryChargingFullOutlined, section: 'build' },
   { id: 'adders', label: 'Adders', icon: ExtensionOutlined, section: 'build' },

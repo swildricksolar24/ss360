@@ -1,5 +1,9 @@
+import type { SvgIconComponent } from '@mui/icons-material'
 import CheckIcon from '@mui/icons-material/Check'
 import DownloadIcon from '@mui/icons-material/FileDownloadOutlined'
+import UploadIcon from '@mui/icons-material/FileUploadOutlined'
+import OpenInFull from '@mui/icons-material/OpenInFull'
+import PlaceOutlined from '@mui/icons-material/PlaceOutlined'
 import OpenInNew from '@mui/icons-material/OpenInNew'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -8,7 +12,7 @@ import Link from '@mui/material/Link'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useState, type ReactNode } from 'react'
-import { StatusChip } from '../../components/data'
+import { LargePicture, StatusChip, useNotYetBuilt } from '../../components/data'
 import { formatNumber } from '../../lib/format'
 import { designStudioUrl } from '../../lib/paths'
 import { navIconButtonSx } from '../../layout/navItemSx'
@@ -51,7 +55,10 @@ export interface BuildPanelProps {
   build: ProposalBuild
   /** e.g. "Completed". Left out before the proposal is saved, when there is no design yet. */
   designStatus?: string
-  onDownloadDesign?: () => void
+  /** Asks the design team for a design. Left out for people who can't. */
+  onDesignRequest?: () => void
+  /** Off once the proposal is settled: its design can still be seen and downloaded. */
+  canChange?: boolean
   /** Left out when plans can't be generated any more. */
   generate?: {
     onGenerate: () => void
@@ -67,16 +74,34 @@ export interface BuildPanelProps {
  * A proposal's right side panel: Design Studio, then the entire build as it stands, then Generate Plans.
  * It stays in view while the proposal scrolls. Each part's name goes to that part of the page.
  */
-export function BuildPanel({ build, designStatus, onDownloadDesign, generate }: BuildPanelProps) {
+export function BuildPanel({
+  build,
+  designStatus,
+  onDesignRequest,
+  canChange = true,
+  generate,
+}: BuildPanelProps) {
   const [open, toggle] = useOpen()
   const { usageKwh, productionKwh, arrays } = build
   const offset = usageKwh && productionKwh ? `${Math.round((productionKwh / usageKwh) * 100)}%` : '--'
   const figures: [string, string][] = [
     ['System size', build.kw ? `${formatNumber(build.kw)} kW` : '--'],
-    ['Panels', formatNumber(build.panels?.qty ?? 0)],
+    ['Offset', offset],
     ['Production', productionKwh ? `${formatNumber(productionKwh)} kWh` : '--'],
     ['Usage', usageKwh ? `${formatNumber(usageKwh)} kWh` : '--'],
-    ['Offset', offset],
+  ]
+  const [expanded, setExpanded] = useState(false)
+  const { show, notice } = useNotYetBuilt()
+  const panels = arrays.map((a) => a.qty)
+  const tools: [label: string, Icon: SvgIconComponent, onClick: () => void][] = [
+    ['Expand Design', OpenInFull, () => setExpanded(true)],
+    ...(canChange
+      ? ([
+          ['Set Location', PlaceOutlined, () => show('Set Location')],
+          ['Upload Design', UploadIcon, () => show('Upload Design')],
+        ] satisfies [string, SvgIconComponent, () => void][])
+      : []),
+    ['Download Design', DownloadIcon, () => show('Download Design')],
   ]
   const studio = { href: designStudioUrl, target: '_blank', rel: 'noopener' }
 
@@ -128,28 +153,55 @@ export function BuildPanel({ build, designStatus, onDownloadDesign, generate }: 
         )
       }
     >
-      <Box component="section" aria-label="Design Studio" sx={{ display: 'grid', gap: 1.5 }}>
-        <DesignDrawing arrays={arrays.map((a) => a.qty)} />
-        {designStatus && (
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <StatusChip label={designStatus} />
-            {onDownloadDesign && (
-              <Tooltip title="Download the design">
-                <IconButton size="small" aria-label="Download the design" onClick={onDownloadDesign}>
-                  <DownloadIcon fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Box>
-        )}
-        <Button
-          variant="outlined"
-          fullWidth
-          {...studio}
-          endIcon={<OpenInNew titleAccess="(opens in a new tab)" />}
+      <Box
+        component="section"
+        aria-label="Design Studio"
+        sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5 }}
+      >
+        <Box sx={{ position: 'relative', display: 'flex' }}>
+          <DesignDrawing arrays={panels} />
+          {designStatus && (
+            <Box sx={{ position: 'absolute', top: 8, left: 8, display: 'flex' }}>
+              <StatusChip label={designStatus} />
+            </Box>
+          )}
+        </Box>
+        <Box
+          sx={{
+            display: 'flex',
+            gap: 1,
+            flexWrap: 'wrap',
+            '& .MuiButton-root': { flex: '1 0 auto', minWidth: 0, px: 0.75, whiteSpace: 'nowrap' },
+            '& .MuiButton-endIcon': { ml: 0.5 },
+          }}
         >
-          Design Studio
-        </Button>
+          <Button
+            size="small"
+            variant="contained"
+            {...studio}
+            endIcon={<OpenInNew titleAccess="(opens in a new tab)" />}
+          >
+            Design Studio
+          </Button>
+          {onDesignRequest && (
+            <Button size="small" variant="outlined" onClick={onDesignRequest}>
+              Design Request
+            </Button>
+          )}
+        </Box>
+        <Box role="group" aria-label="Design image" sx={{ display: 'flex', justifyContent: 'space-around' }}>
+          {tools.map(([label, Icon, onClick]) => (
+            <Tooltip key={label} title={label}>
+              <IconButton aria-label={label} onClick={onClick} sx={navIconButtonSx}>
+                <Icon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          ))}
+        </Box>
+        <LargePicture open={expanded} title="Design" onClose={() => setExpanded(false)}>
+          <DesignDrawing arrays={panels} large />
+        </LargePicture>
+        {notice}
       </Box>
 
       <Box

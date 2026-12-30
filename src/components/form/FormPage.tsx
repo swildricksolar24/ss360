@@ -14,8 +14,8 @@ export interface FormPageProps {
   description?: ReactNode
   /** Usually <FormSection> cards. */
   children: ReactNode
-  /** Usually <FormActions>. It sticks to the bottom of the screen while the form scrolls. */
-  actions: ReactNode
+  /** Usually <FormActions>. It sticks to the bottom of the screen while the form scrolls. Left out while there's nothing to save. */
+  actions?: ReactNode
   /** Takes the page's whole width, for a page whose other cards do. */
   fullWidth?: boolean
   /** Called on submit. The browser's own validation is off; check fields in here. Then the first error gets focus. */
@@ -49,7 +49,11 @@ export function FormPage({
         goToFirstError(event.currentTarget)
       }}
       // Reaches the bottom of the page, where the action bar sits.
-      sx={{ display: 'flex', flexDirection: 'column', mb: 'calc(-1 * var(--page-pad-bottom, 0px))' }}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        mb: actions ? 'calc(-1 * var(--page-pad-bottom, 0px))' : undefined,
+      }}
     >
       <Box
         sx={{

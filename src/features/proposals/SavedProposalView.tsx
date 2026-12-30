@@ -2,7 +2,6 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import FormControlLabel from '@mui/material/FormControlLabel'
-import Link from '@mui/material/Link'
 import Snackbar from '@mui/material/Snackbar'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
@@ -89,7 +88,7 @@ export interface SavedProposalViewProps {
   account: Account
   site: Site
   actions: ProposalActions
-  /** The account rep's phone, for the footer. */
+  /** The account rep's phone, for an order's footer. */
   repPhone?: string
   /** The equipment and plans on offer, for the cards' options. Left out where nothing can be edited. */
   loadSetup?: () => Promise<ProposalSetup>
@@ -133,17 +132,18 @@ export function SavedProposalView({
   const [asking, setAsking] = useState<Asking | null>(null)
   const [generating, setGenerating] = useState(false)
   const [pickingPlan, setPickingPlan] = useState(false)
-  const [saving, setSaving] = useState(false)
   const [checklistState, setChecklistState] = useState<ChecklistState>({ dirty: false, saving: false })
   const checklistId = useId()
   const openRequest = useAccountRequests()
   const navigate = useNavigate()
   const { show, notice } = useNotYetBuilt()
-  const [hideCosts, setHideCosts] = useState(false)
+  const [costsHidden, setHideCosts] = useState(false)
   const [newLayout, setNewLayout] = useNewLayout()
   // The order page and the office's read-only view keep the classic layout.
   const workspace = newLayout && !asOrder && !readOnly
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(accepted ? 'order' : 'proposal')
+  // The switch is on an order's page and in the new layout, so only those hide costs.
+  const hideCosts = costsHidden && (workspace || asOrder || readOnly)
   // Hidden to start with, in case the customer is looking on.
   const [commissionShown, setCommissionShown] = useState(false)
 
@@ -161,16 +161,15 @@ export function SavedProposalView({
   const menu: ProposalMenuState = workspace
     ? {
         entries: [
-          { id: 'overview', label: 'Proposal' },
+          { id: 'system', label: 'Proposal' },
           { id: 'plans', count: plans.length },
           ...(accepted ? [{ id: 'documents' as const, label: 'Order' }] : []),
         ],
-        current: ({ proposal: 'overview', plans: 'plans', order: 'documents' } as const)[workspaceTab],
+        current: ({ proposal: 'system', plans: 'plans', order: 'documents' } as const)[workspaceTab],
         onPick: (id) => setWorkspaceTab(id === 'plans' ? 'plans' : id === 'documents' ? 'order' : 'proposal'),
       }
     : {
         entries: [
-          { id: 'overview' },
           { id: 'system', fill: saved.breakdown.arrays.length ? 'full' : 'empty' },
           ...itemLists.map((id) => ({ id, count: saved.breakdown[id].length })),
           { id: 'price' },
@@ -230,16 +229,6 @@ export function SavedProposalView({
           },
         }
       : undefined
-  /** Live's Save. Every change here is already saved, so this only dates the proposal again. */
-  async function saveAll() {
-    setSaving(true)
-    try {
-      await finish(actions.saveContent({ ...saved.content, note: '' }), 'Proposal saved.')
-    } catch {
-      setDone("Couldn't save the proposal. Check your connection and try again.")
-    }
-    setSaving(false)
-  }
   /** From a plan's own column: saves right away, and its figures follow. */
   async function pickPlan(letter: string, choice: PlanChoice) {
     setPickingPlan(true)
@@ -523,13 +512,14 @@ export function SavedProposalView({
           saved={checklist}
           locked={!withDealer}
           id={checklistId}
+          ownBar={ownPage}
           onState={setChecklistState}
           onSave={async (answers) => {
             try {
               await finish(actions.saveChecklist(answers), 'Checklist saved.')
             } catch (error) {
-              // Also said here, as the checklist can be out of sight.
-              setDone("Couldn't save the checklist. Check your connection and try again.")
+              // Also said here, as the checklist can be out of sight. The green bar says it itself.
+              if (!ownPage) setDone("Couldn't save the checklist. Check your connection and try again.")
               throw error
             }
           }}
@@ -538,6 +528,55 @@ export function SavedProposalView({
     </>
   )
 
+  // Small in the top card, as on the account page.
+  const buttonSize = ownPage ? 'small' : 'medium'
+  const actionButtons = (
+    <>
+      {office && proposal.status !== 'Canceled' && (
+        <Button size={buttonSize} variant="outlined" onClick={completeDesign}>
+          Design Complete
+        </Button>
+      )}
+      {open && openRequest && !office && (
+        <Button size={buttonSize} variant="outlined" onClick={() => openRequest('design')}>
+          Design Request
+        </Button>
+      )}
+      <ActionsMenu
+        label="More"
+        fullLabel="More actions"
+        size={buttonSize}
+        actions={[
+          ...(openRequest && proposal.status !== 'Canceled'
+            ? [
+                // Live's name for it once the button is gone.
+                ...((open && !office) || (office && !office.isDrm)
+                  ? []
+                  : [{ label: 'Design Request Support', onSelect: () => openRequest('design') }]),
+                { label: 'Request Site Survey', onSelect: () => openRequest('survey') },
+                ...(office && !office.isDrm
+                  ? [
+                      { label: 'Site Survey Complete', onSelect: () => openRequest('survey complete') },
+                      { label: 'Design Complete', onSelect: completeDesign },
+                    ]
+                  : []),
+              ]
+            : []),
+          comingSoon('Copy Proposal'),
+          ...(proposal.status === 'Canceled' || asOrder
+            ? []
+            : [{ label: 'Cancel Proposal', onSelect: () => setAsking({ what: 'cancel' }) }]),
+          office ? { label: 'View History', onSelect: office.onHistory } : comingSoon('View History'),
+          comingSoon('View Design Guidelines'),
+          comingSoon('View Financing Matrix'),
+          {
+            label: 'Back to Account',
+            onSelect: () => void navigate(accountPath(account.accountNumber, 'details', site.siteNumber)),
+          },
+        ]}
+      />
+    </>
+  )
   const costsButton = (
     <Button variant="outlined" onClick={() => setHideCosts(!hideCosts)}>
       {hideCosts ? 'Show Costs' : 'Hide Costs'}
@@ -552,7 +591,7 @@ export function SavedProposalView({
         flexDirection: 'column',
         gap: { xs: 2, lg: 3 },
         minWidth: 0,
-        mb: readOnly ? undefined : 'calc(-1 * var(--page-pad-bottom, 0px))',
+        mb: ownPage || readOnly ? undefined : 'calc(-1 * var(--page-pad-bottom, 0px))',
       }}
     >
       {asOrder && proposal.orderStatus ? (
@@ -560,37 +599,50 @@ export function SavedProposalView({
       ) : ownPage ? (
         <ProposalHeader
           title={proposal.proposalName}
-          status={proposal.status}
           onEditName={editing && (() => editing.onEdit('name'))}
-          detail={[account.name, site.address, account.phone, account.email].filter(Boolean).join(' · ')}
-          facts={[
-            ['Proposal #', number],
-            ['Type', proposal.type],
-            [
-              'Site #',
-              <Link
-                key="site"
-                component={RouterLink}
-                to={accountPath(account.accountNumber, 'details', site.siteNumber)}
-              >
-                {site.siteNumber}
-              </Link>,
-            ],
-            ['Utility', site.utility || '--'],
-            ['Updated', formatDate(proposal.lastModified)],
-          ]}
+          kind={saved.content.kind}
+          onEditType={
+            // On the form, where a Service proposal also says who it's for.
+            editing && !plans.length
+              ? () => void navigate(`${proposalPath(proposal)}/edit`, { state: { changeType: true } })
+              : undefined
+          }
+          typeNote={open ? "The type can't be changed once plans are generated." : undefined}
+          status={proposal.status}
+          account={account}
+          site={site}
+          lastModified={proposal.lastModified}
           actions={
             <>
               <FormControlLabel
                 control={<Switch checked={newLayout} onChange={(_, on) => setNewLayout(on)} />}
                 label="New layout"
               />
-              {costsButton}
+            </>
+          }
+          buttons={
+            <>
+              {withDealer && (
+                <Button
+                  size="small"
+                  variant="contained"
+                  disabled={!ready}
+                  onClick={() => setAsking({ what: 'submit' })}
+                >
+                  Submit Order
+                </Button>
+              )}
               {open && (
-                <Button variant="outlined" component={RouterLink} to={`${proposalPath(proposal)}/edit`}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  component={RouterLink}
+                  to={`${proposalPath(proposal)}/edit`}
+                >
                   Edit
                 </Button>
               )}
+              {actionButtons}
             </>
           }
         />
@@ -607,7 +659,8 @@ export function SavedProposalView({
         <BuildPanel
           build={buildFromSaved(saved, site)}
           designStatus={proposal.designStatus}
-          onDownloadDesign={() => show('Download Design')}
+          onDesignRequest={open && openRequest && !office ? () => openRequest('design') : undefined}
+          canChange={open}
           generate={
             open
               ? {
@@ -625,12 +678,8 @@ export function SavedProposalView({
         <Card
           component="section"
           aria-label="Next step"
-          id={ownPage ? proposalAnchor('overview') : undefined}
-          tabIndex={-1}
           sx={{
             p: { xs: 2, sm: 3 },
-            scrollMarginTop: belowHeader,
-            '&:focus': { outline: 'none' },
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
@@ -703,7 +752,7 @@ export function SavedProposalView({
       {accepted && !workspace && orderBlock}
       {!accepted && !workspace && ownPage && <OrderLater canceled={proposal.status === 'Canceled'} />}
 
-      {!readOnly && (
+      {asOrder && !readOnly && (
         <RecordFooter
           label="Proposal actions"
           factsLabel="This proposal"
@@ -714,55 +763,9 @@ export function SavedProposalView({
             ['Name', account.name],
             ['Status', proposal.status],
           ]}
-          backTo={accountPath(account.accountNumber, asOrder ? 'orders' : 'proposals', site.siteNumber)}
+          backTo={accountPath(account.accountNumber, 'orders', site.siteNumber)}
         >
-          {office && proposal.status !== 'Canceled' && (
-            <Button variant="outlined" onClick={completeDesign}>
-              Design Complete
-            </Button>
-          )}
-          {open && openRequest && !office && (
-            <Button variant="outlined" onClick={() => openRequest('design')}>
-              Design Request
-            </Button>
-          )}
-          <ActionsMenu
-            label="More"
-            fullLabel="More actions"
-            actions={[
-              ...(openRequest && proposal.status !== 'Canceled'
-                ? [
-                    // Live's name for it once the button is gone.
-                    ...((open && !office) || (office && !office.isDrm)
-                      ? []
-                      : [{ label: 'Design Request Support', onSelect: () => openRequest('design') }]),
-                    { label: 'Request Site Survey', onSelect: () => openRequest('survey') },
-                    ...(office && !office.isDrm
-                      ? [
-                          { label: 'Site Survey Complete', onSelect: () => openRequest('survey complete') },
-                          { label: 'Design Complete', onSelect: completeDesign },
-                        ]
-                      : []),
-                  ]
-                : []),
-              comingSoon('Copy Proposal'),
-              ...(proposal.status === 'Canceled' || asOrder
-                ? []
-                : [{ label: 'Cancel Proposal', onSelect: () => setAsking({ what: 'cancel' }) }]),
-              office ? { label: 'View History', onSelect: office.onHistory } : comingSoon('View History'),
-              comingSoon('View Design Guidelines'),
-              comingSoon('View Financing Matrix'),
-              {
-                label: 'Back to Account',
-                onSelect: () => void navigate(accountPath(account.accountNumber, 'details', site.siteNumber)),
-              },
-            ]}
-          />
-          {open && (
-            <Button variant="contained" loading={saving} onClick={() => void saveAll()}>
-              Save
-            </Button>
-          )}
+          {actionButtons}
           {accepted && (
             <>
               {/* Both stay off while the order is with the office. */}

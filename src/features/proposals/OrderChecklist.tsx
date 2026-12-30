@@ -7,8 +7,15 @@ import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Checklist, ProposalPlan } from '../../api/types'
-import { TextField, useFormSending, useUnsavedChanges } from '../../components/form'
+import {
+  FormActions,
+  TextField,
+  useActionBarSlot,
+  useFormSending,
+  useUnsavedChanges,
+} from '../../components/form'
 import { checklistGroups } from './checklistQuestions'
 import { ProposalSection } from './ProposalSection'
 
@@ -21,8 +28,10 @@ export interface OrderChecklistProps {
   /** The order is with the office, so the answers can only be read. */
   locked: boolean
   onSave: (checklist: Checklist) => Promise<unknown>
-  /** The form's id, for the Save Checklist button in the page's footer. */
+  /** The form's id, for the Save Checklist button in an order's footer. */
   id: string
+  /** Shows the account page's green Save bar while there are changes, for a page without a footer. */
+  ownBar?: boolean
   /** Tells the footer whether there is something to save, and when it's being saved. */
   onState: (state: ChecklistState) => void
 }
@@ -33,7 +42,15 @@ export interface ChecklistState {
 }
 
 /** What the dealer confirms before the order goes in. Can be saved half done; leaving with edits asks first. */
-export function OrderChecklist({ plan, saved, locked, onSave, id, onState }: OrderChecklistProps) {
+export function OrderChecklist({
+  plan,
+  saved,
+  locked,
+  onSave,
+  id,
+  ownBar = false,
+  onState,
+}: OrderChecklistProps) {
   const [answers, setAnswers] = useState(saved.answers)
   const [notes, setNotes] = useState(saved.notes)
   const { state, send, reset } = useFormSending()
@@ -54,6 +71,25 @@ export function OrderChecklist({ plan, saved, locked, onSave, id, onState }: Ord
     return done
   }
   const unsaved = useUnsavedChanges({ dirty, saving, save, form: root })
+
+  const slot = useActionBarSlot()
+  const bar = ownBar && (dirty || state !== 'ready') && (
+    <FormActions
+      tone="changes"
+      formId={id}
+      primaryLabel={state === 'failed' ? 'Try Again' : 'Save Checklist'}
+      busy={saving}
+      error={
+        state === 'failed' ? "Couldn't save the checklist. Check your connection and try again." : undefined
+      }
+      cancelLabel="Cancel"
+      onCancel={() => {
+        setAnswers(saved.answers)
+        setNotes(saved.notes)
+        reset()
+      }}
+    />
+  )
 
   return (
     <>
@@ -117,11 +153,12 @@ export function OrderChecklist({ plan, saved, locked, onSave, id, onState }: Ord
             helperText={`${notes.length} of ${maxNotes} characters`}
             slotProps={{ htmlInput: { maxLength: maxNotes } }}
           />
-          {state === 'failed' && (
+          {state === 'failed' && !ownBar && (
             <Alert severity="error">Couldn't save the checklist. Check your connection and try again.</Alert>
           )}
         </ProposalSection>
       </Box>
+      {bar && (slot ? createPortal(bar, slot) : bar)}
       {unsaved.dialog}
     </>
   )

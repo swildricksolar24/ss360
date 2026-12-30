@@ -365,11 +365,8 @@ export function withContent(record: ProposalRecord, sent: NewProposal): Proposal
     proposal: {
       ...record.proposal,
       ...columns,
-      proposalName:
-        content.proposalName ||
-        (columns.panelQty
-          ? `${columns.panelQty} panel system`
-          : `Proposal ${record.proposal.proposalNumber}`),
+      // Without a name it goes by its number.
+      proposalName: content.proposalName || record.proposal.proposalNumber,
       type: types[content.kind],
       status: 'Draft',
       lastModified: new Date().toISOString(),

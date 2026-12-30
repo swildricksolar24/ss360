@@ -52,7 +52,7 @@ function useCrumbs() {
     return [
       list,
       { label: record, to: pathname.replace(/\/new$/, search) },
-      { label: 'Add Proposal', to: undefined },
+      { label: 'New Proposal', to: undefined },
     ]
   return [list, { label: record, to: undefined }]
 }

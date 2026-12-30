@@ -30,7 +30,12 @@ export function AppShell() {
   const items = menu?.items
   const accountNumber = useMatch('/accounts/:accountNumber/*')?.params.accountNumber
   const own = proposalMenu
-    ? ({ name: 'Proposal', sections: proposalMenuSections, back: proposalMenu.back } as const)
+    ? ({
+        name: 'Proposal',
+        sections: proposalMenuSections,
+        back: proposalMenu.back,
+        fixedSite: proposalMenu.site,
+      } as const)
     : {}
   const focus = useMenuFocus()
   const column = Boolean(items) && !smallScreen

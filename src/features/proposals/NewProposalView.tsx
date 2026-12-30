@@ -1,14 +1,23 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Snackbar from '@mui/material/Snackbar'
 import Typography from '@mui/material/Typography'
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
-import type { NewProposal, Proposal, ProposalPart, SavedProposal, Site, WarrantyType } from '../../api/types'
+import { Link as RouterLink, useNavigate } from 'react-router'
+import type {
+  Account,
+  NewDesignRequest,
+  NewProposal,
+  Proposal,
+  ProposalPart,
+  SavedProposal,
+  Site,
+  WarrantyType,
+} from '../../api/types'
 import { ConfirmDialog, useNotYetBuilt } from '../../components/data'
 import {
   CheckboxGroup,
-  ConditionalField,
   FieldGrid,
   FormActions,
   FormPage,
@@ -19,6 +28,7 @@ import {
   useUnsavedChanges,
 } from '../../components/form'
 import { proposalPath } from '../../lib/paths'
+import { DesignRequestDialog } from '../requests/DesignRequestDialog'
 import { proposalParts } from '../settings/proposalParts'
 import { goToFirstError } from '../../components/form/firstError'
 import { CatalogDialog } from './CatalogDialog'
@@ -45,7 +55,8 @@ import { OrderLater, PlansLater } from './LaterSections'
 import { PowerOutput } from './PowerOutput'
 import { buildFromForm, hasEquipment } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
-import { proposalKinds, type ProposalKind } from './proposalKinds'
+import { ProposalNameDialog } from './ProposalNameDialog'
+import type { ProposalKind } from './proposalKinds'
 import { proposalAnchor, useShowInProposalMenu } from './proposalMenu'
 import { ProposalSection } from './ProposalSection'
 import { ProposalTypeDialog } from './ProposalTypeDialog'
@@ -57,17 +68,21 @@ const customers = [
 ]
 
 export interface NewProposalViewProps {
-  customer: string
+  account: Account
   site: Site
   setup: ProposalSetup
   /** The type picked for a new proposal. */
   startKind?: ProposalKind
   /** The proposal being changed. Left out for a new one. */
   editing?: SavedProposal
-  /** Where Cancel goes. Save opens the proposal's page. */
+  /** The proposal being changed, or the account. Save opens the proposal's page. */
   backTo: string
   /** Saves the proposal and returns it. The page stays open with an error if this fails. */
   onSave: (proposal: NewProposal) => Promise<Proposal>
+  /** Asks for a design for the site. Left out for people who can't. */
+  onDesignRequest?: (request: NewDesignRequest) => Promise<void>
+  /** Opens with the window that changes the type, from the saved proposal's page. */
+  startOnType?: boolean
   /** Generates a saved proposal's plans. */
   onGenerate: (proposalNumber: string) => Promise<unknown>
 }
@@ -78,13 +93,15 @@ export interface NewProposalViewProps {
  * as it stands, with Design Studio and Generate Plans. Nothing changes until Save or Generate Plans. Leaving with unsaved edits asks first.
  */
 export function NewProposalView({
-  customer,
+  account,
   site,
   setup,
   startKind = 'solar',
   editing,
   backTo,
   onSave,
+  onDesignRequest,
+  startOnType = false,
   onGenerate,
 }: NewProposalViewProps) {
   const { catalog, system, dealer, details } = setup
@@ -101,13 +118,16 @@ export function NewProposalView({
   const [form, setForm] = useState(start)
   const [tried, setTried] = useState(false)
   const [picking, setPicking] = useState<ItemList | null>(null)
-  const [costsHidden, setCostsHidden] = useState(false)
   const [commissionShown, setCommissionShown] = useState(false)
   const [checkingPanel, setCheckingPanel] = useState(false)
-  const [pickingType, setPickingType] = useState(false)
+  const typeLocked = Boolean(editing?.plans.length)
+  const [pickingType, setPickingType] = useState(startOnType && !typeLocked)
+  const [naming, setNaming] = useState(false)
+  const [requesting, setRequesting] = useState(false)
+  const [requested, setRequested] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const { state: sending, send } = useFormSending()
+  const { state: sending, send, reset } = useFormSending()
   const { show, notice } = useNotYetBuilt()
   const navigate = useNavigate()
   const root = useRef<HTMLDivElement>(null)
@@ -123,8 +143,7 @@ export function NewProposalView({
   const set = (update: Partial<ProposalForm>) => setForm((f) => ({ ...f, ...update }))
   const errors = tried ? proposalErrors(form, catalog) : {}
   const { totals, inverter, backfeed, recommendation } = proposalFigures(form, setup, site)
-  // Settings → System can hide costs for good. Otherwise it's a switch on this page.
-  const hideCosts = defaults.hideCosts || costsHidden
+  const { hideCosts } = defaults
 
   /** Checks and saves. Answers whether it was saved. */
   async function save() {
@@ -167,12 +186,16 @@ export function NewProposalView({
     }
   }
 
-  const type = proposalKinds.find((k) => k.value === form.kind)!
-  const typeLocked = Boolean(editing?.plans.length)
+  /** Puts everything back the way it was, like Cancel on the account page. */
+  function cancel() {
+    setForm(start)
+    setTried(false)
+    reset()
+  }
+
   const build = buildFromForm(form, totals, inverter, catalog, site)
   useShowInProposalMenu({
     entries: [
-      { id: 'overview' },
       { id: 'system', fill: totals.panels ? 'full' : 'empty' },
       ...itemLists.map((id) => ({ id, count: build.items[id].length })),
       { id: 'price' },
@@ -200,26 +223,31 @@ export function NewProposalView({
       sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0, flexGrow: 1 }}
     >
       <ProposalHeader
-        title={editing ? 'Edit Proposal' : 'Add Proposal'}
-        status={editing?.proposal.status}
-        detail={`${customer} · ${site.type} · ${site.address}`}
-        facts={[
-          ['Proposal #', editing?.proposal.proposalNumber ?? 'Not saved yet'],
-          ['Type', type.label],
-          ['Site #', site.siteNumber],
-          ['Utility', site.utility || '--'],
-        ]}
+        title={form.proposalName || editing?.proposal.proposalNumber || 'New Proposal'}
+        onEditName={() => setNaming(true)}
+        kind={form.kind}
+        onEditType={typeLocked ? undefined : () => setPickingType(true)}
+        typeNote="The type can't be changed once plans are generated."
+        status={editing?.proposal.status ?? 'Not Saved'}
+        account={account}
+        site={site}
+        lastModified={editing?.proposal.lastModified}
         actions={
-          !defaults.hideCosts && (
-            <Button variant="outlined" onClick={() => setCostsHidden(!costsHidden)}>
-              {costsHidden ? 'Show Costs' : 'Hide Costs'}
-            </Button>
-          )
+          <Button
+            variant="outlined"
+            component={RouterLink}
+            to={backTo}
+            // A new one's menu has the way back, except on a phone.
+            sx={{ display: editing ? undefined : { md: 'none' } }}
+          >
+            {editing ? 'Back to Proposal' : 'Back to Account'}
+          </Button>
         }
       />
       <BuildPanel
         build={build}
         designStatus={editing?.proposal.designStatus}
+        onDesignRequest={onDesignRequest && (() => setRequesting(true))}
         generate={{
           onGenerate: () => (typeLocked ? setConfirming(true) : void generate()),
           busy: generating,
@@ -230,20 +258,24 @@ export function NewProposalView({
       <FormPage
         fullWidth
         showTitle={false}
-        title={editing ? 'Edit Proposal' : 'Add Proposal'}
+        title={editing ? 'Edit Proposal' : 'New Proposal'}
         onSubmit={() => void submit()}
         actions={
-          <FormActions
-            primaryLabel={sending === 'failed' ? 'Try Again' : 'Save Proposal'}
-            busy={sending === 'sending' || generating}
-            error={
-              sending === 'failed'
-                ? "Couldn't save the proposal. Check your connection and try again."
-                : undefined
-            }
-            cancelLabel="Cancel"
-            onCancel={() => void navigate(backTo)}
-          />
+          // As on the account page: only once something is changed.
+          (dirty || generating || sending !== 'ready') && (
+            <FormActions
+              tone="changes"
+              primaryLabel={sending === 'failed' ? 'Try Again' : editing ? 'Save Changes' : 'Save Proposal'}
+              busy={sending === 'sending' || generating}
+              error={
+                sending === 'failed'
+                  ? "Couldn't save the proposal. Check your connection and try again."
+                  : undefined
+              }
+              cancelLabel="Cancel"
+              onCancel={cancel}
+            />
+          )
         }
       >
         {editing && editing.plans.length > 0 && (
@@ -252,35 +284,8 @@ export function NewProposalView({
             match. Generate them again after.
           </Alert>
         )}
-        <ProposalSection part="overview" title="Overview">
-          <FieldGrid columns={2}>
-            <TextField
-              label="Proposal Name"
-              span="full"
-              value={form.proposalName}
-              onChange={(event) => set({ proposalName: event.target.value })}
-              slotProps={{ htmlInput: { maxLength: proposalLimits.proposalName } }}
-            />
-          </FieldGrid>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
-            <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
-              <Typography variant="subtitle2" component="p">
-                Proposal Type
-              </Typography>
-              <Typography>{type.label}</Typography>
-              <Typography variant="body2" color="textSecondary">
-                {typeLocked
-                  ? "The type can't be changed once plans are generated."
-                  : 'You can change this until you generate plans.'}
-              </Typography>
-            </Box>
-            {!typeLocked && (
-              <Button variant="outlined" onClick={() => setPickingType(true)}>
-                Change Type
-              </Button>
-            )}
-          </Box>
-          <ConditionalField value={form.kind} showWhen="service">
+        {form.kind === 'service' && (
+          <ProposalSection title="Service">
             <RadioCards
               label="Who is the service for?"
               name="customer"
@@ -290,8 +295,8 @@ export function NewProposalView({
               onChange={(value) => set({ customer: value as ProposalForm['customer'] })}
               error={errors.customer}
             />
-          </ConditionalField>
-        </ProposalSection>
+          </ProposalSection>
+        )}
 
         <SystemSection
           form={form}
@@ -414,6 +419,34 @@ export function NewProposalView({
           onClose={() => setCheckingPanel(false)}
         />
       )}
+      {naming && (
+        <ProposalNameDialog
+          name={form.proposalName}
+          onSave={(proposalName) => {
+            set({ proposalName })
+            setNaming(false)
+          }}
+          onClose={() => setNaming(false)}
+        />
+      )}
+      {requesting && onDesignRequest && (
+        <DesignRequestDialog
+          customer={account.name}
+          site={site}
+          onSubmit={async (request) => {
+            await onDesignRequest(request)
+            setRequesting(false)
+            setRequested(true)
+          }}
+          onClose={() => setRequesting(false)}
+        />
+      )}
+      <Snackbar
+        open={requested}
+        autoHideDuration={4000}
+        onClose={() => setRequested(false)}
+        message={`Design request sent for ${site.address.split(',')[0]}.`}
+      />
       {pickingType && (
         <ProposalTypeDialog
           title="Change Type"

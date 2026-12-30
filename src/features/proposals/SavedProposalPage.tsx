@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { Navigate, useParams } from 'react-router'
+import { Navigate, useLocation, useParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
 import { useProposalActions, useProposalSetup, useSavedProposal } from '../../api/proposals'
-import { useRepPhone } from '../../api/users'
+import { useSendDesignRequest } from '../../api/requests'
 import type { Account, SavedProposal, Site } from '../../api/types'
 import { QueryState } from '../../components/data'
 import { accountPath, proposalPath } from '../../lib/paths'
@@ -60,7 +60,6 @@ function Load({ Page }: { Page: (loaded: Loaded) => ReactNode }) {
 }
 
 function Read({ account, site, saved }: Loaded) {
-  const repPhone = useRepPhone(saved.proposal.accountRep)
   const actions = useProposalActions(saved.proposal.proposalNumber)
   const setup = useProposalSetup(account.accountNumber, site.siteNumber, isOpen(saved.proposal))
   const role = useRole()
@@ -72,7 +71,6 @@ function Read({ account, site, saved }: Loaded) {
         account={account}
         site={site}
         actions={actions}
-        repPhone={repPhone}
         office={
           role === 'Dealer'
             ? undefined
@@ -93,6 +91,9 @@ function Read({ account, site, saved }: Loaded) {
 function Edit({ account, site, saved }: Loaded) {
   const { saveContent, generatePlans } = useProposalActions(saved.proposal.proposalNumber)
   const page = proposalPath(saved.proposal)
+  const designRequest = useSendDesignRequest(account.accountNumber)
+  const role = useRole()
+  const { state } = useLocation()
   const setup = useProposalSetup(account.accountNumber, site.siteNumber)
   // Accepted and canceled proposals can't change.
   if (!isOpen(saved.proposal)) return <Navigate to={page} replace />
@@ -100,12 +101,14 @@ function Edit({ account, site, saved }: Loaded) {
     <QueryState query={setup} label="the proposal form">
       {(loaded) => (
         <NewProposalView
-          customer={account.name}
+          account={account}
           site={site}
           setup={loaded}
           editing={saved}
           backTo={page}
           onSave={async (content) => (await saveContent(content)).proposal}
+          startOnType={(state as { changeType?: boolean } | null)?.changeType}
+          onDesignRequest={role === 'Dealer' ? designRequest.mutateAsync : undefined}
           onGenerate={generatePlans}
         />
       )}

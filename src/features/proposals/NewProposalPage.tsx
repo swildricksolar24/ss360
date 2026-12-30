@@ -1,9 +1,11 @@
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
 import { useAddProposal, useGeneratePlans, useProposalSetup } from '../../api/proposals'
+import { useSendDesignRequest } from '../../api/requests'
 import type { AccountDetail, Site } from '../../api/types'
 import { QueryState } from '../../components/data'
 import { accountPath } from '../../lib/paths'
+import { useRole } from '../auth/signedInUser'
 import { siteToOpen } from '../accounts/accountSites'
 import { NewProposalView } from './NewProposalView'
 import { kindNamed } from './proposalKinds'
@@ -30,12 +32,14 @@ export function NewProposalPage() {
 function SiteProposal({ account: { account, sites }, site }: { account: AccountDetail; site: Site }) {
   const add = useAddProposal(account.accountNumber, site.siteNumber)
   const generate = useGeneratePlans()
+  const designRequest = useSendDesignRequest(account.accountNumber)
+  const role = useRole()
   const [params] = useSearchParams()
   return (
     <QueryState query={useProposalSetup(account.accountNumber, site.siteNumber)} label="the proposal form">
       {(setup) => (
         <NewProposalView
-          customer={account.name}
+          account={account}
           site={site}
           setup={setup}
           startKind={kindNamed(params.get('type'))?.value}
@@ -45,6 +49,7 @@ function SiteProposal({ account: { account, sites }, site }: { account: AccountD
             sites.length > 1 ? site.siteNumber : undefined,
           )}
           onSave={add.mutateAsync}
+          onDesignRequest={role === 'Dealer' ? designRequest.mutateAsync : undefined}
           onGenerate={generate.mutateAsync}
         />
       )}
