@@ -104,7 +104,7 @@ export const AcceptFailed: Story = {
 /** The fields are always open. The green bar shows once something is changed. */
 export const Changed: Story = {
   play: async () => {
-    await userEvent.type(await screen.findByRole('textbox', { name: /^Internal Note/ }), 'Call before noon')
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'STF Buyout' }))
     await expect(await screen.findByRole('button', { name: 'Save Changes' })).toBeInTheDocument()
   },
 }

@@ -3,13 +3,11 @@ import RemoveIcon from '@mui/icons-material/Remove'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
-import Typography from '@mui/material/Typography'
 import { useId, useState, type ReactNode } from 'react'
 import type { ProposalItem, ProposalPart, ProposalWarranty, SavedProposal, Site } from '../../api/types'
 import { InfoTip, PageTabs, PlainTable, SectionTitle, type PlainColumn } from '../../components/data'
 import { visuallyHiddenSx } from '../../components/form/fieldLayout'
 import { formatCurrency, formatNumber } from '../../lib/format'
-import { layout } from '../../theme'
 import { accountCardPadding } from '../accounts/accountCard'
 import { belowHeader } from '../accounts/stickyHeader'
 import { FactGrid } from '../orders/FactGrid'
@@ -36,8 +34,10 @@ export interface ProposalDetailsProps {
   saved: SavedProposal
   site: Site
   hideCosts: boolean
-  commissionShown: boolean
-  onShowCommission: (shown: boolean) => void
+  /** The site's notes. Left out inside an order, whose account has them. */
+  notes?: ReactNode
+  /** Shows the commission with the price, once asked. Left out where Your Build opens it. */
+  commission?: { shown: boolean; onShow: (shown: boolean) => void }
 }
 
 /** Opens a window for one part. `addedOnly` lists only the items already on the proposal. */
@@ -46,7 +46,7 @@ export interface ProposalEditing {
 }
 
 /** What was filled in on the proposal form, in the live portal's cards and order, to read. */
-export function ProposalDetails({ saved, site, hideCosts, ...commission }: ProposalDetailsProps) {
+export function ProposalDetails({ saved, site, hideCosts, notes, commission }: ProposalDetailsProps) {
   const { content, breakdown, equipment } = saved
   const { arrays } = breakdown
   const money = (n: number | null) => (hideCosts ? hidden : formatCurrency(n))
@@ -124,33 +124,12 @@ export function ProposalDetails({ saved, site, hideCosts, ...commission }: Propo
         </ProposalSection>
       ))}
 
-      <Box
-        sx={{
-          display: 'grid',
-          gap: { xs: 2, lg: 3 },
-          // About live's shares: the price has more tabs.
-          gridTemplateColumns: {
-            xs: 'minmax(0, 1fr)',
-            [`@${layout.proposalThreeColumns}`]: 'minmax(0, 3fr) minmax(0, 2fr)',
-          },
-        }}
-      >
-        <PriceCard saved={saved} money={money} {...commission} />
-        <WarrantyCard saved={saved} money={money} />
-      </Box>
-
+      <WarrantyCard saved={saved} money={money} />
       <ProposalSection part="display" title="Display in Proposal">
         <ShownList parts={content.show} />
       </ProposalSection>
-
-      <ProposalSection part="notes" title="Notes" description="Internal. The customer doesn't see them.">
-        <Typography
-          color={content.note ? undefined : 'textSecondary'}
-          sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}
-        >
-          {content.note || 'No notes.'}
-        </Typography>
-      </ProposalSection>
+      <PriceCard saved={saved} money={money} commission={commission} />
+      {notes}
     </>
   )
 }
@@ -239,10 +218,9 @@ interface CardProps {
 function PriceCard({
   saved: { content, breakdown },
   money,
-  commissionShown,
-  onShowCommission,
-}: CardProps & Pick<ProposalDetailsProps, 'commissionShown' | 'onShowCommission'>) {
-  const secret = (n: number | null) => (commissionShown ? money(n) : hidden)
+  commission,
+}: CardProps & Pick<ProposalDetailsProps, 'commission'>) {
+  const secret = (n: number | null) => (commission?.shown ? money(n) : hidden)
   const amounts = (label: string, rows: [name: string, amount: number][], empty = 'None.') => (
     <PlainTable
       label={label}
@@ -262,44 +240,57 @@ function PriceCard({
       part="price"
       label="Price"
       tabs={[
-        {
-          value: 'commission',
-          label: 'Commission',
-          content: (
-            <Box sx={{ display: 'grid', gap: 2, justifyItems: 'start' }}>
-              <Box sx={{ width: '100%', minWidth: 0 }}>
-                <PlainTable
-                  label="Commission"
-                  rows={
-                    [
-                      ['Base Cost', money(breakdown.baseCost), 'Per Watt', secret(content.commissionPerWatt)],
-                      [
-                        'Extra Cost',
-                        money(sum(breakdown.fees, (f) => f.amount)),
-                        'Lump Sum',
-                        secret(content.commissionLumpSum),
-                      ],
-                      ['Base PPW', money(breakdown.basePpw)],
-                      // Has the commission in it.
-                      ['System PPW', secret(breakdown.systemPpw)],
-                    ] as string[][]
-                  }
-                  getRowId={([name]) => name}
-                  emptyText="None."
-                  columns={[
-                    { label: 'Description', render: (r) => r[0] },
-                    { label: 'Amount', align: 'right', render: (r) => r[1] },
-                    { label: 'Commission', render: (r) => r[2] },
-                    { label: 'Amount', align: 'right', render: (r) => r[3] },
-                  ]}
-                />
-              </Box>
-              <Button size="small" variant="outlined" onClick={() => onShowCommission(!commissionShown)}>
-                {commissionShown ? 'Hide Commission' : 'Show Commission'}
-              </Button>
-            </Box>
-          ),
-        },
+        ...(commission
+          ? [
+              {
+                value: 'commission' as const,
+                label: 'Commission',
+                content: (
+                  <Box sx={{ display: 'grid', gap: 2, justifyItems: 'start' }}>
+                    <Box sx={{ width: '100%', minWidth: 0 }}>
+                      <PlainTable
+                        label="Commission"
+                        rows={
+                          [
+                            [
+                              'Base Cost',
+                              money(breakdown.baseCost),
+                              'Per Watt',
+                              secret(content.commissionPerWatt),
+                            ],
+                            [
+                              'Extra Cost',
+                              money(sum(breakdown.fees, (f) => f.amount)),
+                              'Lump Sum',
+                              secret(content.commissionLumpSum),
+                            ],
+                            ['Base PPW', money(breakdown.basePpw)],
+                            // Has the commission in it.
+                            ['System PPW', secret(breakdown.systemPpw)],
+                          ] as string[][]
+                        }
+                        getRowId={([name]) => name}
+                        emptyText="None."
+                        columns={[
+                          { label: 'Description', render: (r) => r[0] },
+                          { label: 'Amount', align: 'right', render: (r) => r[1] },
+                          { label: 'Commission', render: (r) => r[2] },
+                          { label: 'Amount', align: 'right', render: (r) => r[3] },
+                        ]}
+                      />
+                    </Box>
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      onClick={() => commission.onShow(!commission.shown)}
+                    >
+                      {commission.shown ? 'Hide Commission' : 'Show Commission'}
+                    </Button>
+                  </Box>
+                ),
+              },
+            ]
+          : []),
         {
           value: 'allowances',
           label: 'Allowances',
@@ -405,7 +396,7 @@ function WarrantyCard({ saved: { breakdown }, money }: CardProps) {
           label: 'Net Cost',
           align: 'right',
           render: (w) => money(w.cost),
-          total: rows.some((w) => w.cost === null) ? '--' : money(sum(rows, (w) => w.cost ?? 0)),
+          total: money(sum(rows, (w) => w.cost)),
         },
       ]}
     />

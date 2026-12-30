@@ -77,11 +77,8 @@ describe('Saved proposal', () => {
     expect(within(table).getAllByRole('columnheader')).toHaveLength(4)
     const commission = within(table).getByRole('row', { name: /^Commission/ })
     expect(commission).toHaveTextContent('*****')
-    // One switch for the whole page.
     await userEvent.click(card('Plans').getByRole('button', { name: 'Show Commission' }))
     expect(commission).toHaveTextContent('$1,500.00')
-    // The fields for it show too.
-    expect(card('Price').getByRole('textbox', { name: /^Commission Lump Sum/ })).toBeInTheDocument()
     // Plan D is bought outright.
     expect(within(table).getByRole('row', { name: /^Amount Financed/ })).toHaveTextContent(/--$/)
   })
@@ -96,13 +93,14 @@ describe('Saved proposal', () => {
       'Battery',
       'Adders',
       'Main Service',
-      'Price',
       'Warranty',
       'Display in Proposal',
-      'Notes',
+      'Price',
+      'Internal Notes',
     ]
     const { unmount } = await open(created)
-    expect(names()).toEqual(['Next step', ...cards, 'Plans', 'Documents and order', 'Order Checklist'])
+    expect(names()).toEqual(['Next step', ...cards, 'Plans'])
+    expect(screen.queryByRole('link', { name: 'Order Checklist' })).not.toBeInTheDocument()
     unmount()
     await open(accepted)
     expect(names()).toEqual([
@@ -130,8 +128,16 @@ describe('Saved proposal', () => {
     const { equipment } = await savedNow(accepted)
     await openBuild()
     for (const { name } of equipment) expect(build().getByText(name)).toBeInTheDocument()
-    expect(build().getByText('Equipment Cost')).toBeInTheDocument()
-    await userEvent.click(build().getByRole('button', { name: 'Hide Costs' }))
+    expect(build().getByText('Base Cost')).toBeInTheDocument()
+    // Its commission is only to read now.
+    await userEvent.click(build().getByRole('button', { name: 'Commission' }))
+    const commission = within(await screen.findByRole('dialog', { name: 'Commission' }))
+    expect(commission.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(commission.getByText('Base Cost')).toBeInTheDocument()
+    await userEvent.click(commission.getByRole('switch', { name: /^Show costs/ }))
+    expect(commission.queryByText('Base Cost')).not.toBeInTheDocument()
+    await userEvent.click(commission.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(build().queryByText(/\$/)).not.toBeInTheDocument()
     expect(build().getByRole('link', { name: /Design Studio/ })).toHaveAttribute('target', '_blank')
     // Its plans are settled.
@@ -366,7 +372,37 @@ describe("The cards' options", () => {
     expect((await savedNow(created)).proposal).toMatchObject({ status: 'Created', panelQty: 30 })
   })
 
-  it("keeps the plans when only the name, notes, picture or what's shown change", async () => {
+  it("has the account page's notes, saved on their own, to pin, change and delete", async () => {
+    await open(created)
+    const notes = () => within(screen.getByRole('region', { name: 'Internal Notes' }))
+    await userEvent.click(notes().getByRole('button', { name: 'Add Note' }))
+    const add = await window_('Add Note')
+    await userEvent.type(add.getByRole('textbox', { name: /^Note/ }), 'Ask about the gate')
+    await userEvent.click(add.getByRole('checkbox', { name: /^Pin it/ }))
+    await userEvent.click(add.getByRole('button', { name: 'Add Note' }))
+    await closed()
+    const added = await notes().findByRole('button', { name: 'Ask about the gate' })
+    const row = within(added.closest('tr')!)
+    expect(row.getByText('Pinned')).toBeInTheDocument()
+    expect(row.getByRole('link', { name: created.proposalNumber })).toBeInTheDocument()
+    // Nothing on the proposal itself is waiting to be saved.
+    expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
+
+    await userEvent.click(added)
+    const change = await window_('Proposal Note')
+    await userEvent.type(change.getByRole('textbox', { name: /^Note/ }), ' code')
+    await userEvent.click(change.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(change.getByRole('button', { name: 'Done' })).toBeEnabled())
+    await userEvent.click(change.getByRole('button', { name: 'Done' }))
+    await closed()
+    await userEvent.click(await notes().findByRole('button', { name: 'Ask about the gate code' }))
+    await userEvent.click((await window_('Proposal Note')).getByRole('button', { name: 'Delete' }))
+    await userEvent.click((await window_('Delete this note?')).getByRole('button', { name: 'Delete Note' }))
+    await closed()
+    await waitFor(() => expect(notes().queryByText('Ask about the gate code')).not.toBeInTheDocument())
+  })
+
+  it("keeps the plans when only the name, picture or what's shown change", async () => {
     await open(created)
     await userEvent.click(button('Edit Proposal Name'))
     const name = await window_('Proposal Name')
@@ -385,16 +421,10 @@ describe("The cards' options", () => {
     )
     expect(await build().findByRole('img', { name: 'Uploaded design' })).toBeInTheDocument()
 
-    for (const text of ['First note', 'Second note']) {
-      await userEvent.type(card('Notes').getByRole('textbox', { name: /^Internal Note/ }), text)
-      await userEvent.click(button('Save Changes'))
-      await waitFor(() =>
-        expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument(),
-      )
-    }
-    expect(card('Notes').getByText(/First note\s+Second note/)).toBeInTheDocument()
+    await userEvent.click(button('Save Changes'))
+    await waitFor(() => expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument())
     const { content, plans: kept } = await savedNow(created)
-    expect(content).toMatchObject({ note: 'First note\n\nSecond note', proposalName: 'With a new name' })
+    expect(content).toMatchObject({ proposalName: 'With a new name' })
     expect(content.show).toContain('stfBuyout')
     expect(content.designImage).toMatch(/^data:image\/png/)
     expect(kept).toHaveLength(4)
@@ -489,10 +519,7 @@ describe('The rules', () => {
   }
 
   it('reads a saved proposal back the way it was written', () => {
-    expect(proposalFromForm(formFromProposal(content), content.inverterModel)).toEqual({
-      ...content,
-      note: '',
-    })
+    expect(proposalFromForm(formFromProposal(content), content.inverterModel)).toEqual(content)
   })
 
   it('lists only plans that were picked in Settings', () => {
@@ -556,6 +583,19 @@ describe('The new layout', () => {
     await openNew(created)
     await userEvent.click(screen.getByRole('button', { name: /^(Edit|Add) Battery$/ }))
     expect(await screen.findByRole('dialog', { name: 'Battery' })).toBeInTheDocument()
+  })
+
+  it('changes the commission in its own window', async () => {
+    await openNew(created)
+    await userEvent.click(button('Edit Commission'))
+    const window_ = within(await screen.findByRole('dialog', { name: 'Commission' }))
+    const lumpSum = window_.getByRole('textbox', { name: /^Lump Sum/ })
+    expect(lumpSum).toHaveValue('1500')
+    await userEvent.clear(lumpSum)
+    await userEvent.type(lumpSum, '1700')
+    await userEvent.click(window_.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect((await savedNow(created)).content.commissionLumpSum).toBe(1700)
   })
 
   it('keeps commission hidden until asked, and hides every cost on Hide Cost', async () => {

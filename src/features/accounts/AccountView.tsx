@@ -331,6 +331,8 @@ export function AccountView({
                     siteLabel={several ? siteAddress : undefined}
                     onAdd={setAdding}
                     onAddProposal={() => setRequesting('proposal')}
+                    // The office and the DRM don't send design requests.
+                    onDesignRequest={forOffice || forDrm ? undefined : () => setRequesting('design')}
                     canAddReferral={!forDrm}
                     records={onRecord}
                     sites={whole.sites}

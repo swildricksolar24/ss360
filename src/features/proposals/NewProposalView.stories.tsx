@@ -47,7 +47,9 @@ export const WithPanels: Story = {
     // The build is a card in the page here, and folded on small screens.
     const expand = screen.queryByRole('button', { name: 'Expand Your Build' })
     if (expand) await userEvent.click(expand)
-    await expect(within(screen.getByLabelText('Proposal summary')).getByText('8.2 kW')).toBeInTheDocument()
+    await expect(
+      within(screen.getByLabelText('Panels + Inverters in this build')).getByText('8.2 kW'),
+    ).toBeInTheDocument()
   },
 }
 /** Ticking items and how many of each. */
@@ -114,6 +116,25 @@ export const Errors: Story = {
     await expect(await screen.findByText('Enter how many panels')).toBeInTheDocument()
   },
 }
+/** Anything but the standard warranty asks for how many years. */
+export const ExtendedWarranty: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('combobox', { name: /^Type of Roof Penetration/ }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Extended' }))
+    await expect(
+      await screen.findByRole('combobox', { name: /^Years of Roof Penetration/ }),
+    ).toHaveTextContent('10 years')
+  },
+}
+/** What changes the price, each added with its own button. */
+export const Priced: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Allowance' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add Down Payment' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add Rebate' }))
+    await expect(await screen.findByRole('table', { name: 'Price' })).toBeInTheDocument()
+  },
+}
 /** Settings → System → "Hide All Equipment Costs from User" is on. */
 export const CostsHidden: Story = {
   args: {
@@ -136,7 +157,8 @@ export const SaveFailed: Story = {
   args: { onSave: () => Promise.reject(new Error('offline')) },
   play: async () => {
     // Save shows once something is changed.
-    await userEvent.type(await screen.findByRole('textbox', { name: /^Internal Note/ }), 'Call first')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Down Payment' }))
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Amount of Down Payment' }), '900')
     await userEvent.click(await screen.findByRole('button', { name: 'Save Proposal' }))
     await expect(await screen.findByText(/Couldn't save the proposal/)).toBeInTheDocument()
   },

@@ -10,21 +10,15 @@ import type {
   NewDesignRequest,
   NewProposal,
   Proposal,
-  ProposalPart,
   SavedProposal,
   Site,
-  WarrantyType,
   NewSurveyRequest,
 } from '../../api/types'
 import { ActionsMenu, ConfirmDialog, useNotYetBuilt } from '../../components/data'
 import {
-  CheckboxGroup,
-  FieldGrid,
   FormActions,
   FormPage,
   RadioCards,
-  SelectField,
-  TextField,
   UnsavedChangesDialog,
   useActionBarSlot,
   useFormSending,
@@ -33,21 +27,19 @@ import {
 import { proposalPath } from '../../lib/paths'
 import { DesignRequestDialog } from '../requests/DesignRequestDialog'
 import { SurveyRequestDialog } from '../requests/SurveyRequestDialog'
-import { proposalParts } from '../settings/proposalParts'
 import { goToFirstError } from '../../components/form/firstError'
+import { DisplayCards } from './DisplayCards'
 import { CatalogDialog } from './CatalogDialog'
+import { CommissionDialog } from './CommissionDialog'
 import { ItemsSection } from './ItemsSection'
 import {
   formFromProposal,
   itemLists,
   proposalErrors,
   proposalFromForm,
-  proposalLimits,
   sameForm,
   samePrices,
   startingForm,
-  warrantyTypes,
-  warrantyYears,
   type ItemList,
   type ProposalForm,
 } from './newProposal'
@@ -55,8 +47,7 @@ import { PriceSection } from './PriceSection'
 import { proposalFigures, type ProposalSetup } from './proposalFigures'
 import { BackfeedDialog } from './BackfeedDialog'
 import { BuildPanel } from './BuildPanel'
-import { EquipmentWarrantyFields } from './EquipmentWarrantyFields'
-import { OrderLater, PlansLater } from './LaterSections'
+import { PlansLater } from './LaterSections'
 import { PowerOutputButton } from './PowerOutput'
 import { buildFromForm, hasEquipment } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
@@ -67,6 +58,7 @@ import { ProposalSection } from './ProposalSection'
 import { ProposalTypeDialog } from './ProposalTypeDialog'
 import { SystemSection } from './SystemSection'
 import { useCostsShown } from './useCostsShown'
+import { WarrantyList } from './WarrantyList'
 
 const customers = [
   { value: 'existing', label: 'Existing Solar Topps Customer' },
@@ -90,9 +82,6 @@ export interface SavedOnForm {
   nextStep: ReactNode
   /** In place of the note that there are none yet. */
   plans: ReactNode
-  /** One switch for the prices and the plans. */
-  commissionShown: boolean
-  onShowCommission: (shown: boolean) => void
   /** One switch for the page and its build panel. */
   costsShown: boolean
   onShowCosts: (shown: boolean) => void
@@ -110,6 +99,8 @@ export interface NewProposalViewProps {
   page?: SavedOnForm
   /** The account, for a new one. */
   backTo?: string
+  /** The site's notes, which are saved on their own. */
+  notes?: ReactNode
   /** Saves the proposal and returns it. A new one's own page opens then. Stays with an error if this fails. */
   onSave: (proposal: NewProposal) => Promise<Proposal>
   /** Asks for a design for a new one's site. Left out for people who can't. */
@@ -133,6 +124,7 @@ export function NewProposalView({
   startKind = 'solar',
   page,
   backTo,
+  notes,
   onSave,
   onDesignRequest,
   onSurveyRequest,
@@ -153,9 +145,9 @@ export function NewProposalView({
   const [form, setForm] = useState(start)
   const [tried, setTried] = useState(false)
   const [picking, setPicking] = useState<ItemList | null>(null)
-  const [shownHere, setShownHere] = useState(false)
-  const commissionShown = page?.commissionShown ?? shownHere
-  const setCommissionShown = page?.onShowCommission ?? setShownHere
+  const [settingCommission, setSettingCommission] = useState(false)
+  /** Starts the price section afresh, without rows that were added and left empty. */
+  const [priceRound, setPriceRound] = useState(0)
   const [checkingPanel, setCheckingPanel] = useState(false)
   const typeLocked = Boolean(editing?.plans.length)
   const [pickingType, setPickingType] = useState(false)
@@ -190,6 +182,7 @@ export function NewProposalView({
   const { totals, inverter, backfeed, recommendation } = proposalFigures(form, setup, site)
   const [costsHere, setCostsHere] = useCostsShown()
   const costsShown = page?.costsShown ?? costsHere
+  const setCostsShown = page?.onShowCosts ?? setCostsHere
   // The dealer's own setting hides them for good.
   const hideCosts = defaults.hideCosts || !costsShown
 
@@ -197,16 +190,13 @@ export function NewProposalView({
   async function save() {
     const found = proposalErrors(form, catalog)
     setTried(true)
-    // A problem can't be fixed while it's out of sight.
-    if (found.perWatt || found.lumpSum) setCommissionShown(true)
     if (Object.keys(found).length) return false
     const done = await send(async () => {
       saved.current = await onSave(proposalFromForm(form, inverter))
     })
     if (done && page) {
-      // It stays open, now with nothing to save. The note was added to the ones before it.
-      setStart({ ...form, note: '' })
-      setForm((now) => ({ ...now, note: now.note === form.note ? '' : now.note }))
+      // It stays open, now with nothing to save.
+      setStart(form)
       setTried(false)
       reset()
     }
@@ -251,6 +241,7 @@ export function NewProposalView({
   /** Puts everything back the way it was, like Cancel on the account page. */
   function cancel() {
     setForm(start)
+    setPriceRound((n) => n + 1)
     setTried(false)
     reset()
   }
@@ -270,13 +261,11 @@ export function NewProposalView({
     entries: [
       { id: 'system', fill: totals.panels ? 'full' : 'empty' },
       ...itemLists.map((id) => ({ id, count: build.items[id].length })),
-      { id: 'price' },
       { id: 'warranty' },
       { id: 'display' },
-      { id: 'notes' },
+      { id: 'price' },
+      ...(notes ? [{ id: 'notes' as const }] : []),
       { id: 'plans', count: editing?.plans.length ?? 0 },
-      { id: 'documents' },
-      { id: 'checklist' },
     ],
   })
 
@@ -299,6 +288,7 @@ export function NewProposalView({
         ...(onSurveyRequest
           ? [{ label: 'Request Site Survey', onSelect: () => setRequesting('survey' as const) }]
           : []),
+        { label: 'Request Price Adjustment', onSelect: () => show('Request Price Adjustment') },
         onceSaved('Copy Proposal'),
         onceSaved('Cancel Proposal'),
         onceSaved('View History'),
@@ -311,15 +301,6 @@ export function NewProposalView({
     />
   )
 
-  const warranty = (label: string, field: 'roofWarranty' | 'workmanshipWarranty', years: number) => (
-    <SelectField
-      label={label}
-      options={warrantyTypes}
-      value={form[field]}
-      onChange={(value) => set({ [field]: value as WarrantyType })}
-      helperText={`${years} years`}
-    />
-  )
   // As on the account page: only once something is changed.
   const bar = (dirty || sending !== 'ready' || (generating && isNew)) && (
     <FormActions
@@ -363,9 +344,8 @@ export function NewProposalView({
           onLocation: (designLocation) => set({ designLocation }),
         }}
         onDesignRequest={page ? page.onDesignRequest : onDesignRequest && (() => setRequesting('design'))}
-        costs={
-          defaults.hideCosts ? undefined : { shown: costsShown, onShow: page?.onShowCosts ?? setCostsHere }
-        }
+        costsShown={!hideCosts}
+        onCommission={() => setSettingCommission(true)}
         generate={{
           onGenerate: askToGenerate,
           busy: generating,
@@ -441,67 +421,31 @@ export function NewProposalView({
           />
         ))}
 
+        <ProposalSection part="warranty" title="Warranty">
+          <WarrantyList
+            warranties={totals.warranties}
+            kw={totals.kw}
+            form={form}
+            onChange={set}
+            hideCosts={hideCosts}
+          />
+        </ProposalSection>
+
+        <ProposalSection part="display" title="Display in Proposal">
+          <DisplayCards value={form.show} onChange={(show) => set({ show })} />
+        </ProposalSection>
+
         <PriceSection
+          key={priceRound}
           form={form}
           onChange={set}
           errors={errors}
           catalog={catalog}
           totals={totals}
           hideCosts={hideCosts}
-          commissionShown={commissionShown}
-          onShowCommission={setCommissionShown}
-          onPriceAdjustment={() => show('Request Price Adjustment')}
         />
 
-        <ProposalSection part="warranty" title="Warranty">
-          <Typography variant="h3">Equipment Warranty</Typography>
-          <EquipmentWarrantyFields form={form} onChange={set} catalog={catalog} />
-          <Typography variant="h3">Installer Warranty</Typography>
-          <FieldGrid>
-            {warranty('Roof Penetration', 'roofWarranty', warrantyYears.roof)}
-            {warranty('Workmanship', 'workmanshipWarranty', warrantyYears.workmanship)}
-            <SelectField
-              label="Racking"
-              options={warrantyTypes.slice(0, 1)}
-              value="Standard"
-              onChange={() => {}}
-              disabled
-              helperText={`${warrantyYears.racking} years`}
-            />
-          </FieldGrid>
-        </ProposalSection>
-
-        <ProposalSection part="display" title="Display in Proposal">
-          <CheckboxGroup
-            label="What the customer sees"
-            options={proposalParts.map((p) => ({ value: p.id, label: p.label }))}
-            value={form.show}
-            onChange={(parts) => set({ show: parts as ProposalPart[] })}
-            helperText="Starts from your choices in Settings."
-          />
-        </ProposalSection>
-
-        <ProposalSection part="notes" title="Notes">
-          {editing?.content.note && (
-            <Typography sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-              {editing.content.note}
-            </Typography>
-          )}
-          <TextField
-            label="Internal Note"
-            required={false}
-            multiline
-            minRows={3}
-            value={form.note}
-            onChange={(event) => set({ note: event.target.value })}
-            helperText={
-              editing?.content.note
-                ? "The customer doesn't see this. It's added to the notes above."
-                : "The customer doesn't see this."
-            }
-            slotProps={{ htmlInput: { maxLength: proposalLimits.note } }}
-          />
-        </ProposalSection>
+        {notes}
 
         {page?.plans ?? (
           <PlansLater>
@@ -509,7 +453,6 @@ export function NewProposalView({
             compare the ways to pay, with a company and plan of your choice in each.
           </PlansLater>
         )}
-        <OrderLater />
       </FormPage>
       {barSlot && bar && createPortal(bar, barSlot)}
       {/* Outside the form: a form inside another would send both. */}
@@ -524,6 +467,18 @@ export function NewProposalView({
             setPicking(null)
           }}
           onClose={() => setPicking(null)}
+        />
+      )}
+      {settingCommission && (
+        <CommissionDialog
+          value={form}
+          totals={totals}
+          costs={defaults.hideCosts ? undefined : { shown: costsShown, onShow: setCostsShown }}
+          onSave={(commission) => {
+            set(commission)
+            setSettingCommission(false)
+          }}
+          onClose={() => setSettingCommission(false)}
         />
       )}
       {checkingPanel && (

@@ -1,7 +1,7 @@
 import { useTheme } from '@mui/material/styles'
 import type { DesignLocation, PanelOrientation } from '../../api/types'
 import { downloadFile } from '../../lib/download'
-import { size } from '../../theme'
+import { layout, size } from '../../theme'
 
 /** How many panels an array has, and which way they're turned. */
 export interface DrawnArray {
@@ -29,6 +29,41 @@ export interface Design {
 
 /** How many panels wide an array is drawn: up to three rows deep, as on a roof. */
 export const arrayColumns = (qty: number) => Math.ceil(qty / Math.min(3, Math.ceil(qty / 4)))
+
+/** The gaps between panels and between arrays, and the room in the build panel's picture. */
+const drawing = {
+  gap: 2,
+  between: 20,
+  width: layout.buildPanelWidth - 84,
+  height: layout.chatPictureHeight - 32,
+}
+
+/** How big to draw a panel for every array to fit in the build panel's picture: its short side. */
+export function shortSideToFit(arrays: DrawnArray[]) {
+  const { gap, between, width, height } = drawing
+  const fits = (short: number) => {
+    let left = 0
+    let line = 0
+    let used = 0
+    for (const array of arrays) {
+      const columns = arrayColumns(array.qty)
+      const w = columns * (panelWidth(array, short) + gap) - gap
+      const h = Math.ceil(array.qty / columns) * (short * (array.landscape ? 1 : long) + gap) - gap
+      if (w > width) return false
+      if (left && left + between + w > width) {
+        used += line + between
+        left = 0
+        line = 0
+      }
+      left += (left && between) + w
+      line = Math.max(line, h)
+    }
+    return used + line <= height
+  }
+  let short: number = size.solarPanel
+  while (short > 1 && !fits(short)) short -= 1
+  return short
+}
 
 /** There's a picture to download: an uploaded one, or panels to draw. */
 export const hasPicture = ({ image, arrays }: Design) => Boolean(image) || arrays.length > 0

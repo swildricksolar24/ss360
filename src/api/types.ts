@@ -22,9 +22,13 @@ export interface DesignRequest {
   designer: string | null
 }
 
-/** A dealer's own request in their Requests list, with the site and customer it is for. */
-export interface MyRequest extends DesignRequest {
+/** A design request on its account, with the site it is for. */
+export interface SiteDesignRequest extends DesignRequest {
   siteNumber: string
+}
+
+/** A dealer's own request in their Requests list, with the site and customer it is for. */
+export interface MyRequest extends SiteDesignRequest {
   accountNumber: string
   customer: string
   /** The site's address, as on the Sites list. */
@@ -149,6 +153,8 @@ export type NotifyPerson = 'Installer' | 'Dealer' | 'Energy Consultant' | 'DRM'
 export interface NewNote {
   /** The site on screen when it was added. */
   siteNumber?: string | null
+  /** The proposal it was added on, if any. */
+  proposalNumber?: string
   note: string
   /** Stays at the top of the account's notes. */
   pinned: boolean
@@ -742,6 +748,7 @@ export interface AccountDetail {
   account: Account
   sites: Site[]
   proposals: Proposal[]
+  designRequests: SiteDesignRequest[]
   orders: Order[]
   files: AccountFile[]
   notes: AccountNote[]
@@ -897,6 +904,12 @@ export interface CatalogItem {
 /** Which way the panels of an array are turned. */
 export type PanelOrientation = 'Portrait' | 'Landscape'
 
+/** A cost the office sets, e.g. "Permit Fees". */
+export interface ProposalFee {
+  name: string
+  amount: number
+}
+
 /** The equipment and extras on offer in a proposal, with their prices. */
 export interface ProposalCatalog {
   /** Watts, by panel model. */
@@ -917,8 +930,17 @@ export interface ProposalCatalog {
   /** What a proposal can allow money for, and the most for each, in dollars. */
   allowances: { type: string; max: number }[]
   /** Extra costs on every proposal. */
-  fees: { name: string; amount: number }[]
+  fees: ProposalFee[]
   rebates: { code: string; amount: number }[]
+  /** The installer's cost is for each kW of the system, the equipment's is for all of it. */
+  warranties: Record<WarrantyKind, WarrantyTerms>
+}
+
+export type WarrantyKind = 'panel' | 'inverter' | 'battery' | 'roof' | 'workmanship' | 'racking'
+/** How long a warranty lasts, and the longer ones to pick instead. */
+export interface WarrantyTerms {
+  standardYears: number
+  extended: { years: number; cost: number }[]
 }
 
 /** What an array loses to each cause, in percent. */
@@ -935,7 +957,6 @@ export interface SystemLosses {
   availability: number
 }
 
-export type WarrantyType = 'Standard' | 'Extended'
 interface ItemQuantity {
   id: string
   qty: number
@@ -978,12 +999,8 @@ export interface NewProposal {
   rebateCode: string | null
   /** The optional parts the customer sees. */
   show: ProposalPart[]
-  /** The batteries, by id, with Extended Parts & Labor in place of the manufacturer's warranty. */
-  extendedBatteries: string[]
-  roofWarranty: WarrantyType
-  workmanshipWarranty: WarrantyType
-  /** Internal. The customer doesn't see it. */
-  note: string
+  /** How many years, for each one that isn't standard: by battery id, or 'roof' or 'workmanship'. */
+  extendedWarranties: Record<string, number>
   /** An uploaded picture of the design, as a data URL. Left out or null for none. */
   designImage?: string | null
   /** Where on the map the design goes. Left out or null until it's set. */
@@ -1065,8 +1082,7 @@ export interface ProposalWarranty {
   itemId?: string
   type: string
   years: number
-  /** null when it isn't priced yet. */
-  cost: number | null
+  cost: number
 }
 
 /** What a proposal's system is made of and costs, worked out by the portal. Amounts are in dollars. */
@@ -1082,7 +1098,7 @@ export interface ProposalBreakdown {
   /** Per watt, or null without panels. */
   basePpw: number | null
   systemPpw: number | null
-  fees: { name: string; amount: number }[]
+  fees: ProposalFee[]
   rebate: number
   equipmentWarranty: ProposalWarranty[]
   installerWarranty: ProposalWarranty[]

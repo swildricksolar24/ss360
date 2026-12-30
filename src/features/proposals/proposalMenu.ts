@@ -14,29 +14,26 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { SectionFill } from '../accounts/detailSections'
 import { systemTitle } from './newProposal'
 
-/** The proposal menu's parts. */
+/** The proposal menu's two parts: the site it's for, then one plain list. Their names are for screen readers. */
 export const proposalMenuSections = [
-  // Has only the site it's for.
-  { id: 'site', heading: 'Site' },
-  { id: 'build', heading: 'Build' },
-  { id: 'terms', heading: 'Price and Terms' },
-  { id: 'order', heading: 'Plans and Order' },
+  { id: 'site', heading: 'Site', hideHeading: true },
+  { id: 'parts', heading: 'Parts of the proposal', hideHeading: true },
 ] as const
 
-/** Everything a proposal's page has, in its order. All of it shows from the start, also what comes later. */
+/** Everything a proposal's page has, in its order. The documents and checklist come once a plan is accepted. */
 export const proposalSections = [
-  { id: 'system', label: systemTitle, icon: SolarPowerOutlined, section: 'build' },
-  { id: 'batteries', label: 'Battery', icon: BatteryChargingFullOutlined, section: 'build' },
-  { id: 'adders', label: 'Adders', icon: ExtensionOutlined, section: 'build' },
-  { id: 'mainService', label: 'Main Service', icon: ElectricalServicesOutlined, section: 'build' },
-  { id: 'price', label: 'Price', icon: PaymentsOutlined, section: 'terms' },
-  { id: 'warranty', label: 'Warranty', icon: VerifiedUserOutlined, section: 'terms' },
-  { id: 'display', label: 'Display in Proposal', icon: VisibilityOutlined, section: 'terms' },
-  { id: 'notes', label: 'Notes', icon: StickyNote2Outlined, section: 'terms' },
-  { id: 'plans', label: 'Plans', icon: ViewColumnOutlined, section: 'order' },
-  { id: 'documents', label: 'Documents', icon: DescriptionOutlined, section: 'order' },
-  { id: 'checklist', label: 'Order Checklist', icon: ChecklistOutlined, section: 'order' },
-] as const satisfies readonly { id: string; label: string; icon: SvgIconComponent; section: string }[]
+  { id: 'system', label: systemTitle, icon: SolarPowerOutlined },
+  { id: 'batteries', label: 'Battery', icon: BatteryChargingFullOutlined },
+  { id: 'adders', label: 'Adders', icon: ExtensionOutlined },
+  { id: 'mainService', label: 'Main Service', icon: ElectricalServicesOutlined },
+  { id: 'warranty', label: 'Warranty', icon: VerifiedUserOutlined },
+  { id: 'display', label: 'Display in Proposal', icon: VisibilityOutlined },
+  { id: 'price', label: 'Price', icon: PaymentsOutlined },
+  { id: 'notes', label: 'Internal Notes', icon: StickyNote2Outlined },
+  { id: 'plans', label: 'Plans', icon: ViewColumnOutlined },
+  { id: 'documents', label: 'Documents', icon: DescriptionOutlined },
+  { id: 'checklist', label: 'Order Checklist', icon: ChecklistOutlined },
+] as const satisfies readonly { id: string; label: string; icon: SvgIconComponent }[]
 export type ProposalSectionId = (typeof proposalSections)[number]['id']
 
 /** Where a part sits on the page, for the menu and the build panel to scroll to. */

@@ -36,8 +36,8 @@ export interface AccountMenuProps {
   onePage?: boolean
   /** Whose menu it is. A proposal has one of its own, in place of its account's. */
   name?: 'Account' | 'Proposal'
-  /** Its parts, each under a heading. */
-  sections?: readonly { id: string; heading: string }[]
+  /** Its parts, each under a heading. A hidden one is only read out, with a line between the parts. */
+  sections?: readonly { id: string; heading: string; hideHeading?: boolean }[]
   /** Where the arrow beside the heading goes. */
   back?: { to: string; label: string }
   /** The column's heading, e.g. the account number. */
@@ -66,7 +66,7 @@ const buttonReset = {
   cursor: 'pointer',
 } as const
 
-const accountSections = [
+const accountSections: NonNullable<AccountMenuProps['sections']> = [
   { id: 'site', heading: 'Site' },
   { id: 'account', heading: 'Account' },
 ]
@@ -171,14 +171,14 @@ export function AccountMenu({
   const filled = sections.filter(
     ({ id }) => (id === 'site' && (site || fixedSite)) || items.some((i) => i.section === id),
   )
-  const list = filled.map(({ id, heading }, i) => (
+  const list = filled.map(({ id, heading, hideHeading }, i) => (
     <Box
       key={id}
       role="group"
       aria-label={heading}
       sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}
     >
-      {icons ? (
+      {icons || hideHeading ? (
         i > 0 && <Box aria-hidden sx={{ borderTop: 1, borderColor: 'divider', mx: 1, my: 0.75 }} />
       ) : (
         <Box

@@ -8,6 +8,7 @@ import { useRole } from '../auth/signedInUser'
 import { useOrderOffice } from '../orders/useOrderOffice'
 import { AccountScreen } from '../accounts/AccountScreen'
 import { isOpen } from './savedProposal'
+import { InternalNotes } from './InternalNotes'
 import { SavedProposalView } from './SavedProposalView'
 
 interface Loaded {
@@ -76,6 +77,7 @@ function OneProposal({ account, site, saved }: Loaded) {
         account={account}
         site={site}
         actions={actions}
+        notes={<InternalNotes {...saved.proposal} />}
         office={
           role === 'Dealer'
             ? undefined

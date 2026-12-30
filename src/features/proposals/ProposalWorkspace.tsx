@@ -178,7 +178,12 @@ function tilesFor({ content, breakdown, equipment }: SavedProposal) {
     {
       title: 'Warranties',
       part: 'warranty',
-      summary: `Roof ${content.roofWarranty} · Workmanship ${content.workmanshipWarranty}`,
+      summary: ['roof', 'workmanship']
+        .map(
+          (id) =>
+            `${id === 'roof' ? 'Roof' : 'Workmanship'} ${content.extendedWarranties[id] ? 'Extended' : 'Standard'}`,
+        )
+        .join(' · '),
     },
     {
       title: 'Allowances',

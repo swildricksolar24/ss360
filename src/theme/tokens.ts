@@ -263,6 +263,8 @@ export const size = {
   arrayNumber: 48,
   arrayAssembly: 120,
   arrayInstallType: 104,
+  /** Not in Round 12: the narrowest a field gets in a proposal's price table. */
+  priceField: 140,
   /** Not in Round 12: one solar panel in a proposal's drawing of its design. */
   solarPanel: 12,
   /** Not in Round 12: the same, with the drawing in a window of its own. */

@@ -3,13 +3,17 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
+import MenuItem from '@mui/material/MenuItem'
+import MuiTextField from '@mui/material/TextField'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import type { ReactNode } from 'react'
-import type { ProposalCatalog } from '../../api/types'
-import { FieldGrid, SelectField, TextField } from '../../components/form'
-import { ListRow, RowList } from '../../components/data'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ProposalCatalog, ProposalFee } from '../../api/types'
+import { ActionsMenu, InfoTip, PlainTable } from '../../components/data'
+import { SelectField, TextField } from '../../components/form'
 import { formatCurrency } from '../../lib/format'
 import { parseNumber } from '../../lib/parseNumber'
+import { layout, radius, size, textStyle } from '../../theme'
 import {
   allowanceMax,
   nextId,
@@ -20,15 +24,9 @@ import {
 } from './newProposal'
 import type { ProposalTotals } from './proposalTotals'
 import { ProposalSection } from './ProposalSection'
+import { useCardsOrTable, ViewSwitch } from './ViewSwitch'
 
-export type PriceGroup = 'commission' | 'allowances' | 'payment'
-
-/** The card's title when it's the only part. The window's own title says the rest. */
-const onlyTitles: Record<PriceGroup, string> = {
-  commission: 'Per watt or lump sum',
-  allowances: 'Types and amounts',
-  payment: 'Amounts',
-}
+export type PriceGroup = 'allowances' | 'payment'
 
 export interface PriceSectionProps {
   /** Shows only one part of it, in a window. */
@@ -37,193 +35,375 @@ export interface PriceSectionProps {
   onChange: (update: Partial<ProposalForm>) => void
   errors: ProposalErrors
   catalog: ProposalCatalog
-  totals: ProposalTotals
+  totals: Pick<ProposalTotals, 'kw'>
   hideCosts: boolean
-  /** Commission starts hidden, in case the customer is looking on. */
-  commissionShown: boolean
-  /** Left out when it always shows. */
-  onShowCommission?: (shown: boolean) => void
-  onPriceAdjustment: () => void
 }
 
-/** The live builder's tabs 5 to 9: commission, allowances, down payment, discounts and rebate. */
-export function PriceSection(props: PriceSectionProps) {
-  const { form, onChange, errors, catalog, totals, commissionShown, onShowCommission } = props
-  const { allowances } = form
-  const has = (group: PriceGroup) => !props.only || props.only === group
-  const watts = totals.kw * 1000
+type Single = Extract<Amount, 'downPayment' | 'consultantDiscount' | 'dealerDiscount'> | 'rebateCode'
+const discounts = [
+  { field: 'consultantDiscount', label: 'Energy Consultant' },
+  { field: 'dealerDiscount', label: 'Dealer' },
+] as const
 
-  const amount = (field: Amount, label: string, hint?: string) => (
-    <TextField
-      label={label}
-      value={form[field]}
-      onChange={(event) => onChange({ [field]: event.target.value })}
-      error={errors[field]}
-      helperText={hint}
-      slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 12 } }}
-    />
-  )
-  const discount = (field: 'consultantDiscount' | 'dealerDiscount', label: string) => {
-    const typed = parseNumber(form[field])
-    return amount(field, label, typed && watts ? `${formatCurrency(typed / watts)} per watt` : undefined)
+/** One thing that changes the price. */
+interface PriceRow {
+  id: string
+  type: string
+  /** Said to tell it from the others, e.g. "Allowance 1". */
+  name: string
+  /** Which one, when there's a choice. */
+  pick?: {
+    label: string
+    options: { value: string; label: string }[]
+    value: string
+    error?: string
+    onChange: (value: string) => void
   }
-  const upTo = (type: string) => {
-    const max = allowanceMax(type, catalog)
-    return max === undefined ? undefined : `Up to ${formatCurrency(max)}`
+  /** In place of a choice, e.g. whose discount it is. */
+  detail?: string
+  /** The amount to type. */
+  amount?: { value: string; error?: string; onChange: (value: string) => void }
+  /** An amount that comes with the choice. */
+  fixed?: string
+  hint?: string
+  onRemove: () => void
+}
+
+/**
+ * What changes the price: allowances, a down payment, discounts and a rebate. A button adds each one,
+ * and what's added is listed under them, always open to change, as a table or cards. The commission has a
+ * window of its own (CommissionDialog).
+ */
+export function PriceSection({
+  only,
+  form,
+  onChange,
+  errors,
+  catalog,
+  totals,
+  hideCosts,
+}: PriceSectionProps) {
+  const { allowances } = form
+  const watts = totals.kw * 1000
+  const [view, setView] = useCardsOrTable('price', 'table')
+  // Added, with nothing filled in yet. One with something in it shows whether or not it's here.
+  const [added, setAdded] = useState<readonly Single[]>([])
+  const [justAdded, setJustAdded] = useState('')
+  const list = useRef<HTMLDivElement>(null)
+  // On to the new one's first field.
+  useEffect(() => {
+    if (!justAdded) return
+    list.current
+      ?.querySelector<HTMLElement>(
+        `[data-price="${justAdded}"] [role="combobox"], [data-price="${justAdded}"] input`,
+      )
+      ?.focus()
+  }, [justAdded])
+
+  const has = (field: Single) => form[field] !== '' || added.includes(field)
+  const add = (field: Single) => {
+    setAdded([...added, field])
+    setJustAdded(field)
+  }
+  const change = (field: Single, value: string) => {
+    // Emptied while typing, it stays until it's removed.
+    if (!value && !added.includes(field)) setAdded([...added, field])
+    onChange({ [field]: value })
+  }
+  const remove = (field: Single) => {
+    setAdded(added.filter((f) => f !== field))
+    setJustAdded('')
+    onChange({ [field]: '' })
   }
   const setAllowance = (id: number, update: Partial<AllowanceRow>) =>
     onChange({ allowances: allowances.map((a) => (a.id === id ? { ...a, ...update } : a)) })
+  const typed = (field: Exclude<Single, 'rebateCode'>) => ({
+    value: form[field],
+    error: errors[field],
+    onChange: (value: string) => change(field, value),
+  })
+
+  const rebate = catalog.rebates.find((r) => r.code === form.rebateCode)
+  const rows: PriceRow[] = [
+    ...(only === 'payment'
+      ? []
+      : allowances.map((row, i): PriceRow => {
+          const max = allowanceMax(row.type, catalog)
+          return {
+            id: `allowance-${row.id}`,
+            type: 'Allowance',
+            name: `Allowance ${i + 1}`,
+            pick: {
+              label: 'Type',
+              options: catalog.allowances.map(({ type }) => ({ value: type, label: type })),
+              value: row.type,
+              error: errors.allowances?.[row.id]?.type,
+              onChange: (type) => setAllowance(row.id, { type }),
+            },
+            amount: {
+              value: row.amount,
+              error: errors.allowances?.[row.id]?.amount,
+              onChange: (amount) => setAllowance(row.id, { amount }),
+            },
+            hint: max === undefined ? undefined : `Up to ${formatCurrency(max)}`,
+            onRemove: () => {
+              setJustAdded('')
+              onChange({ allowances: allowances.filter((a) => a.id !== row.id) })
+            },
+          }
+        })),
+    ...(only !== 'allowances' && has('downPayment')
+      ? [
+          {
+            id: 'downPayment',
+            type: 'Down Payment',
+            name: 'Down Payment',
+            amount: typed('downPayment'),
+            onRemove: () => remove('downPayment'),
+          },
+        ]
+      : []),
+    ...discounts
+      .filter(({ field }) => only !== 'allowances' && has(field))
+      .map(({ field, label }) => {
+        const off = parseNumber(form[field])
+        return {
+          id: field,
+          type: 'Discount',
+          name: `${label} Discount`,
+          detail: label,
+          amount: typed(field),
+          hint: off && watts ? `${formatCurrency(off / watts)} per watt` : undefined,
+          onRemove: () => remove(field),
+        }
+      }),
+    ...(only !== 'allowances' && has('rebateCode')
+      ? [
+          {
+            id: 'rebateCode',
+            type: 'Rebate',
+            name: 'Rebate',
+            pick: {
+              label: 'Code',
+              options: catalog.rebates.map((r) => ({ value: r.code, label: r.code })),
+              value: form.rebateCode,
+              onChange: (code: string) => change('rebateCode', code),
+            },
+            fixed: rebate ? formatCurrency(rebate.amount) : '--',
+            hint: 'For NGOs, military personnel and veterans.',
+            onRemove: () => remove('rebateCode'),
+          },
+        ]
+      : []),
+  ]
+
+  const addButton = (label: string, onClick: () => void, disabled = false) => (
+    <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={onClick} disabled={disabled}>
+      {label}
+    </Button>
+  )
+  // A window is too narrow for the table.
+  const asTable = view === 'table' && !only
 
   return (
     <ProposalSection
       part="price"
-      title={props.only ? onlyTitles[props.only] : 'Price'}
-      headingLevel={props.only ? 3 : 2}
+      title={only === 'allowances' ? 'Types and amounts' : only ? 'Amounts' : 'Price'}
+      headingLevel={only ? 3 : 2}
     >
-      {has('commission') && (
-        <Group title={props.only ? undefined : 'Commission'}>
-          {commissionShown ? (
-            <>
-              <FieldGrid columns={2}>
-                {amount('perWatt', 'Commission Per Watt ($)')}
-                {amount('lumpSum', 'Commission Lump Sum ($)')}
-              </FieldGrid>
-              <Typography variant="body2">
-                Commission <b>{formatCurrency(totals.commission)}</b>
-                {!props.hideCosts && (
-                  <>
-                    {' '}
-                    · Equipment cost <b>{formatCurrency(totals.baseCost)}</b> · Base PPW{' '}
-                    <b>{formatCurrency(totals.basePpw)}</b> · System PPW{' '}
-                    <b>{formatCurrency(totals.systemPpw)}</b>
-                  </>
-                )}
-              </Typography>
-            </>
-          ) : (
-            <Typography color="textSecondary">Hidden, in case the customer can see your screen.</Typography>
-          )}
-          {onShowCommission && (
-            <Button
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
+        {only !== 'payment' &&
+          addButton('Add Allowance', () => {
+            const id = nextId(allowances)
+            onChange({ allowances: [...allowances, { id, type: '', amount: '' }] })
+            setJustAdded(`allowance-${id}`)
+          })}
+        {only !== 'allowances' && (
+          <>
+            {addButton('Add Down Payment', () => add('downPayment'), has('downPayment'))}
+            <ActionsMenu
+              label="Add Discount"
               size="small"
-              variant="outlined"
-              onClick={() => onShowCommission(!commissionShown)}
-              sx={{ alignSelf: 'flex-start' }}
-            >
-              {commissionShown ? 'Hide Commission' : 'Show Commission'}
-            </Button>
-          )}
-        </Group>
-      )}
-
-      {has('allowances') && (
-        <Group title={props.only ? undefined : 'Allowances'}>
-          {allowances.map((row, i) => (
-            <Box
-              key={row.id}
-              role="group"
-              aria-label={`Allowance ${i + 1}`}
-              sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}
-            >
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                <FieldGrid columns={2}>
-                  <SelectField
-                    label="Allowance"
-                    required
-                    options={catalog.allowances.map(({ type }) => ({ value: type, label: type }))}
-                    value={row.type}
-                    onChange={(type) => setAllowance(row.id, { type })}
-                    error={errors.allowances?.[row.id]?.type}
-                  />
-                  <TextField
-                    label="Amount ($)"
-                    required
-                    value={row.amount}
-                    onChange={(event) => setAllowance(row.id, { amount: event.target.value })}
-                    error={errors.allowances?.[row.id]?.amount}
-                    helperText={upTo(row.type)}
-                    slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 12 } }}
-                  />
-                </FieldGrid>
-              </Box>
-              <IconButton
-                aria-label={`Remove allowance ${i + 1}`}
-                onClick={() => onChange({ allowances: allowances.filter((a) => a.id !== row.id) })}
-                // Level with the inputs, below their labels.
-                sx={{ mt: 3.5 }}
-              >
-                <DeleteOutlineIcon />
-              </IconButton>
-            </Box>
-          ))}
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<AddIcon />}
-            onClick={() =>
-              onChange({ allowances: [...allowances, { id: nextId(allowances), type: '', amount: '' }] })
-            }
-            sx={{ alignSelf: 'flex-start' }}
-          >
-            Add Allowance
-          </Button>
-        </Group>
-      )}
-
-      {has('payment') && (
-        <Group title={props.only ? undefined : 'Payment and discounts'}>
-          <FieldGrid columns={2}>
-            {amount('downPayment', 'Down Payment ($)')}
-            <SelectField
-              label="Rebate"
-              options={[
-                { value: '', label: 'None' },
-                ...catalog.rebates.map((r) => ({
-                  value: r.code,
-                  label: `${r.code} (${formatCurrency(r.amount)})`,
-                })),
-              ]}
-              value={form.rebateCode}
-              onChange={(rebateCode) => onChange({ rebateCode })}
-              helperText="For NGOs, military personnel and veterans."
+              startIcon={<AddIcon />}
+              actions={discounts.map(({ field, label }) => ({
+                label: `${label} Discount`,
+                onSelect: () => add(field),
+                disabled: has(field),
+              }))}
             />
-            {discount('consultantDiscount', 'Energy Consultant Discount ($)')}
-            {discount('dealerDiscount', 'Dealer Discount ($)')}
-          </FieldGrid>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={props.onPriceAdjustment}
-            sx={{ alignSelf: 'flex-start' }}
-          >
-            Request Price Adjustment
-          </Button>
-        </Group>
-      )}
-
-      {!props.only && (
-        <Group title="Extra">
-          <RowList label="Extra">
-            {catalog.fees.map((fee) => (
-              <ListRow
-                key={fee.name}
-                compact
-                detail={fee.name}
-                end={props.hideCosts ? '*****' : formatCurrency(fee.amount)}
-              />
-            ))}
-          </RowList>
-        </Group>
-      )}
+            {catalog.rebates.length > 0 &&
+              addButton('Add Rebate', () => add('rebateCode'), has('rebateCode'))}
+          </>
+        )}
+        {rows.length > 0 && !only && (
+          <Box sx={{ ml: 'auto' }}>
+            <ViewSwitch label="Show Price as" value={view} onChange={setView} />
+          </Box>
+        )}
+      </Box>
+      <div ref={list}>
+        {rows.length > 0 && (asTable ? <PriceTable rows={rows} /> : <PriceCards rows={rows} />)}
+      </div>
+      {!only && <Fees fees={catalog.fees} hideCosts={hideCosts} />}
     </ProposalSection>
   )
 }
 
-function Group({ title, children }: { title?: string; children: ReactNode }) {
+/** The office's own fees, to read. */
+export function Fees({ fees, hideCosts }: { fees: readonly ProposalFee[]; hideCosts: boolean }) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-      {title && <Typography variant="h3">{title}</Typography>}
-      {children}
+    <Typography variant="body2" color="textSecondary">
+      {fees.map((f) => `${f.name} ${hideCosts ? '*****' : formatCurrency(f.amount)}`).join(' · ')}{' '}
+      <InfoTip label="About the fees">Set by the office. They are part of the system's cost.</InfoTip>
+    </Typography>
+  )
+}
+
+function RemoveButton({ name, onRemove }: Pick<PriceRow, 'name' | 'onRemove'>) {
+  return (
+    <Tooltip title="Remove">
+      <IconButton size="small" aria-label={`Remove ${name}`} onClick={onRemove}>
+        <DeleteOutlineIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  )
+}
+
+/** One line for each, with its fields in it. */
+function PriceTable({ rows }: { rows: PriceRow[] }) {
+  // Its first field takes the focus when it's new.
+  const cell = (row: PriceRow, content: ReactNode) => (
+    <Box data-price={row.id} sx={cellSx}>
+      {content}
+    </Box>
+  )
+  return (
+    <PlainTable
+      label="Price"
+      rows={rows}
+      getRowId={(row) => row.id}
+      emptyText=""
+      columns={[
+        { label: 'Type', noWrap: true, render: (row) => row.type },
+        {
+          label: 'Description',
+          width: '55%',
+          render: (row) =>
+            row.pick
+              ? cell(
+                  row,
+                  <MuiTextField
+                    select
+                    size="small"
+                    fullWidth
+                    value={row.pick.value}
+                    onChange={(event) => row.pick!.onChange(event.target.value)}
+                    error={Boolean(row.pick.error)}
+                    helperText={row.pick.error ?? (row.amount ? undefined : row.hint)}
+                    slotProps={{
+                      select: { SelectDisplayProps: { 'aria-label': `Type of ${row.name}` } },
+                    }}
+                    sx={{ minWidth: size.priceField }}
+                  >
+                    {row.pick.options.map((o) => (
+                      <MenuItem key={o.value} value={o.value}>
+                        {o.label}
+                      </MenuItem>
+                    ))}
+                  </MuiTextField>,
+                )
+              : (row.detail ?? '--'),
+        },
+        {
+          label: 'Amount ($)',
+          width: '45%',
+          render: (row) =>
+            row.amount
+              ? cell(
+                  row,
+                  <MuiTextField
+                    size="small"
+                    fullWidth
+                    value={row.amount.value}
+                    onChange={(event) => row.amount!.onChange(event.target.value)}
+                    error={Boolean(row.amount.error)}
+                    helperText={row.amount.error ?? row.hint}
+                    slotProps={{
+                      htmlInput: {
+                        'aria-label': `Amount of ${row.name}`,
+                        inputMode: 'decimal',
+                        maxLength: 12,
+                      },
+                    }}
+                    sx={{ minWidth: size.priceField }}
+                  />,
+                )
+              : row.fixed,
+        },
+        { label: 'Actions', align: 'right', render: (row) => <RemoveButton {...row} /> },
+      ]}
+    />
+  )
+}
+
+const cellSx = { '& .MuiFormHelperText-root': { mx: 0 } } as const
+
+function PriceCards({ rows }: { rows: PriceRow[] }) {
+  return (
+    <Box
+      sx={{
+        display: 'grid',
+        gap: 1.5,
+        alignItems: 'start',
+        gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${layout.itemCardMinWidth}px), 1fr))`,
+      }}
+    >
+      {rows.map((row) => (
+        <Box
+          key={row.id}
+          role="group"
+          aria-label={row.name}
+          data-price={row.id}
+          sx={{
+            border: 1,
+            borderColor: 'divider',
+            borderRadius: `${radius.card}px`,
+            p: 1.5,
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            gap: 1.5,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+            <Box sx={textStyle.label}>{row.detail ? row.name : row.type}</Box>
+            <RemoveButton {...row} />
+          </Box>
+          {row.pick && (
+            <SelectField
+              label={row.pick.label}
+              required={row.type === 'Allowance'}
+              options={row.pick.options}
+              value={row.pick.value}
+              onChange={row.pick.onChange}
+              error={row.pick.error}
+              helperText={row.amount ? undefined : row.hint}
+            />
+          )}
+          {row.amount ? (
+            <TextField
+              label="Amount ($)"
+              required={row.type === 'Allowance'}
+              value={row.amount.value}
+              onChange={(event) => row.amount!.onChange(event.target.value)}
+              error={row.amount.error}
+              helperText={row.hint}
+              slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 12 } }}
+            />
+          ) : (
+            <Typography variant="subtitle2">{row.fixed}</Typography>
+          )}
+        </Box>
+      ))}
     </Box>
   )
 }

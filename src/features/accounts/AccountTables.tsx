@@ -2,7 +2,7 @@ import PushPin from '@mui/icons-material/PushPin'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
-import { useState, type ReactElement, type ReactNode } from 'react'
+import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import type {
   AccountDetail,
   AccountFile,
@@ -13,6 +13,7 @@ import type {
   Proposal,
   Referral,
   Site,
+  SiteDesignRequest,
 } from '../../api/types'
 import {
   DataTable,
@@ -26,6 +27,7 @@ import {
 } from '../../components/data'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
 import { accountPath, orderLinkPath, proposalPath } from '../../lib/paths'
+import { OpenRequest } from '../requests/OpenRequest'
 import type { AccountAddition } from './AccountAddDialog'
 import { accountCardPadding } from './accountCard'
 import { FileViewer } from './FileViewer'
@@ -33,6 +35,7 @@ import { NoteViewer } from './NoteViewer'
 import { ActivityPanel, type RecordActions } from './AccountRecordPanel'
 import { ContactWindow, ReferralWindow } from './PersonWindows'
 import { siteNeedsYou } from './accountSites'
+import { belowHeader } from './stickyHeader'
 import type { AccountTab } from './accountTabs'
 
 export interface AccountTableProps {
@@ -44,6 +47,8 @@ export interface AccountTableProps {
   onAdd: (what: AccountAddition) => void
   /** Starts a proposal for the site on screen. */
   onAddProposal?: () => void
+  /** Sends a design request for the site on screen. Left out for people who don't send them. */
+  onDesignRequest?: () => void
   canAddReferral?: boolean
   /** Opens the Add Site form, on the list of sites. Left out for someone who can't add sites. */
   onAddSite?: () => void
@@ -57,22 +62,31 @@ export interface AccountTableProps {
  * One part of the account page: the heading, then one card with the table's search, Filter, Sort, Actions
  * and Add button on a pale strip, and the rows under it.
  */
-function TableTab({ title, covers, children }: TableTabProps) {
+function TableTab({ title, covers, id, children }: TableTabProps) {
+  const titleId = useId()
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
+    <Box
+      {...(id && { component: 'section', id, tabIndex: -1, 'aria-labelledby': titleId })}
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0, ...(id && anchorSx) }}
+    >
       {/* In line with what's inside the cards, as the Details cards' headings are. */}
       <Box sx={{ px: accountCardPadding }}>
-        <SectionTitle title={title} aside={covers} />
+        <SectionTitle id={titleId} title={title} aside={covers} />
       </Box>
       {children}
     </Box>
   )
 }
 
+/** Clear of the card at the top of the page when a menu scrolls to it. */
+const anchorSx = { scrollMarginTop: belowHeader, '&:focus': { outline: 'none' } } as const
+
 interface TableTabProps {
   title: string
   /** "All sites", when the account has several. */
   covers?: string
+  /** Makes it a section of the page, for a menu to go to. */
+  id?: string
   children: ReactNode
 }
 
@@ -230,6 +244,102 @@ function ProposalsTab({ detail, onAddProposal }: AccountTableProps) {
         initialSort={{ columnId: 'modified', direction: 'desc' }}
         emptyText={whenEmpty(proposals, 'No proposals yet.')}
       />
+    </TableTab>
+  )
+}
+
+const requestColumns = (
+  accountNumber: string,
+  open: (r: SiteDesignRequest) => void,
+): Column<SiteDesignRequest>[] => [
+  {
+    id: 'number',
+    label: 'Request #',
+    width: 180,
+    render: (r) => (
+      <TableButton opensRow onClick={() => open(r)}>
+        {r.requestNumber}
+      </TableButton>
+    ),
+    sortValue: (r) => r.requestNumber,
+    defaultFrozen: true,
+  },
+  { id: 'type', label: 'Type', width: 150, render: (r) => r.type, sortValue: (r) => r.type },
+  {
+    id: 'proposal',
+    label: 'Proposal #',
+    width: 160,
+    render: (r) =>
+      r.proposalNumber ? (
+        <TableLink to={proposalPath({ accountNumber, proposalNumber: r.proposalNumber })}>
+          {r.proposalNumber}
+        </TableLink>
+      ) : (
+        '--'
+      ),
+    sortValue: (r) => r.proposalNumber,
+  },
+  {
+    id: 'requested',
+    label: 'Requested On',
+    width: 140,
+    render: (r) => formatDate(r.requestedOn),
+    sortValue: (r) => r.requestedOn,
+  },
+  {
+    id: 'designer',
+    label: 'Designer',
+    width: 135,
+    render: (r) => r.designer ?? 'Unassigned',
+    sortValue: (r) => r.designer,
+  },
+  {
+    id: 'completed',
+    label: 'Completed On',
+    width: 140,
+    // Also set when one is canceled.
+    render: (r) => (r.completedOn && r.status === 'Completed' ? formatDate(r.completedOn) : '--'),
+    sortValue: (r) => (r.status === 'Completed' ? r.completedOn : null),
+  },
+  {
+    id: 'status',
+    label: 'Status',
+    width: 125,
+    render: (r) => <StatusChip label={r.status} />,
+    sortValue: (r) => r.status,
+  },
+]
+
+const requestFilters: TableFilter<SiteDesignRequest>[] = [
+  { id: 'status', label: 'Status', value: (r) => r.status },
+  { id: 'type', label: 'Type', value: (r) => r.type },
+  { id: 'requested', label: 'Requested On', choices: dateChoices((r) => r.requestedOn) },
+]
+
+function DesignRequestsTab({ detail, onDesignRequest }: AccountTableProps) {
+  const { designRequests, account } = detail
+  const [open, setOpen] = useState<string | null>(null)
+  return (
+    <TableTab title="Design Requests">
+      <DataTable
+        {...shared}
+        filterGroups={requestFilters}
+        toolbarEnd={
+          detail.sites[0] &&
+          onDesignRequest && <AddButton label="Add Design Request" onClick={onDesignRequest} />
+        }
+        label="Design Requests"
+        tableId="account-design-requests"
+        columns={requestColumns(account.accountNumber, (r) => setOpen(r.requestNumber))}
+        rows={designRequests}
+        getRowId={(r) => r.requestNumber}
+        searchText={(r) =>
+          `${r.requestNumber} ${r.type} ${r.proposalNumber ?? ''} ${r.designer ?? ''} ${r.status}`
+        }
+        initialSort={{ columnId: 'requested', direction: 'desc' }}
+        emptyText={whenEmpty(designRequests, 'No design requests yet.')}
+      />
+      {open && <OpenRequest key={open} requestNumber={open} onClose={() => setOpen(null)} onAccount />}
     </TableTab>
   )
 }
@@ -438,19 +548,39 @@ const noteFilters: TableFilter<AccountNote>[] = [
   { id: 'modified', label: 'Modified On', choices: dateChoices((n) => n.modifiedOn) },
 ]
 
-function NotesTab({ detail, onAdd, records }: AccountTableProps) {
-  const { notes, account } = detail
+const NotesTab = ({ detail, onAdd, records }: AccountTableProps) => (
+  <NotesTable
+    accountNumber={detail.account.accountNumber}
+    notes={detail.notes}
+    onAdd={() => onAdd('note')}
+    records={records}
+  />
+)
+
+export interface NotesTableProps {
+  title?: string
+  /** Makes it a section of the page, for a menu to go to. */
+  id?: string
+  accountNumber: string
+  notes: readonly AccountNote[]
+  onAdd: () => void
+  /** Changes and deletes notes. Left out, their window only shows them. */
+  records?: RecordActions
+}
+
+/** An account's notes, and the window that shows one. Also on its proposals. */
+export function NotesTable({ title = 'Notes', id, accountNumber, notes, onAdd, records }: NotesTableProps) {
   const [open, setOpen] = useState<string | null>(null)
   return (
-    <TableTab title="Notes">
+    <TableTab title={title} id={id}>
       <DataTable
         {...shared}
         filterGroups={noteFilters}
-        toolbarEnd={<AddButton label="Add Note" onClick={() => onAdd('note')} />}
-        label="Notes"
+        toolbarEnd={<AddButton label="Add Note" onClick={onAdd} />}
+        label={title}
         tableId="account-notes"
-        columns={noteColumns(account.accountNumber, (n) => setOpen(n.id))}
-        rows={notes}
+        columns={noteColumns(accountNumber, (n) => setOpen(n.id))}
+        rows={[...notes]}
         pinned={isPinned}
         getRowId={(n) => n.id}
         rowLabel={(n) => `note from ${formatDateTime(n.modifiedOn)}`}
@@ -465,7 +595,7 @@ function NotesTab({ detail, onAdd, records }: AccountTableProps) {
         )}
         openId={open}
         onOpen={setOpen}
-        accountNumber={account.accountNumber}
+        accountNumber={accountNumber}
         actions={records}
       />
     </TableTab>
@@ -773,6 +903,7 @@ type TableTabId = Exclude<AccountTab, 'details' | 'chats' | 'activity'>
 const tabs: Record<TableTabId, (props: AccountTableProps) => ReactElement> = {
   sites: SitesTab,
   proposals: ProposalsTab,
+  'design-requests': DesignRequestsTab,
   orders: OrdersTab,
   files: FilesTab,
   notes: NotesTab,

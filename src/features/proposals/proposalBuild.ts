@@ -10,8 +10,10 @@ export interface ProposalBuild {
   /** For the drawing. */
   arrays: DrawnArray[]
   items: Record<ItemList, { name: string; qty: number }[]>
+  /** The longer ones only. */
+  warranties: { name: string; years: number }[]
   /** What each part costs. */
-  costs: Record<'system' | ItemList, number>
+  costs: Record<'system' | 'warranty' | ItemList, number>
   kw: number
   /** In a year. */
   productionKwh: number
@@ -35,7 +37,9 @@ export function buildFromForm(
     inverter: form.arrays.length ? inverter || null : null,
     arrays: drawnArrays(form.arrays),
     items: { batteries: items('batteries'), adders: items('adders'), mainService: items('mainService') },
+    warranties: totals.warranties.filter((w) => w.extended).map((w) => ({ name: w.covers, years: w.years })),
     costs: {
+      warranty: totals.warrantyCost,
       system: totals.systemCost,
       batteries: cost('batteries'),
       adders: cost('adders'),
@@ -55,12 +59,17 @@ export function buildFromSaved(
 ): ProposalBuild {
   const part = (name: string) => equipment.find((e) => e.part === name)
   const panel = part('Panel')
+  const warranties = [...breakdown.equipmentWarranty, ...breakdown.installerWarranty]
   return {
     panels: panel ? { name: panel.name, qty: panel.qty } : null,
     inverter: part('Inverter')?.name ?? null,
     arrays: drawnArrays(breakdown.arrays),
     items: breakdown,
+    warranties: warranties
+      .filter((w) => w.type.startsWith('Extended'))
+      .map((w) => ({ name: w.covers, years: w.years })),
     costs: {
+      warranty: warranties.reduce((sum, w) => sum + w.cost, 0),
       system: breakdown.arrays.reduce((sum, a) => sum + a.cost, 0),
       batteries: costOf(breakdown.batteries),
       adders: costOf(breakdown.adders),

@@ -1,3 +1,4 @@
+import ArchitectureOutlined from '@mui/icons-material/ArchitectureOutlined'
 import ContactsOutlined from '@mui/icons-material/ContactsOutlined'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import FormatListBulleted from '@mui/icons-material/FormatListBulleted'
@@ -23,6 +24,7 @@ export const accountTabs = [
   { id: 'sites', label: 'Site List', icon: FormatListBulleted, section: 'site' },
   { id: 'details', label: 'Details', icon: InfoOutlined, section: 'site' },
   { id: 'proposals', label: 'Proposals', icon: RequestQuoteOutlined, section: 'site' },
+  { id: 'design-requests', label: 'Design Requests', icon: ArchitectureOutlined, section: 'site' },
   { id: 'orders', label: 'Orders', icon: ReceiptLongOutlined, section: 'site' },
   { id: 'files', label: 'Files', icon: FolderOutlined, section: 'site' },
   { id: 'notes', label: 'Notes', icon: StickyNote2Outlined, section: 'site' },

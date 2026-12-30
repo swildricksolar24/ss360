@@ -104,15 +104,16 @@ describe('Add Proposal', () => {
       within(summary)
         .getAllByRole('term')
         .map((t) => t.textContent),
-    ).toEqual(['System size', 'Offset', 'Production', 'Usage'])
-    expect(figure('System size')).toHaveTextContent('--')
+    ).toEqual(['Usage (kWh)', 'Production (kWh)', 'Offset (%)'])
+    expect(figure('Offset (%)')).toHaveTextContent('--')
+    expect(screen.queryByText('System Size')).not.toBeInTheDocument()
     await addArray('20')
-    expect(figure('System size')).toHaveTextContent('8.2 kW')
+    expect(screen.getByText('System Size').parentElement).toHaveTextContent('8.2 kW')
     await userEvent.click(button('Copy Array 1'))
     expect(screen.getByRole('group', { name: 'Array 2' })).toBeInTheDocument()
-    expect(figure('System size')).toHaveTextContent('16.4 kW')
+    expect(screen.getByText('System Size').parentElement).toHaveTextContent('16.4 kW')
     await userEvent.click(button('Remove Array 2'))
-    expect(figure('System size')).toHaveTextContent('8.2 kW')
+    expect(screen.getByText('System Size').parentElement).toHaveTextContent('8.2 kW')
   })
 
   it('says whose it is and for which site, with how to reach them', async () => {
@@ -137,10 +138,14 @@ describe('Add Proposal', () => {
   it('has the Save bar only while something is changed, and Cancel puts it back', async () => {
     await open()
     expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
-    await fill(box(/^Internal Note/), 'Call before noon')
+    await userEvent.click(button('Add Down Payment'))
+    // Straight on to its amount, and there's only one.
+    expect(box(/^Amount of Down Payment/)).toHaveFocus()
+    expect(button('Add Down Payment')).toBeDisabled()
+    await fill(box(/^Amount of Down Payment/), '900')
     expect(button('Save Proposal')).toBeInTheDocument()
     await userEvent.click(button('Cancel'))
-    expect(box(/^Internal Note/)).toHaveValue('')
+    expect(screen.queryByRole('table', { name: 'Price' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
   })
 
@@ -203,14 +208,9 @@ describe('Add Proposal', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Service' }))
     await screen.findByRole('radio', { name: /^Existing/ })
     await userEvent.click(button('Add Array'))
-    await userEvent.click(button('Show Commission'))
-    await fill(box(/^Commission Lump Sum/), 'lots')
-    await userEvent.click(button('Hide Commission'))
     await userEvent.click(button('Save Proposal'))
     expect(await screen.findByText('Pick one')).toBeInTheDocument()
     expect(screen.getByText('Enter how many panels')).toBeInTheDocument()
-    // The commission opens again, so its problem can be seen.
-    expect(screen.getByText('Enter an amount, like 500')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('radio', { name: /^Existing/ })).toHaveFocus())
     expect(saved).toHaveLength(0)
   })
@@ -243,9 +243,19 @@ describe('Add Proposal', () => {
     await name(' Roof and garage ')
     expect(screen.getByRole('heading', { level: 1, name: 'Roof and garage' })).toBeInTheDocument()
     await addArray('20')
-    await pick(/^Rebate/, 'SAMPLE500 ($500.00)')
-    await fill(box(/^Down Payment/), '1,500')
-    await fill(box(/^Internal Note/), 'Call before noon')
+    await userEvent.click(button('Add Rebate'))
+    await pick(/^Type of Rebate/, 'SAMPLE500')
+    await userEvent.click(button('Add Down Payment'))
+    await fill(box(/^Amount of Down Payment/), '1,500')
+    // Notes are the account page's own: saved right away, on the site.
+    await userEvent.click(button('Add Note'))
+    const note = within(await screen.findByRole('dialog', { name: 'Add Note' }))
+    await fill(note.getByRole('textbox', { name: /^Note/ }), 'Call before noon')
+    await userEvent.click(note.getByRole('button', { name: 'Add Note' }))
+    const notes = within(await screen.findByRole('region', { name: 'Internal Notes' }))
+    expect(await notes.findByText('Call before noon')).toBeInTheDocument()
+    expect(saved).toEqual([])
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await userEvent.click(button('Save Proposal'))
 
     expect(
@@ -271,18 +281,21 @@ describe('Add Proposal', () => {
         rebateCode: 'SAMPLE500',
         downPayment: 1500,
         dealerDiscount: null,
-        note: 'Call before noon',
       }),
     ])
   })
 
-  it('shows every section from the start, also the ones that come later', async () => {
+  it('has the plans from the start, but no order parts, in one list without headings', async () => {
     await open()
     const menu = within(screen.getByRole('navigation', { name: 'Proposal' }))
-    for (const name of [/^Plans/, 'Documents', 'Order Checklist'])
-      expect(menu.getByRole('link', { name })).toBeInTheDocument()
-    for (const name of ['Plans', 'Documents and order', 'Order Checklist'])
-      expect(screen.getByRole('region', { name })).toBeInTheDocument()
+    expect(menu.getByRole('link', { name: /^Plans/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Plans' })).toBeInTheDocument()
+    for (const name of ['Documents', 'Order Checklist'])
+      expect(menu.queryByRole('link', { name })).not.toBeInTheDocument()
+    for (const name of ['Documents and order', 'Order Checklist'])
+      expect(screen.queryByRole('region', { name })).not.toBeInTheDocument()
+    for (const heading of ['Build', 'Price and Terms', 'Plans and Order'])
+      expect(menu.queryByText(heading)).not.toBeInTheDocument()
   })
 
   it("saves an array's system loss with the proposal, not on its own", async () => {
@@ -322,7 +335,7 @@ describe('Add Proposal', () => {
     await userEvent.click(table.getByRole('button', { name: 'Copy Array 1' }))
     expect(table.getByRole('row', { name: /^Subtotal/ })).toHaveTextContent('16.4')
     await userEvent.click(table.getByRole('button', { name: 'Remove Array 2' }))
-    expect(figure('System size')).toHaveTextContent('8.2 kW')
+    expect(screen.getByText('System Size').parentElement).toHaveTextContent('8.2 kW')
     unmount()
     await open()
     await userEvent.click(button('Add Array'))
@@ -344,23 +357,90 @@ describe('Add Proposal', () => {
     expect(saved[0].arrays[0].orientation).toBe('Landscape')
   })
 
-  it('hides every cost, on the page and in the build, with the dollar sign', async () => {
+  it('hides every cost, on the page and in the build, from the window behind the dollar sign', async () => {
     await open()
     await addArray('20')
     const build = within(screen.getByRole('complementary', { name: 'Your Build' }))
-    expect(build.getByText('Equipment Cost')).toBeInTheDocument()
+    expect(build.getByText('Base Cost')).toBeInTheDocument()
     expect(build.queryByText(/azimuth/)).not.toBeInTheDocument()
-    await userEvent.click(build.getByRole('button', { name: 'Hide Costs' }))
+    const showCosts = async () => {
+      await userEvent.click(build.getByRole('button', { name: 'Commission' }))
+      const window_ = within(await screen.findByRole('dialog', { name: 'Commission' }))
+      await userEvent.click(window_.getByRole('switch', { name: /^Show costs/ }))
+      await userEvent.click(window_.getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+    await showCosts()
     expect(build.queryByText(/\$/)).not.toBeInTheDocument()
     expect(screen.queryByText('Net Cost')).not.toBeInTheDocument()
-    await userEvent.click(build.getByRole('button', { name: 'Show Costs' }))
-    expect(screen.getByText('Net Cost')).toBeInTheDocument()
+    await showCosts()
+    expect(screen.getAllByText('Net Cost')).not.toHaveLength(0)
+  })
+
+  it('takes the commission per watt or as a lump sum, in a window of its own', async () => {
+    const saved = watchSaves()
+    await open()
+    const window_ = async () => {
+      await userEvent.click(button('Commission'))
+      return within(await screen.findByRole('dialog', { name: 'Commission' }))
+    }
+    const save = async (dialog: Awaited<ReturnType<typeof window_>>) => {
+      await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+    let dialog = await window_()
+    const perWatt = () => dialog.getByRole('textbox', { name: /^Per Watt/ })
+    const lumpSum = () => dialog.getByRole('textbox', { name: /^Lump Sum/ })
+    // Nothing to work it out over yet.
+    expect(perWatt()).toBeDisabled()
+    await fill(lumpSum(), 'lots')
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    expect(dialog.getByText('Enter an amount, like 500')).toBeInTheDocument()
+    await fill(lumpSum(), '820')
+    await save(dialog)
+    expect(screen.queryByText(/820/)).not.toBeInTheDocument()
+
+    await addArray('20')
+    dialog = await window_()
+    // Typing either one works out the other.
+    expect(perWatt()).toHaveValue('0.1')
+    await fill(perWatt(), '0.5')
+    expect(lumpSum()).toHaveValue('4100')
+    await save(dialog)
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({ commissionPerWatt: 0.5, commissionLumpSum: null })
+  })
+
+  it('lists what changes the price as a table or cards, and takes each off again', async () => {
+    const saved = watchSaves()
+    await open()
+    await addArray('20')
+    await userEvent.click(button('Add Discount'))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Dealer Discount' }))
+    await waitFor(() => expect(box(/^Amount of Dealer Discount/)).toHaveFocus())
+    await fill(box(/^Amount of Dealer Discount/), '820')
+    const table = within(screen.getByRole('table', { name: 'Price' }))
+    expect(table.getByRole('row', { name: /^Discount Dealer/ })).toHaveTextContent('$0.10 per watt')
+    await userEvent.click(button('Add Down Payment'))
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Show Price as' })).getByRole('button', { name: 'Cards' }),
+    )
+    const card = within(screen.getByRole('group', { name: 'Dealer Discount' }))
+    expect(card.getByRole('textbox', { name: /^Amount/ })).toHaveValue('820')
+    await userEvent.click(button('Remove Dealer Discount'))
+    expect(screen.queryByRole('group', { name: 'Dealer Discount' })).not.toBeInTheDocument()
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    // Added, but left empty.
+    expect(saved[0]).toMatchObject({ dealerDiscount: null, downPayment: null })
   })
 
   it('has the usual actions under More, with what needs a saved proposal switched off', async () => {
     await open()
     await userEvent.click(button('More actions'))
     const items = await screen.findAllByRole('menuitem')
+    expect(screen.getByRole('menuitem', { name: 'Request Price Adjustment' })).toBeEnabled()
     const off = items.filter((i) => i.getAttribute('aria-disabled') === 'true')
     expect(off.map((i) => i.getAttribute('aria-label'))).toEqual([
       'Copy Proposal',
@@ -512,23 +592,54 @@ describe('Add Proposal', () => {
     await userEvent.click(batteries.getByRole('checkbox', { name: /expansion/ }))
     await userEvent.click(batteries.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await pick(/^Battery: Home battery, 10 kWh \(/, 'Extended Parts & Labor')
+    const warranty = within(screen.getByRole('region', { name: 'Warranty' }))
+    const row = (name: RegExp) => warranty.getByRole('row', { name })
+    expect(row(/^Battery: Home battery, 10 kWh \(/)).toHaveTextContent(/10 years\$0\.00$/)
+    await pick(/^Type of Battery: Home battery, 10 kWh \(/, 'Extended Parts & Labor')
+    expect(row(/^Battery: Home battery, 10 kWh \(/)).toHaveTextContent('$1,900.00')
+    expect(warranty.getByText('Total $1,900.00')).toBeInTheDocument()
     await userEvent.click(button('Save Proposal'))
     await waitFor(() => expect(saved).toHaveLength(1))
-    expect(saved[0].extendedBatteries).toEqual(['b3'])
+    expect(saved[0].extendedWarranties).toEqual({ b3: 25 })
+  })
+
+  it('asks for how many years once a warranty is not standard, and prices it by the system', async () => {
+    const saved = watchSaves()
+    await open()
+    await addArray('20')
+    const warranty = within(screen.getByRole('region', { name: 'Warranty' }))
+    // Only the standard one is offered for these, so there's nothing to pick.
+    expect(warranty.getByRole('row', { name: /^Panel Manufacturer Warranty 25 years/ })).toBeInTheDocument()
+    expect(warranty.queryByRole('combobox', { name: /^Years/ })).not.toBeInTheDocument()
+    await pick(/^Type of Roof Penetration/, 'Extended')
+    expect(list(/^Years of Roof Penetration/)).toHaveTextContent('10 years')
+    await pick(/^Years of Roof Penetration/, '20 years')
+    // $90 for each of the 8.2 kW.
+    expect(warranty.getByRole('row', { name: /^Roof Penetration/ })).toHaveTextContent(
+      '$738.00$90.00 × 8.2 kW',
+    )
+    const build = within(screen.getByRole('complementary', { name: 'Your Build' }))
+    expect(build.getByRole('list', { name: 'Extended Warranty in this build' })).toHaveTextContent(
+      'Roof Penetration20 years',
+    )
+    await userEvent.click(warranty.getByRole('button', { name: 'Cards' }))
+    expect(warranty.getByRole('list', { name: 'Installer Warranty' })).toHaveTextContent('$738.00')
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].extendedWarranties).toEqual({ roof: 20 })
   })
 
   it('keeps an allowance under its limit', async () => {
     const saved = watchSaves()
     await open()
     await userEvent.click(button('Add Allowance'))
-    await pick(/^Allowance/, 'Roofing')
+    await pick(/^Type of Allowance 1/, 'Roofing')
     expect(screen.getByText('Up to $15,000.00')).toBeInTheDocument()
-    await fill(box(/^Amount/), '15,001')
+    await fill(box(/^Amount of Allowance 1/), '15,001')
     await userEvent.click(button('Save Proposal'))
     expect(await screen.findByText('The most is $15,000.00')).toBeInTheDocument()
     expect(saved).toHaveLength(0)
-    await fill(box(/^Amount/), '15,000')
+    await fill(box(/^Amount of Allowance 1/), '15,000')
     expect(screen.queryByText('The most is $15,000.00')).not.toBeInTheDocument()
   })
 

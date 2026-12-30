@@ -1,6 +1,5 @@
 import AttachMoney from '@mui/icons-material/AttachMoney'
 import CheckIcon from '@mui/icons-material/Check'
-import MoneyOff from '@mui/icons-material/MoneyOff'
 import OpenInNew from '@mui/icons-material/OpenInNew'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -62,8 +61,10 @@ export interface BuildPanelProps {
   fileName: string
   /** Left out once the proposal is settled. */
   designChanges?: DesignToolsProps['changes']
-  /** Shows what the parts cost, here and on the page. Left out when the dealer always hides that. */
-  costs?: { shown: boolean; onShow: (shown: boolean) => void }
+  /** Whether to show what the parts cost. */
+  costsShown: boolean
+  /** Opens the commission, which also shows or hides the costs. */
+  onCommission: () => void
   /** Left out when plans can't be generated any more. */
   generate?: {
     onGenerate: () => void
@@ -86,21 +87,30 @@ export function BuildPanel({
   design,
   fileName,
   designChanges,
-  costs,
+  costsShown,
+  onCommission,
   generate,
 }: BuildPanelProps) {
   const [open, toggle] = useOpen()
   const { usageKwh, productionKwh, arrays } = build
-  const offset = usageKwh && productionKwh ? `${Math.round((productionKwh / usageKwh) * 100)}%` : '--'
   const figures: [string, string][] = [
-    ['System size', build.kw ? `${formatNumber(build.kw)} kW` : '--'],
-    ['Offset', offset],
-    ['Production', productionKwh ? `${formatNumber(productionKwh)} kWh` : '--'],
-    ['Usage', usageKwh ? `${formatNumber(usageKwh)} kWh` : '--'],
+    ['Usage (kWh)', usageKwh ? formatNumber(usageKwh) : '--'],
+    ['Production (kWh)', productionKwh ? formatNumber(productionKwh) : '--'],
+    [
+      'Offset (%)',
+      usageKwh && productionKwh ? formatNumber(Math.round((productionKwh / usageKwh) * 100)) : '--',
+    ],
   ]
   const shown: Design = { ...design, arrays }
-  const cost = (part: keyof ProposalBuild['costs']) => (costs?.shown ? build.costs[part] : undefined)
-  const costsButton = costs && <CostsButton {...costs} />
+  const cost = (part: keyof ProposalBuild['costs']) => (costsShown ? build.costs[part] : undefined)
+  const commissionButton = (
+    // It says nothing about the amount: the customer may be looking on.
+    <Tooltip title="Commission" placement="left">
+      <IconButton aria-label="Commission" onClick={onCommission} sx={navIconButtonSx}>
+        <AttachMoney fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  )
   const studio = { href: designStudioUrl, target: '_blank', rel: 'noopener' }
 
   return (
@@ -108,10 +118,10 @@ export function BuildPanel({
       title="Your Build"
       open={open}
       onToggle={toggle}
-      action={costsButton}
+      action={commissionButton}
       rail={
         <>
-          {costsButton}
+          {commissionButton}
           <Tooltip title="Open Design Studio (new tab)" placement="left">
             <IconButton aria-label="Open Design Studio (opens in a new tab)" {...studio} sx={navIconButtonSx}>
               <OpenInNew fontSize="small" />
@@ -200,7 +210,7 @@ export function BuildPanel({
       <Box
         component="dl"
         aria-label="Proposal summary"
-        sx={{ m: 0, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}
+        sx={{ m: 0, display: 'flex', justifyContent: 'space-between', gap: 0.75, whiteSpace: 'nowrap' }}
       >
         {figures.map(([label, value]) => (
           <div key={label}>
@@ -217,6 +227,7 @@ export function BuildPanel({
       <Part id="system" title={systemTitle} cost={cost('system')}>
         {build.panels && <Line name={build.panels.name} qty={build.panels.qty} />}
         {build.inverter && <Line name={build.inverter} qty={1} />}
+        {build.kw > 0 && <Line name="System Size" end={`${formatNumber(build.kw)} kW`} />}
       </Part>
       {itemLists.map((list) => (
         <Part key={list} id={list} title={listTitles[list]} cost={cost(list)}>
@@ -225,7 +236,14 @@ export function BuildPanel({
           ))}
         </Part>
       ))}
-      {costs?.shown && (
+      {build.warranties.length > 0 && (
+        <Part id="warranty" title="Extended Warranty" cost={cost('warranty')}>
+          {build.warranties.map((w, i) => (
+            <Line key={i} name={w.name} end={`${w.years} years`} />
+          ))}
+        </Part>
+      )}
+      {costsShown && (
         <Box
           sx={{
             borderTop: 1,
@@ -237,28 +255,11 @@ export function BuildPanel({
             ...textStyle.label,
           }}
         >
-          <span>Equipment Cost</span>
+          <span>Base Cost</span>
           <span>{formatCurrency(Object.values(build.costs).reduce((sum, n) => sum + n, 0))}</span>
         </Box>
       )}
     </SidePanel>
-  )
-}
-
-/** A dollar sign that is lit while costs show, and crossed out while they don't. */
-function CostsButton({ shown, onShow }: { shown: boolean; onShow: (shown: boolean) => void }) {
-  const label = shown ? 'Hide Costs' : 'Show Costs'
-  const Icon = shown ? AttachMoney : MoneyOff
-  return (
-    <Tooltip title={label} placement="left">
-      <IconButton
-        aria-label={label}
-        onClick={() => onShow(!shown)}
-        sx={{ ...navIconButtonSx, ...(shown && { color: 'st.accent', bgcolor: 'st.accentBg' }) }}
-      >
-        <Icon fontSize="small" />
-      </IconButton>
-    </Tooltip>
   )
 }
 
@@ -309,7 +310,7 @@ function Part(props: {
   )
 }
 
-function Line({ name, qty }: { name: string; qty: number }) {
+function Line({ name, ...props }: { name: string } & ({ qty: number } | { end: string })) {
   return (
     <Box
       component="li"
@@ -319,7 +320,7 @@ function Line({ name, qty }: { name: string; qty: number }) {
         {name}
       </Box>
       <Box component="span" sx={{ flexShrink: 0, fontWeight: 600 }}>
-        × {qty}
+        {'end' in props ? props.end : `× ${props.qty}`}
       </Box>
     </Box>
   )

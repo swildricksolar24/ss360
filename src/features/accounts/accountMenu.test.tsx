@@ -18,8 +18,8 @@ describe('Account menu', () => {
     expect(accountLink('Proposals')).toHaveAccessibleName(`Proposals (${at(second.siteNumber)})`)
     // On the single page, everything but Activity Log and List is a part of it.
     const links = within(menu()!).getAllByRole('link').slice(1)
-    expect(links).toHaveLength(13)
-    expect(links.filter((link) => link.getAttribute('href')?.startsWith('#'))).toHaveLength(11)
+    expect(links).toHaveLength(14)
+    expect(links.filter((link) => link.getAttribute('href')?.startsWith('#'))).toHaveLength(12)
     expect(accountLink('Site List')).toHaveAttribute(
       'href',
       expect.stringMatching(keepsSite(second.siteNumber)),

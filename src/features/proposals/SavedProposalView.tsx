@@ -5,7 +5,7 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Snackbar from '@mui/material/Snackbar'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import type { ProposalActions } from '../../api/proposals'
 import type { Account, NewProposal, PlanChoice, ProposalDocument, SavedProposal, Site } from '../../api/types'
@@ -49,11 +49,12 @@ import {
 import { UploadDocumentsDialog } from './UploadDocumentsDialog'
 import { ProposalSection } from './ProposalSection'
 import { BuildPanel } from './BuildPanel'
-import { OrderLater, PlansLater } from './LaterSections'
+import { PlansLater } from './LaterSections'
 import { buildFromSaved } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
 import { proposalAnchor, useShowInProposalMenu, type ProposalMenuState } from './proposalMenu'
-import { itemLists } from './newProposal'
+import { formFromProposal, itemLists } from './newProposal'
+import { CommissionDialog } from './CommissionDialog'
 import { belowHeader } from '../accounts/stickyHeader'
 import { goToSection } from '../accounts/useSectionOnScreen'
 
@@ -67,7 +68,7 @@ const places = {
 } as const
 
 type Asking =
-  | { what: 'submit' | 'cancel' | 'upload' | 'generate' | 'design' }
+  | { what: 'submit' | 'cancel' | 'commission' | 'upload' | 'generate' | 'design' }
   | { what: 'share' | 'accept' | 'remove'; plan: string }
   | { what: 'part'; part: EditPart; addedOnly?: boolean }
   | { what: 'plan'; letter: string }
@@ -82,6 +83,8 @@ export interface SavedProposalViewProps {
   repPhone?: string
   /** The equipment and plans on offer. Left out where nothing can be edited. */
   setup?: ProposalSetup
+  /** The site's notes. Left out inside an order, whose account has them. */
+  notes?: ReactNode
   /** Shows only the order still to submit: the next step, documents and checklist. */
   asOrder?: boolean
   /** On an order's page in the office: everything is there to see, and only documents can be added. */
@@ -103,6 +106,7 @@ export function SavedProposalView({
   actions,
   repPhone,
   setup,
+  notes,
   asOrder = false,
   readOnly = false,
   office,
@@ -163,13 +167,13 @@ export function SavedProposalView({
         entries: [
           { id: 'system', fill: saved.breakdown.arrays.length ? 'full' : 'empty' },
           ...itemLists.map((id) => ({ id, count: saved.breakdown[id].length })),
-          { id: 'price' },
           { id: 'warranty' },
           { id: 'display' },
-          { id: 'notes' },
+          { id: 'price' },
+          ...(notes ? [{ id: 'notes' as const }] : []),
           { id: 'plans', count: plans.length },
-          { id: 'documents' },
-          { id: 'checklist' },
+          // An order starts once a plan is accepted.
+          ...(accepted ? [{ id: 'documents' as const }, { id: 'checklist' as const }] : []),
         ],
       }
   // The form says what is on it itself.
@@ -558,6 +562,7 @@ export function SavedProposalView({
                   : []),
               ]
             : []),
+          ...(open ? [comingSoon('Request Price Adjustment')] : []),
           comingSoon('Copy Proposal'),
           ...(proposal.status === 'Canceled' || asOrder
             ? []
@@ -643,14 +648,13 @@ export function SavedProposalView({
           setup={setup}
           onSave={async (content) => (await saveContent(content)).proposal}
           onGenerate={generate}
+          notes={notes}
           page={{
             ref: form,
             proposal: saved,
             actions: headerActions,
             nextStep,
             plans: plansSection || undefined,
-            commissionShown,
-            onShowCommission: setCommissionShown,
             costsShown,
             onShowCosts: setCostsShown,
             onDesignRequest: openRequest && !office ? () => openRequest('design') : undefined,
@@ -689,7 +693,8 @@ export function SavedProposalView({
           design={design}
           fileName={number}
           designStatus={proposal.designStatus}
-          costs={{ shown: costsShown, onShow: setCostsShown }}
+          costsShown={costsShown}
+          onCommission={() => setAsking({ what: 'commission' })}
         />
       )}
 
@@ -736,8 +741,9 @@ export function SavedProposalView({
             saved={saved}
             site={site}
             hideCosts={hideCosts}
-            commissionShown={commissionShown}
-            onShowCommission={setCommissionShown}
+            notes={notes}
+            // On its own page the build panel's dollar sign opens it.
+            commission={ownPage ? undefined : { shown: commissionShown, onShow: setCommissionShown }}
           />
         </Box>
       )}
@@ -746,9 +752,6 @@ export function SavedProposalView({
       {!workspace && !onForm && ownPage && !plans.length && noPlans}
 
       {accepted && !workspace && orderBlock}
-      {!accepted && !workspace && !onForm && ownPage && (
-        <OrderLater canceled={proposal.status === 'Canceled'} />
-      )}
 
       {asOrder && !readOnly && (
         <RecordFooter
@@ -792,11 +795,23 @@ export function SavedProposalView({
           site={site}
           setup={setup}
           hideCosts={hideCosts}
-          onPriceAdjustment={() => show('Request Price Adjustment')}
+          costs={{ shown: costsShown, onShow: setCostsShown }}
           onSave={async (content) => {
             await saveContent(content)
             close()
           }}
+          onClose={close}
+        />
+      )}
+      {asking?.what === 'commission' && (
+        <CommissionDialog
+          value={formFromProposal(saved.content)}
+          totals={{
+            baseCost: saved.breakdown.baseCost,
+            extraCost: saved.breakdown.fees.reduce((sum, fee) => sum + fee.amount, 0),
+            kw: saved.breakdown.arrays.reduce((sum, a) => sum + a.kw, 0),
+          }}
+          costs={{ shown: costsShown, onShow: setCostsShown }}
           onClose={close}
         />
       )}

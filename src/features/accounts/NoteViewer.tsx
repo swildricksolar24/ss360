@@ -106,7 +106,8 @@ function NoteWindow({ note, titleId, place, step, hasStep, close, accountNumber,
 
   async function save() {
     if (!text.trim()) return setError('Write the note first.')
-    await send(() => actions!.change('notes', note.id, { note: text.trim(), pinned, popup }))
+    // It stays open, now with nothing to save.
+    if (await send(() => actions!.change('notes', note.id, { note: text.trim(), pinned, popup }))) reset()
   }
 
   const arrow = (side: 'left' | 'right', label: string, by: number, icon: ReactNode) => (

@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { layout, radius, size } from '../../theme'
-import { arrayColumns, panelWidth, type Design } from './designPicture'
+import { arrayColumns, panelWidth, shortSideToFit, type Design } from './designPicture'
 import { PinMap } from './PinMap'
 
 /**
@@ -29,6 +29,8 @@ export function DesignDrawing({ design, large = false }: { design: Design; large
     )
   if (!arrays.length && location) return <PinMap location={location} />
   const empty = arrays.length === 0
+  // The same height whatever is drawn, so what's under it stays put.
+  const short = large ? size.solarPanelLarge : shortSideToFit(arrays)
   return (
     <Box
       role={empty ? undefined : 'img'}
@@ -39,9 +41,10 @@ export function DesignDrawing({ design, large = false }: { design: Design; large
       }
       sx={{
         flex: 1,
-        minHeight: layout.chatPictureHeight,
+        ...(large
+          ? { minHeight: layout.chatPictureHeight, overflowX: 'auto' }
+          : { height: layout.chatPictureHeight, overflow: 'hidden' }),
         p: 2,
-        overflowX: 'auto',
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
@@ -58,7 +61,7 @@ export function DesignDrawing({ design, large = false }: { design: Design; large
           sx={{
             display: 'grid',
             gap: 0.25,
-            gridTemplateColumns: `repeat(${arrayColumns(array.qty)}, ${panelWidth(array, large ? size.solarPanelLarge : size.solarPanel)}px)`,
+            gridTemplateColumns: `repeat(${arrayColumns(array.qty)}, ${panelWidth(array, short)}px)`,
           }}
         >
           {Array.from({ length: array.qty }, (_, panel) => (

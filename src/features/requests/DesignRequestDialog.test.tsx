@@ -157,6 +157,16 @@ describe('Design Request', () => {
     await submit()
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(screen.getByText(`Design request sent for ${second.address.split(',')[0]}.`)).toBeInTheDocument()
+    // It's in the site's Design Requests, where a click opens what was asked for.
+    const requests = () => within(screen.getByRole('table', { name: 'Design Requests' }))
+    const row = await requests().findByRole('button', { name: new RegExp(`^${second.siteNumber}-`) })
+    expect(within(row.closest('tr')!).getByText('New')).toBeInTheDocument()
+    await userEvent.click(row)
+    const panel = within(await screen.findByRole('dialog', { name: 'Design Request' }))
+    expect(await panel.findByRole('heading', { name: 'Request Form' })).toBeInTheDocument()
+    expect(panel.queryByRole('link', { name: 'Open Site' })).not.toBeInTheDocument()
+    await userEvent.click(panel.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await userEvent.click(accountLink('Activity Log'))
     expect(screen.getByRole('table', { name: 'Activity Log' })).toHaveTextContent(
       `Design request sent for site ${second.siteNumber}`,

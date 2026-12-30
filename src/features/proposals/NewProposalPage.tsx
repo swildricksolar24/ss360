@@ -7,6 +7,7 @@ import { QueryState } from '../../components/data'
 import { accountPath } from '../../lib/paths'
 import { useRole } from '../auth/signedInUser'
 import { siteToOpen } from '../accounts/accountSites'
+import { InternalNotes } from './InternalNotes'
 import { NewProposalView } from './NewProposalView'
 import { kindNamed } from './proposalKinds'
 
@@ -49,6 +50,7 @@ function SiteProposal({ account: { account, sites }, site }: { account: AccountD
             'proposals',
             sites.length > 1 ? site.siteNumber : undefined,
           )}
+          notes={<InternalNotes accountNumber={account.accountNumber} siteNumber={site.siteNumber} />}
           onSave={add.mutateAsync}
           onDesignRequest={role === 'Dealer' ? designRequest.mutateAsync : undefined}
           onSurveyRequest={surveyRequest.mutateAsync}

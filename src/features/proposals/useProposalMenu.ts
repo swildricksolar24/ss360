@@ -13,7 +13,9 @@ import {
 
 /** Until the page says what it has. */
 const whileLoading: ProposalMenuState = {
-  entries: proposalSections.map(({ id }) => ({ id })),
+  entries: proposalSections
+    .filter(({ id }) => id !== 'documents' && id !== 'checklist')
+    .map(({ id }) => ({ id })),
 }
 
 export interface ProposalMenuData {
@@ -28,7 +30,7 @@ export interface ProposalMenuData {
 }
 
 export function proposalMenuItems(state: ProposalMenuState): AccountMenuItem[] {
-  return proposalSections.flatMap(({ id, label, icon, section }) => {
+  return proposalSections.flatMap(({ id, label, icon }) => {
     const entry = state.entries.find((e) => e.id === id)
     if (!entry) return []
     const anchor = proposalAnchor(id)
@@ -37,7 +39,7 @@ export function proposalMenuItems(state: ProposalMenuState): AccountMenuItem[] {
         ...entry,
         label: entry.label ?? label,
         icon,
-        section,
+        section: 'parts',
         to: `#${anchor}`,
         ...(state.onPick ? { onSelect: () => state.onPick!(id) } : { anchor }),
         current: state.current === id,

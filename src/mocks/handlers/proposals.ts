@@ -33,7 +33,7 @@ import {
   withContent,
   type ProposalRecord,
 } from '../data/proposalStore'
-import { addActivity, addNote, author, detailsOf, findAccount, findSite } from './dealer'
+import { addActivity, author, detailsOf, findAccount, findSite } from './dealer'
 import { savedSystemSettings } from './settings'
 
 const answer = (record: ProposalRecord, status = 200) => {
@@ -124,13 +124,11 @@ export const proposalHandlers = [
     const sent = (await request.json()) as NewProposal
     const { proposal } = keepProposal(newRecord(site, sent))
     addActivity(account, `Proposal ${proposal.proposalNumber} created`)
-    addNote(account, sent.note, proposal.proposalNumber)
     return HttpResponse.json(proposal, { status: 201 })
   }),
 
   action<NewProposal>('content', (record, content) => {
     if (!isOpen(record.proposal)) return { activity: '' }
-    addNote(findAccount(record.proposal.accountNumber)!, content.note, record.proposal.proposalNumber)
     return { record: withContent(record, content), activity: 'changed' }
   }),
   action<{ plan: string; choice: PlanChoice }>('plan', (record, { plan, choice }) => {

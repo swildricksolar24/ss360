@@ -162,6 +162,22 @@ export const proposalCatalog: ProposalCatalog = {
     { name: 'Permit Fees', amount: 0 },
     { name: 'Design Fees', amount: 0 },
   ],
+  // As many years as live has. The prices are made up.
+  warranties: {
+    panel: { standardYears: 25, extended: [] },
+    inverter: { standardYears: 10, extended: [] },
+    battery: { standardYears: 10, extended: [{ years: 25, cost: 1900 }] },
+    roof: {
+      standardYears: 5,
+      extended: [
+        { years: 10, cost: 45 },
+        { years: 20, cost: 90 },
+        { years: 25, cost: 115 },
+      ],
+    },
+    workmanship: { standardYears: 10, extended: [{ years: 25, cost: 80 }] },
+    racking: { standardYears: 25, extended: [] },
+  },
   rebates: [
     { code: 'SAMPLE500', amount: 500 },
     { code: 'SAMPLE1500', amount: 1500 },

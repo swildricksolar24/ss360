@@ -2,13 +2,20 @@ import TableRowsIcon from '@mui/icons-material/TableRowsOutlined'
 import ViewAgendaIcon from '@mui/icons-material/ViewAgendaOutlined'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
+import type { Theme } from '@mui/material/styles'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import { useKeptChoice } from '../../lib/useKeptChoice'
 
 export type CardsOrTable = 'cards' | 'table'
 
-/** Kept in this browser, for each list on its own. */
-export const useCardsOrTable = (list: string) =>
-  useKeptChoice<CardsOrTable>(`ss360.view.${list}`, ['cards', 'table'])
+/** Kept in this browser, for each list on its own. Phones start with cards: they are too narrow for fields in a table. */
+export function useCardsOrTable(list: string, usual: CardsOrTable = 'cards') {
+  const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'), { noSsr: true })
+  return useKeptChoice<CardsOrTable>(
+    `ss360.view.${list}`,
+    usual === 'cards' || phone ? ['cards', 'table'] : ['table', 'cards'],
+  )
+}
 
 export interface ViewSwitchProps {
   /** What it's for, e.g. "Show arrays as". */

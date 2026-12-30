@@ -17,15 +17,18 @@ export interface RequestPanelProps {
   requestNumber: string
   query: UseQueryResult<DesignRequestDetail>
   onClose: () => void
+  /** Over the account the request is for, so there's no way to its site: you're there. */
+  onAccount?: boolean
 }
 
 /**
- * One of a dealer's requests, sliding in from the side over their Requests list: what they sent, where
+ * One of a dealer's requests, sliding in from the side over their Requests list or the account: what they sent, where
  * it stands, and a way to the site (and the proposal, once designed).
  */
-export function RequestPanel({ requestNumber, query, onClose }: RequestPanelProps) {
+export function RequestPanel({ requestNumber, query, onClose, onAccount = false }: RequestPanelProps) {
   const titleId = useId()
   const detail = query.data
+  const toProposal = detail?.request.status === 'Completed' && detail.request.proposalNumber
   return (
     <Drawer
       anchor="right"
@@ -72,24 +75,26 @@ export function RequestPanel({ requestNumber, query, onClose }: RequestPanelProp
             <CloseIcon />
           </IconButton>
         </Box>
-        {detail && (
+        {detail && (!onAccount || toProposal) && (
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            <Button
-              variant="outlined"
-              size="small"
-              component={RouterLink}
-              to={accountPath(detail.account.accountNumber, 'details', detail.site.siteNumber)}
-            >
-              Open Site
-            </Button>
-            {detail.request.status === 'Completed' && detail.request.proposalNumber && (
+            {!onAccount && (
+              <Button
+                variant="outlined"
+                size="small"
+                component={RouterLink}
+                to={accountPath(detail.account.accountNumber, 'details', detail.site.siteNumber)}
+              >
+                Open Site
+              </Button>
+            )}
+            {toProposal && (
               <Button
                 variant="contained"
                 size="small"
                 component={RouterLink}
                 to={proposalPath({
                   accountNumber: detail.account.accountNumber,
-                  proposalNumber: detail.request.proposalNumber,
+                  proposalNumber: toProposal,
                 })}
               >
                 View Proposal

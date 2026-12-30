@@ -157,7 +157,7 @@ export function accountMenuItems(
           }
         })
   const tables: AccountMenuItem[] = accountTableTabs.map(({ id, label, icon, section }) => {
-    const count = detail?.[id].length
+    const count = detail?.[id === 'design-requests' ? 'designRequests' : id].length
     return {
       id,
       label,

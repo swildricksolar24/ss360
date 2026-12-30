@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import { accountDetail, accounts } from '../../mocks/data/dealer'
 import { areaChoices, detailsFromSite } from '../../mocks/data/projectDetails'
 import { utilitiesFor } from '../../mocks/data/utilities'
+import { designRequestsOf } from '../../mocks/data/designRequests'
 import { withLeaveRouter } from '../../test/withRouter'
 import type { ProjectDetails, Site } from '../../api/types'
 import { ProjectDetailsForm } from '../sites/ProjectDetailsForm'
@@ -17,6 +18,8 @@ const busiest = [...details].sort(
 )[0]
 const needsFix = details.find((d) => d.orders.some((o) => o.orderStatus === 'Attention Required'))!
 const brandNew = details.find((d) => d.proposals.length === 0)!
+const requested = details.find((d) => designRequestsOf(d.sites).length)!
+const withRequests = { ...requested, designRequests: designRequestsOf(requested.sites) }
 const severalSites = details.find((d) => d.sites.length > 2)!
 
 /** The Details cards about a site, open to edit, as the page shows them once they have loaded. */
@@ -91,6 +94,9 @@ export const DetailsFilledIn: Story = {
   },
 }
 export const Proposals: Story = { args: { tab: 'proposals' } }
+export const DesignRequests: Story = {
+  args: { tab: 'design-requests', detail: withRequests, siteNumber: siteToOpen(withRequests) },
+}
 export const Orders: Story = { args: { tab: 'orders' } }
 export const Files: Story = { args: { tab: 'files' } }
 export const Notes: Story = { args: { tab: 'notes' } }

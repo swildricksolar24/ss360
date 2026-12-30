@@ -2,6 +2,7 @@ import type { ProposalCatalog } from '../../api/types'
 import { parseNumber } from '../../lib/parseNumber'
 import { itemLists, pickedItems, type ArrayRow, type ProposalForm } from './newProposal'
 import { lossFactor } from './systemLoss'
+import { warrantiesOf } from './warranties'
 
 // The prototype's own estimates, so the numbers move as the form is filled in. When the real API is
 // connected, use the portal's figures: it works them out with rules this doesn't know.
@@ -36,18 +37,26 @@ export function proposalTotals(form: ProposalForm, catalog: ProposalCatalog) {
   const kw = sum('kw')
   const watts = kw * 1000
   const systemCost = sum('cost')
-  const baseCost = systemCost + items
+  const warranties = warrantiesOf(form, catalog, kw)
+  const warrantyCost = warranties.reduce((total, w) => total + w.cost, 0)
+  // On the live portal too, the warranties are in the base cost.
+  const baseCost = systemCost + items + warrantyCost
+  const extraCost = catalog.fees.reduce((total, fee) => total + fee.amount, 0)
+  // Only one of the two is filled in: either way to say the same commission.
   const commission = typed(form.perWatt) * watts + typed(form.lumpSum)
   return {
     panels: sum('qty'),
     kw,
     kwh: sum('kwh'),
     systemCost,
+    warranties,
+    warrantyCost,
     baseCost,
+    extraCost,
     commission,
     /** Per watt, or null without panels. */
-    basePpw: watts ? baseCost / watts : null,
-    systemPpw: watts ? (baseCost + commission) / watts : null,
+    basePpw: watts ? (baseCost + extraCost) / watts : null,
+    systemPpw: watts ? (baseCost + extraCost + commission) / watts : null,
   }
 }
 export type ProposalTotals = ReturnType<typeof proposalTotals>

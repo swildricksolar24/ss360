@@ -25,12 +25,21 @@ export interface ActionsMenuProps {
   fullLabel?: string
   actions: MenuAction[]
   size?: 'small' | 'medium'
+  /** Before the label, e.g. a plus sign on a list of things to add. */
+  startIcon?: ReactNode
   /** Shows only live's three dots, for the end of a table row. The label is for screen readers. */
   dots?: boolean
 }
 
 /** A button that opens a list of things to do with one record. */
-export function ActionsMenu({ label, fullLabel, actions, size = 'medium', dots }: ActionsMenuProps) {
+export function ActionsMenu({
+  label,
+  fullLabel,
+  actions,
+  size = 'medium',
+  startIcon,
+  dots,
+}: ActionsMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const chosen = useRef<(() => void) | null>(null)
   const id = useId()
@@ -52,6 +61,7 @@ export function ActionsMenu({ label, fullLabel, actions, size = 'medium', dots }
           {...button}
           size={size}
           variant="outlined"
+          startIcon={startIcon}
           endIcon={<KeyboardArrowDownIcon />}
           aria-label={fullLabel}
         >

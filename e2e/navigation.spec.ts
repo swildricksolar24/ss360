@@ -138,6 +138,8 @@ test('opens an account from the list and moves around with its own menu', async 
   }
   // By keyboard: Tab moves down the menu, Enter goes to that part.
   await menu.getByRole('link', { name: /^Proposals/ }).focus()
+  // Past Design Requests, to Orders.
+  await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(page.locator('#account-orders')).toBeFocused()
@@ -515,7 +517,9 @@ test('a dealer can add a proposal', async ({ page }) => {
   await catalog.getByRole('checkbox', { name: 'Home battery, 10 kWh (sample)' }).check()
   await catalog.getByRole('button', { name: 'Save' }).click()
   await expect(catalog).toHaveCount(0)
-  await expect(page.getByLabel('Proposal summary').getByText('8.2 kW', { exact: true })).toBeInViewport()
+  await expect(
+    page.getByLabel('Panels + Inverters in this build').getByText('8.2 kW', { exact: true }),
+  ).toBeInViewport()
   await page.getByRole('button', { name: 'Save proposal' }).click()
   await expect(page).toHaveURL(/\/accounts\/C1000130\/proposals\/130-0030-03-01$/)
   await expect(page.getByText('Proposal 130-0030-03-01 saved.')).toBeVisible()
@@ -538,8 +542,11 @@ test('a proposal opens with its own menu and build panel', async ({ page }) => {
   await page.getByRole('table').getByRole('link').first().click()
   await expect(page).toHaveURL(/\/accounts\/C\d+\/proposals\/[\d-]+$/)
   await expect(page.getByRole('navigation', { name: 'Account' })).toHaveCount(0)
-  await page.getByRole('navigation', { name: 'Proposal' }).getByRole('link', { name: 'Notes' }).click()
-  await expect(page.getByRole('region', { name: 'Notes' })).toBeInViewport()
+  await page
+    .getByRole('navigation', { name: 'Proposal' })
+    .getByRole('link', { name: 'Internal Notes' })
+    .click()
+  await expect(page.getByRole('region', { name: 'Internal Notes' })).toBeInViewport()
   // The build stays in view while the page scrolls.
   await expect(page.getByRole('complementary', { name: 'Your Build' })).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('region', { name: 'Next step' })).toBeVisible()

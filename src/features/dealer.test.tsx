@@ -13,6 +13,7 @@ import {
 } from '../mocks/data/dealer'
 import { formatDollars } from '../lib/format'
 import { server } from '../mocks/node'
+import { designRequestsOf } from '../mocks/data/designRequests'
 import { accountLink, pickSite, siteSwitch } from '../test/accountMenu'
 import { pickFilter } from '../test/pickFilter'
 import { renderRoute } from '../test/renderRoute'
@@ -273,8 +274,8 @@ describe('Account page', () => {
     expect(router.state.location.pathname).toBe(`/accounts/${account.accountNumber}/details`)
     expect(screen.getByText(new RegExp(account.email))).toBeInTheDocument()
     const menu = screen.getByRole('navigation', { name: 'Account' })
-    // Back to the accounts list, Activity Log, the five Details cards, then the six tables (one site, so no List).
-    expect(within(menu).getAllByRole('link')).toHaveLength(13)
+    // Back to the accounts list, Activity Log, the five Details cards, then the seven tables (one site, so no List).
+    expect(within(menu).getAllByRole('link')).toHaveLength(14)
     expect(within(menu).getByRole('link', { name: 'Activity Log' })).toHaveAttribute(
       'href',
       `/accounts/${account.accountNumber}/activity`,
@@ -282,7 +283,7 @@ describe('Account page', () => {
     expect(within(menu).getByRole('link', { name: 'Back to Accounts' })).toHaveAttribute('href', '/accounts')
     expect(within(menu).queryByRole('link', { name: /^(Details|Chats|List)/ })).not.toBeInTheDocument()
     expect(await screen.findByRole('form', { name: 'Project Details' })).toBeInTheDocument()
-    for (const name of ['Proposals', 'Orders', 'Files', 'Notes', 'Contacts', 'Referrals'])
+    for (const name of ['Proposals', 'Design Requests', 'Orders', 'Files', 'Notes', 'Contacts', 'Referrals'])
       expect(screen.getByRole('table', { name })).toBeInTheDocument()
     // The Activity Log is a page of its own.
     expect(screen.queryByRole('table', { name: 'Activity Log' })).not.toBeInTheDocument()
@@ -439,6 +440,11 @@ describe('Account page', () => {
         'Proposal #, Type, kW (DC), Panel, Panel Qty, Battery, Battery Qty, Status, Design Status, Last Modified',
       ],
       [
+        'design-requests',
+        'Design Requests',
+        'Request #, Type, Proposal #, Requested On, Designer, Completed On, Status',
+      ],
+      [
         'orders',
         'Orders',
         'Proposal #, Type, Plan Name, Submitted On, Document Status, Engineering Status, Order Status',
@@ -452,7 +458,8 @@ describe('Account page', () => {
       expected.map(([, name]) => name),
     )
     for (const [id, name, columns] of expected) {
-      const link = accountLink(new RegExp(`^${name} \\(${detail[id].length}\\)`))
+      const count = id === 'design-requests' ? designRequestsOf(detail.sites).length : detail[id].length
+      const link = accountLink(new RegExp(`^${name} \\(${count}\\)`))
       expect(link).toHaveAttribute('href', `#account-${id}`)
       await userEvent.click(link)
       // The same page, at that table.

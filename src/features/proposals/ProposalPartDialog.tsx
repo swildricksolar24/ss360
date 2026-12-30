@@ -1,16 +1,9 @@
 import Alert from '@mui/material/Alert'
 import { useState } from 'react'
-import type { NewProposal, SavedProposal, Site, WarrantyType } from '../../api/types'
-import {
-  FieldGrid,
-  FormDialog,
-  FormSection,
-  SelectField,
-  TextField,
-  useFormSending,
-} from '../../components/form'
+import type { NewProposal, SavedProposal, Site } from '../../api/types'
+import { FormDialog, FormSection, TextField, useFormSending } from '../../components/form'
 import { CatalogDialog } from './CatalogDialog'
-import { EquipmentWarrantyFields } from './EquipmentWarrantyFields'
+import { CommissionDialog } from './CommissionDialog'
 import {
   formFromProposal,
   itemLists,
@@ -19,8 +12,6 @@ import {
   proposalErrors,
   proposalFromForm,
   proposalLimits,
-  warrantyTypes,
-  warrantyYears,
   withNewArray,
   type ItemList,
   type ProposalErrors,
@@ -30,10 +21,19 @@ import {
 import { PriceSection, type PriceGroup } from './PriceSection'
 import { defaultsFor, proposalFigures, type ProposalSetup } from './proposalFigures'
 import { SystemSection } from './SystemSection'
+import { WarrantyList } from './WarrantyList'
 
 /** What one card's options open. Adding starts with an empty row. */
 export type EditPart =
-  'name' | 'system' | 'addArray' | ItemList | PriceGroup | 'addAllowance' | 'equipmentWarranty' | 'warranty'
+  | 'name'
+  | 'system'
+  | 'addArray'
+  | ItemList
+  | 'commission'
+  | PriceGroup
+  | 'addAllowance'
+  | 'equipmentWarranty'
+  | 'warranty'
 
 const isList = (part: EditPart): part is ItemList => (itemLists as readonly string[]).includes(part)
 const titles: Record<EditPart, string> = {
@@ -52,7 +52,6 @@ const titles: Record<EditPart, string> = {
 const checks: Partial<Record<EditPart, (keyof ProposalErrors)[]>> = {
   system: ['panelMaker', 'inverterMaker', 'arrays'],
   addArray: ['panelMaker', 'inverterMaker', 'arrays'],
-  commission: ['perWatt', 'lumpSum'],
   allowances: ['allowances'],
   addAllowance: ['allowances'],
   payment: ['downPayment', 'consultantDiscount', 'dealerDiscount'],
@@ -68,7 +67,8 @@ export interface ProposalPartDialogProps {
   hideCosts: boolean
   /** Saves the proposal with this part changed. The window stays open with an error if this fails. */
   onSave: (content: NewProposal) => Promise<unknown>
-  onPriceAdjustment: () => void
+  /** For the commission's window, which can show or hide the costs. */
+  costs: { shown: boolean; onShow: (shown: boolean) => void }
   onClose: () => void
 }
 
@@ -106,7 +106,7 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
     send(async () => {
       await onSave(
         part === 'name'
-          ? { ...saved.content, proposalName: next.proposalName.trim(), note: '' }
+          ? { ...saved.content, proposalName: next.proposalName.trim() }
           : proposalFromForm(next, proposalFigures(next, setup, site).inverter),
       )
     })
@@ -132,15 +132,19 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
       </CatalogDialog>
     )
 
-  const warranty = (label: string, field: 'roofWarranty' | 'workmanshipWarranty', years: number) => (
-    <SelectField
-      label={label}
-      options={warrantyTypes}
-      value={form[field]}
-      onChange={(value) => set({ [field]: value as WarrantyType })}
-      helperText={`${years} years`}
-    />
-  )
+  if (part === 'commission')
+    return (
+      <CommissionDialog
+        value={start}
+        totals={totals}
+        costs={defaults.hideCosts ? undefined : props.costs}
+        note={plansGo}
+        // Not `send`: the window says itself how the saving goes.
+        onSave={(commission) => onSave(proposalFromForm({ ...form, ...commission }, inverter))}
+        onClose={onClose}
+      />
+    )
+
   const price = (only: PriceGroup) => (
     <PriceSection
       only={only}
@@ -150,8 +154,6 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
       catalog={catalog}
       totals={totals}
       hideCosts={hideCosts}
-      commissionShown
-      onPriceAdjustment={props.onPriceAdjustment}
     />
   )
 
@@ -196,20 +198,30 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
           headingLevel={3}
         />
       )}
-      {part === 'commission' && price('commission')}
       {(part === 'allowances' || part === 'addAllowance') && price('allowances')}
       {part === 'payment' && price('payment')}
       {part === 'equipmentWarranty' && (
         <FormSection title="Warranty" headingLevel={3}>
-          <EquipmentWarrantyFields form={form} onChange={set} catalog={catalog} />
+          <WarrantyList
+            only="equipment"
+            warranties={totals.warranties}
+            kw={totals.kw}
+            form={form}
+            onChange={set}
+            hideCosts={hideCosts}
+          />
         </FormSection>
       )}
       {part === 'warranty' && (
         <FormSection title="Warranty" headingLevel={3}>
-          <FieldGrid columns={2}>
-            {warranty('Roof Penetration', 'roofWarranty', warrantyYears.roof)}
-            {warranty('Workmanship', 'workmanshipWarranty', warrantyYears.workmanship)}
-          </FieldGrid>
+          <WarrantyList
+            only="installer"
+            warranties={totals.warranties}
+            kw={totals.kw}
+            form={form}
+            onChange={set}
+            hideCosts={hideCosts}
+          />
         </FormSection>
       )}
     </FormDialog>

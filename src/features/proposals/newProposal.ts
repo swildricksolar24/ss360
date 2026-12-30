@@ -9,7 +9,6 @@ import type {
   ProposalPart,
   SystemChoices,
   SystemLosses,
-  WarrantyType,
 } from '../../api/types'
 import { formatCurrency } from '../../lib/format'
 import { parseNumber } from '../../lib/parseNumber'
@@ -33,8 +32,6 @@ export const listAdd: Record<ItemList, string> = {
 }
 /** What an item's `detail` is, as the live portal calls it. */
 export const listDetail: Record<ItemList, string> = { batteries: 'Mfr.', adders: 'UOM', mainService: 'Type' }
-/** How long each warranty lasts. */
-export const warrantyYears = { panel: 25, inverter: 10, battery: 10, roof: 10, workmanship: 10, racking: 25 }
 
 export interface ArrayRow {
   id: number
@@ -71,16 +68,13 @@ export interface ProposalForm extends Record<ItemList, Quantities>, Record<Amoun
   allowances: AllowanceRow[]
   rebateCode: string
   show: ProposalPart[]
-  /** By id. One taken off the proposal is left out when saving. */
-  extendedBatteries: string[]
-  roofWarranty: WarrantyType
-  workmanshipWarranty: WarrantyType
-  note: string
+  /** Years by battery id, 'roof' or 'workmanship'. A battery taken off the proposal is left out when saving. */
+  extendedWarranties: Record<string, number>
   designImage: string | null
   designLocation: DesignLocation | null
 }
 
-export const proposalLimits = { proposalName: 250, note: 2400 }
+export const proposalLimits = { proposalName: 250 }
 
 export function startingForm(
   defaults: ProposalDefaults,
@@ -110,10 +104,7 @@ export function startingForm(
     allowances: [],
     rebateCode: '',
     show,
-    extendedBatteries: [],
-    roofWarranty: 'Standard',
-    workmanshipWarranty: 'Standard',
-    note: '',
+    extendedWarranties: {},
     designImage: null,
     designLocation: null,
   }
@@ -123,7 +114,7 @@ const typedAmount = (n: number | null) => (n === null ? '' : String(n))
 const typedQuantities = (items: NewProposal['adders']): Quantities =>
   Object.fromEntries(items.map((i) => [i.id, String(i.qty)]))
 
-/** A saved proposal's answers, as the form holds them. The note starts empty: saving adds another. */
+/** A saved proposal's answers, as the form holds them. */
 export const formFromProposal = (p: NewProposal): ProposalForm => ({
   proposalName: p.proposalName,
   kind: p.kind,
@@ -155,10 +146,7 @@ export const formFromProposal = (p: NewProposal): ProposalForm => ({
   allowances: p.allowances.map((a, i) => ({ id: i + 1, type: a.type, amount: String(a.amount) })),
   rebateCode: p.rebateCode ?? '',
   show: p.show,
-  extendedBatteries: p.extendedBatteries,
-  roofWarranty: p.roofWarranty,
-  workmanshipWarranty: p.workmanshipWarranty,
-  note: '',
+  extendedWarranties: p.extendedWarranties,
   designImage: p.designImage ?? null,
   designLocation: p.designLocation ?? null,
 })
@@ -166,7 +154,6 @@ export const formFromProposal = (p: NewProposal): ProposalForm => ({
 /** Not in the plans' prices, so changing these keeps the plans. */
 const unpriced = {
   proposalName: '',
-  note: '',
   show: [],
   mainServicePanel: null,
   designImage: null,
@@ -238,11 +225,6 @@ export const withArrayCopy = (form: ProposalForm, index: number): ProposalForm =
   arrays: form.arrays.toSpliced(index + 1, 0, { ...form.arrays[index], id: nextId(form.arrays) }),
 })
 
-export const warrantyTypes: { value: WarrantyType; label: string }[] = [
-  { value: 'Standard', label: 'Standard' },
-  { value: 'Extended', label: 'Extended' },
-]
-
 export type RowErrors = Partial<Record<keyof ArrayRow, string>>
 export interface ProposalErrors extends Partial<Record<Amount, string>> {
   customer?: string
@@ -264,6 +246,10 @@ const between = (text: string, max: number) => {
   const n = parseNumber(text)
   return n !== null && n >= 0 && n <= max
 }
+
+/** What's wrong with an amount that may be left empty. */
+export const amountError = (text: string) =>
+  Number.isNaN(parseNumber(text)) ? 'Enter an amount, like 500' : undefined
 
 /** Items picked without saying how many, by id. */
 export function itemErrors(picked: Quantities): Record<string, string> | undefined {
@@ -314,9 +300,7 @@ export function proposalErrors(
       })),
     ),
     items: itemErrors({ ...v.batteries, ...v.adders, ...v.mainService }),
-    ...Object.fromEntries(
-      amounts.map((a) => [a, Number.isNaN(parseNumber(v[a])) ? 'Enter an amount, like 500' : undefined]),
-    ),
+    ...Object.fromEntries(amounts.map((a) => [a, amountError(v[a])])),
   })
 }
 
@@ -358,10 +342,11 @@ export function proposalFromForm(v: ProposalForm, inverterModel: string): NewPro
     dealerDiscount: amount('dealerDiscount'),
     rebateCode: v.rebateCode || null,
     show: v.show,
-    extendedBatteries: Object.keys(v.batteries).filter((id) => v.extendedBatteries.includes(id)),
-    roofWarranty: v.roofWarranty,
-    workmanshipWarranty: v.workmanshipWarranty,
-    note: v.note.trim(),
+    extendedWarranties: Object.fromEntries(
+      ['roof', 'workmanship', ...Object.keys(v.batteries)]
+        .filter((id) => id in v.extendedWarranties)
+        .map((id) => [id, v.extendedWarranties[id]]),
+    ),
     designImage: v.designImage,
     designLocation: v.designLocation,
   }

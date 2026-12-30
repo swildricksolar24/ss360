@@ -5,6 +5,7 @@ import type {
   OrderEvent,
   ProposalSystem,
   Site,
+  SiteDesignRequest,
 } from '../../api/types'
 import { isKept } from './deletedSites'
 import { every } from './everyDealer'
@@ -155,6 +156,11 @@ let kept = sampleRequests()
 export const resetDesignRequests = () => void (kept = sampleRequests())
 
 export const designRequests = () => kept.filter((r) => isKept(r.form))
+/** Those about these sites, as their account lists them. */
+export const designRequestsOf = (sites: readonly Site[]): SiteDesignRequest[] =>
+  designRequests()
+    .filter(({ form }) => sites.some((s) => s.siteNumber === form.siteNumber))
+    .map(({ request, form }) => ({ ...request, siteNumber: form.siteNumber }))
 export const findDesignRequest = (requestNumber: unknown) =>
   kept.find((r) => r.request.requestNumber === requestNumber)
 

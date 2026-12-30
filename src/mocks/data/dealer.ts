@@ -850,6 +850,8 @@ export function accountDetail(
     account,
     sites: from.sites.filter((s) => s.accountNumber === accountNumber),
     proposals: accountProposals,
+    // The design team's list has these (designRequestsOf).
+    designRequests: [],
     orders: from.orders.filter((o) => o.accountNumber === accountNumber),
     files,
     notes,

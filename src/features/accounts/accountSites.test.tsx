@@ -86,7 +86,7 @@ describe('Switching sites', () => {
   it("shows each site's own files, notes and activity, with no address in the headings", async () => {
     const whole = accountDetail(account.accountNumber)!
     await open(`${base}/files?site=${first.siteNumber}`)
-    for (const name of ['Proposals', 'Orders', 'Files', 'Notes'])
+    for (const name of ['Proposals', 'Design Requests', 'Orders', 'Files', 'Notes'])
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
     const rows = (name: string) => within(table(name)).getAllByRole('row').length - 1
     const activity = (site: string) => Math.min(siteDetail(whole, site).activity.length, 10)

@@ -35,7 +35,7 @@ import {
   isMine,
   isMyDealership,
 } from '../data/dealerships'
-import { addDesignRequest, resetDesignRequests } from '../data/designRequests'
+import { addDesignRequest, designRequestsOf, resetDesignRequests } from '../data/designRequests'
 import { deleteSite, isKept, resetDeletedSites } from '../data/deletedSites'
 import { every } from '../data/everyDealer'
 import { areaChoices, detailsFromNewSite, detailsFromSite, siteFromDetails } from '../data/projectDetails'
@@ -196,19 +196,6 @@ export function addActivity(account: Account, activity: string, siteNumber = sit
 /** Who is signed in, for the "Created by" column. */
 export const author = () => signedInUser().name ?? signedInUser().email
 
-/** A note about a proposal, by whoever is signed in. */
-export function addNote({ accountNumber }: Account, note: string, proposalNumber: string) {
-  if (!note) return
-  add(accountNumber, 'notes', {
-    siteNumber: siteInText(proposalNumber),
-    type: 'Proposal',
-    proposalNumber,
-    note,
-    createdBy: author(),
-    modifiedOn: new Date().toISOString(),
-  })
-}
-
 function changeAccounts(accountNumbers: string[], change: Partial<Account>) {
   for (const n of accountNumbers) accountChanges.set(n, { ...accountChanges.get(n), ...change })
   return new HttpResponse(null, { status: 204 })
@@ -320,7 +307,16 @@ function makeAccount(added: NewAccount): Account {
 /** An account added since the page loaded. It only has what was added to it. */
 function newDetail(accountNumber: unknown): AccountDetail | undefined {
   const account = newAccounts.find((a) => a.accountNumber === accountNumber)
-  const none = { proposals: [], orders: [], files: [], notes: [], activity: [], contacts: [], referrals: [] }
+  const none = {
+    proposals: [],
+    designRequests: [],
+    orders: [],
+    files: [],
+    notes: [],
+    activity: [],
+    contacts: [],
+    referrals: [],
+  }
   return account && { account, sites: [], ...none }
 }
 
@@ -416,6 +412,7 @@ export const dealerHandlers = [
           account: current(detail.account),
           sites: sitesOf(detail.account.accountNumber),
           proposals: proposalsOf(detail.account.accountNumber),
+          designRequests: designRequestsOf(sitesOf(detail.account.accountNumber)),
           orders: ordersOf(detail.account.accountNumber),
           files: asChanged(accountNumber, 'files', [...detail.files, ...more.files].filter(isKept)),
           notes: asChanged(accountNumber, 'notes', [...detail.notes, ...more.notes].filter(isKept)),
@@ -441,19 +438,22 @@ export const dealerHandlers = [
       })
     return files.length > 1 ? `${files.length} files added` : `File ${files[0].name} added`
   }),
-  addition<NewNote>('notes', (accountNumber, { note, pinned, popup, notify, siteNumber = null }, now) => {
-    add(accountNumber, 'notes', {
-      siteNumber,
-      type: 'General',
-      proposalNumber: null,
-      note,
-      pinned,
-      popup,
-      createdBy: author(),
-      modifiedOn: now,
-    })
-    return notify.length ? `Note added, ${notify.join(', ')} notified` : 'Note added'
-  }),
+  addition<NewNote>(
+    'notes',
+    (accountNumber, { note, pinned, popup, notify, siteNumber = null, proposalNumber = null }, now) => {
+      add(accountNumber, 'notes', {
+        siteNumber,
+        type: proposalNumber ? 'Proposal' : 'General',
+        proposalNumber,
+        note,
+        pinned,
+        popup,
+        createdBy: author(),
+        modifiedOn: now,
+      })
+      return notify.length ? `Note added, ${notify.join(', ')} notified` : 'Note added'
+    },
+  ),
   addition<NewContact>('contacts', (accountNumber, contact, now) => {
     add(accountNumber, 'contacts', listed(contact, now))
     return `Contact ${contact.name} added`

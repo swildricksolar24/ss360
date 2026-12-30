@@ -13,12 +13,12 @@ import {
   formFromProposal,
   proposalFromForm,
   startingForm,
-  warrantyYears,
   type ProposalForm,
 } from '../../features/proposals/newProposal'
 import { checklistGroups } from '../../features/proposals/checklistQuestions'
 import { powerOutput } from '../../features/proposals/backfeed'
 import { arrayTotals, inverterSize, proposalTotals } from '../../features/proposals/proposalTotals'
+import { warrantyTypeName, type Warranty } from '../../features/proposals/warranties'
 import { makeOrder, officeColumns } from './dealer'
 import { isKept } from './deletedSites'
 import { isMine } from './dealerships'
@@ -91,10 +91,10 @@ const totalsOf = (content: NewProposal) => proposalTotals(formFromProposal(conte
 const nameOf = (list: 'batteries' | 'adders' | 'mainService', id: string) =>
   catalog[list].find((i) => i.id === id)?.name ?? id
 
-/** Costs and warranties, item by item. An extended warranty isn't priced in the sample data. */
+/** Costs and warranties, item by item. */
 function breakdownOf(content: NewProposal): ProposalBreakdown {
   const form = formFromProposal(content)
-  const { baseCost, commission, basePpw, systemPpw, panels, kw } = proposalTotals(form, catalog)
+  const { baseCost, commission, basePpw, systemPpw, warranties, kw } = proposalTotals(form, catalog)
   const items = (list: 'batteries' | 'adders' | 'mainService') =>
     content[list].flatMap(({ id, qty }) => {
       const item = catalog[list].find((i) => i.id === id)
@@ -112,13 +112,16 @@ function breakdownOf(content: NewProposal): ProposalBreakdown {
           ]
         : []
     })
-  const maker = (covers: string, years: number) => ({ covers, type: 'Manufacturer Warranty', years, cost: 0 })
-  const installer = (covers: string, type: NewProposal['roofWarranty'], years: number) => ({
-    covers,
-    type,
-    years,
-    cost: type === 'Standard' ? 0 : null,
-  })
+  const warrantiesIn = (group: Warranty['group']) =>
+    warranties
+      .filter((w) => w.group === group)
+      .map(({ id, covers, itemName, extended, years, cost }) => ({
+        covers,
+        itemId: itemName && id,
+        type: warrantyTypeName(group, extended),
+        years,
+        cost,
+      }))
   return {
     arrays: form.arrays.map((row, i) => {
       const { kw, kwh, cost } = arrayTotals(row, form.panelModel, catalog)
@@ -134,26 +137,8 @@ function breakdownOf(content: NewProposal): ProposalBreakdown {
     systemPpw,
     fees: catalog.fees,
     rebate: catalog.rebates.find((r) => r.code === content.rebateCode)?.amount ?? 0,
-    equipmentWarranty: [
-      ...(panels ? [maker('Panel', warrantyYears.panel)] : []),
-      ...content.batteries.map(({ id }) =>
-        content.extendedBatteries.includes(id)
-          ? {
-              covers: 'Battery',
-              itemId: id,
-              type: 'Extended Parts & Labor',
-              years: warrantyYears.battery,
-              cost: null,
-            }
-          : { ...maker('Battery', warrantyYears.battery), itemId: id },
-      ),
-      ...(panels ? [maker('Inverter', warrantyYears.inverter)] : []),
-    ],
-    installerWarranty: [
-      installer('Roof Penetration', content.roofWarranty, warrantyYears.roof),
-      installer('Workmanship', content.workmanshipWarranty, warrantyYears.workmanship),
-      installer('Racking', 'Standard', warrantyYears.racking),
-    ],
+    equipmentWarranty: warrantiesIn('equipment'),
+    installerWarranty: warrantiesIn('installer'),
   }
 }
 
@@ -326,16 +311,13 @@ function fromSample(proposal: Proposal): ProposalRecord {
   }
 }
 
-export const joinNotes = (...notes: string[]) => notes.filter(Boolean).join('\n\n')
-
 const types = { solar: 'Solar', addOn: 'Add On', service: 'Service' } as const
 
-/** What the plans are worked out from: everything but the name, the note, the picture and what the customer sees. */
+/** What the plans are worked out from: everything but the name, the picture and what the customer sees. */
 const priced = (content: NewProposal) =>
   JSON.stringify({
     ...content,
     proposalName: '',
-    note: '',
     show: [],
     // Only for the breaker check.
     mainServicePanel: null,
@@ -349,9 +331,7 @@ const priced = (content: NewProposal) =>
   })
 
 /** The parts of a proposal that come from the form. Plans that no longer match it go. */
-export function withContent(record: ProposalRecord, sent: NewProposal): ProposalRecord {
-  // The form sends a note only to add one.
-  const content = { ...sent, note: joinNotes(record.content.note, sent.note) }
+export function withContent(record: ProposalRecord, content: NewProposal): ProposalRecord {
   if (record.plans.length && priced(content) === priced(record.content))
     return {
       ...record,
@@ -408,7 +388,7 @@ export function newRecord(site: Site, content: NewProposal): ProposalRecord {
   return withContent(
     {
       proposal: blank,
-      content: { ...content, note: '' },
+      content,
       plans: [],
       equipment: [],
       breakdown: breakdownOf(content),

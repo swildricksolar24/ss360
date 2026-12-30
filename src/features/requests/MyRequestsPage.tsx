@@ -1,8 +1,8 @@
 import { useSearchParams } from 'react-router'
-import { useDesignRequest, useMyRequests } from '../../api/requests'
+import { useMyRequests } from '../../api/requests'
 import { QueryState } from '../../components/data'
 import { MyRequestsView } from './MyRequestsView'
-import { RequestPanel } from './RequestPanel'
+import { OpenRequest } from './OpenRequest'
 
 /** /requests for a dealer. `?request=:requestNumber` opens that request's panel. */
 export function MyRequestsPage() {
@@ -17,11 +17,5 @@ export function MyRequestsPage() {
         <OpenRequest key={open} requestNumber={open} onClose={() => setParams({}, { replace: true })} />
       )}
     </>
-  )
-}
-
-function OpenRequest({ requestNumber, onClose }: { requestNumber: string; onClose: () => void }) {
-  return (
-    <RequestPanel requestNumber={requestNumber} query={useDesignRequest(requestNumber)} onClose={onClose} />
   )
 }
