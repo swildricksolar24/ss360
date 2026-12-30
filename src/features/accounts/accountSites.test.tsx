@@ -203,7 +203,7 @@ describe('The account menu on an account with several sites', () => {
     expect(within(list).getByRole('link', { name: first.address })).toBeInTheDocument()
   })
 
-  it("puts the site page's headings, searches and tools outside the cards", async () => {
+  it("puts the site page's headings over the cards, and each table's tools in its card", async () => {
     await open(`${base}/details`)
     const address = await screen.findByRole('region', { name: /^Address/ })
     // The heading, then the card with the fields.
@@ -214,8 +214,9 @@ describe('The account menu on an account with several sites', () => {
     const table = within(files).getByRole('table', { name: 'Files' })
     const card = table.closest('.MuiCard-root')!
     expect(card).not.toContainElement(within(files).getByRole('heading', { level: 2, name: /^Files/ }))
-    expect(card).not.toContainElement(within(files).getByRole('searchbox'))
-    expect(card).not.toContainElement(within(files).getByRole('button', { name: 'Add File' }))
+    // The search and the buttons share the card with the rows.
+    expect(card).toContainElement(within(files).getByRole('searchbox'))
+    expect(card).toContainElement(within(files).getByRole('button', { name: 'Add File' }))
   })
 
   it('opens Add Site from the switch, on the page it was on', async () => {

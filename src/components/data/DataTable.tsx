@@ -82,11 +82,13 @@ export interface DataTableProps<T> {
    * Where the search and the tools go. "inside" (the default): in the card, over the rows. "above", as
    * in House Cue: on one line over the card (search, Filter, Sort, Actions, then `toolbarEnd`), with the
    * filters (`filterGroups`) in a box of chips, and a bar over the rows with `actions` once any are checked.
+   * "strip": the same line, in the card, on a pale strip over the column headings. The
+   * card gets a dark green outline.
    */
-  tools?: 'inside' | 'above'
-  /** With tools="above": the Filter box's groups. The table filters `rows` itself. */
+  tools?: 'inside' | 'above' | 'strip'
+  /** With tools="above" or "strip": the Filter box's groups. The table filters `rows` itself. */
   filterGroups?: TableFilter<T>[]
-  /** With tools="above": at the end of the line, e.g. an Add button. */
+  /** With tools="above" or "strip": at the end of the line, e.g. an Add button. */
   toolbarEnd?: ReactNode
   /**
    * Fills the room it is given (a <ListPage>): the rows scroll inside the card under column headings
@@ -313,13 +315,13 @@ export function DataTable<T>({
   const [cardWidth, setCardWidth] = useState(0)
   useEffect(() => {
     const element = cardRef.current
-    if (tools !== 'above' || !element || typeof ResizeObserver === 'undefined') return
+    if (tools === 'inside' || !element || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => setCardWidth(entry.contentRect.width))
     observer.observe(element)
     return () => observer.disconnect()
   }, [tools])
   // Too narrow: a toggle offers the rows as cards. The choice is kept for next time.
-  const narrow = tools === 'above' && !fit && cardWidth > 0 && cardWidth < tableMinWidth
+  const narrow = tools !== 'inside' && !fit && cardWidth > 0 && cardWidth < tableMinWidth
   const viewKey = `ss360-view-${tableId ?? label}`
   const [cardView, setCardViewState] = useState(() => {
     try {
@@ -344,7 +346,9 @@ export function DataTable<T>({
   const previewing = preview !== undefined && !showingAll && !printing
   const pages = paging && preview === undefined
   const pageSize = previewing ? preview : pages && !printing ? chosenPageSize : Math.max(rows.length, 1)
-  const above = tools === 'above'
+  const strip = tools === 'strip'
+  /** One line of tools (search, Filter, Sort, Actions), over the card or on a strip in it. */
+  const above = tools !== 'inside'
   // Where focus goes back to after an action from the bar over checked rows, which leaves with them.
   const selectAllRef = useRef<HTMLInputElement>(null)
   const [filterState, setFilterState] = useState<FilterState>(noFilters)
@@ -515,7 +519,7 @@ export function DataTable<T>({
       }}
       sx={
         above
-          ? // Takes the room the buttons leave; white, as it sits on the page instead of in the card.
+          ? // Takes the room the buttons leave; white, as it sits on the page or the strip.
             {
               flex: { xs: '1 1 100%', sm: '1 1 auto' },
               minWidth: { sm: 160 },
@@ -537,7 +541,7 @@ export function DataTable<T>({
     />
   )
 
-  // Tools above the table: one line on a laptop; the search gets its own line on a phone.
+  // The line of tools: one line on a laptop; the search gets its own line on a phone.
   const toolbar = above && (
     <Box
       sx={{
@@ -546,6 +550,7 @@ export function DataTable<T>({
         flexWrap: { xs: 'wrap', sm: 'nowrap' },
         alignItems: 'center',
         gap: 1.5,
+        ...(strip && { px: 2, py: 1.5, bgcolor: 'st.toolStrip', borderBottom: 1, borderColor: 'divider' }),
       }}
     >
       {searchField}
@@ -640,7 +645,15 @@ export function DataTable<T>({
   )
 
   const card = (
-    <Card ref={cardRef} sx={{ display: 'flex', flexDirection: 'column', ...(fillHeight && fillSx) }}>
+    <Card
+      ref={cardRef}
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        ...(strip && { borderColor: 'st.cardOutline' }),
+        ...(fillHeight && fillSx),
+      }}
+    >
       {!above && (searchText || filters || tableId) && (
         <Box
           sx={{
@@ -680,6 +693,7 @@ export function DataTable<T>({
           )}
         </Box>
       )}
+      {strip && toolbar}
       {selectionBar}
 
       {showCards ? (
@@ -1003,7 +1017,7 @@ export function DataTable<T>({
     </Card>
   )
 
-  if (!above) return card
+  if (tools !== 'above') return card
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, ...(fillHeight && fillSx) }}>
       {toolbar}

@@ -1,3 +1,4 @@
+import Button from '@mui/material/Button'
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
 import type { Account } from '../../api/types'
@@ -114,6 +115,27 @@ export const ToolsAbove: Story = {
       </div>
     ),
   ],
+}
+/**
+ * As on an account's page: the same line of tools in the card, on a pale strip over the rows, with the
+ * latest rows and "Show All" under them.
+ */
+export const ToolsOnStrip: Story = {
+  render: ({ rows }) => (
+    <DataTable
+      tools="strip"
+      preview={5}
+      rowOpensLink
+      filterGroups={filterGroups}
+      label="Accounts"
+      tableId="story-strip"
+      columns={columns}
+      rows={rows}
+      getRowId={(a) => a.accountNumber}
+      searchText={(a) => a.name}
+      toolbarEnd={<Button variant="contained">Add Account</Button>}
+    />
+  ),
 }
 /** In a narrow space the frozen columns stay put while the rest scroll under them. */
 export const FrozenColumns: Story = {

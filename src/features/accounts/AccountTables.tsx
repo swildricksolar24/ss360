@@ -53,8 +53,8 @@ export interface AccountTableProps {
 }
 
 /**
- * One part of the account page, laid out like the Accounts page: the heading over the table, then the
- * table's search, Filter, Sort, Actions and Add button on one line, outside its card.
+ * One part of the account page: the heading, then one card with the table's search, Filter, Sort, Actions
+ * and Add button on a pale strip, and the rows under it.
  */
 function TableTab({ title, covers, children }: TableTabProps) {
   return (
@@ -93,10 +93,10 @@ function AddButton({
 }
 
 /**
- * What the tables on the account page share: the tools over them, as on the Accounts page, rows of the
+ * What the tables on the account page share: the tools on a strip in the card, rows of the
  * same height, the five latest with "Show all" under them, and a click anywhere on a row to open it.
  */
-const above = { tools: 'above', preview: 5, rowLines: 2, rowOpensLink: true } as const
+const shared = { tools: 'strip', preview: 5, rowLines: 2, rowOpensLink: true } as const
 
 const allSites = (siteLabel?: string) => (siteLabel ? 'All sites' : undefined)
 
@@ -213,7 +213,7 @@ function ProposalsTab({ detail }: AccountTableProps) {
   return (
     <TableTab title="Proposals">
       <DataTable
-        {...above}
+        {...shared}
         filterGroups={proposalFilters}
         toolbarEnd={
           // For the site on screen. An account with no site can't have a proposal yet.
@@ -309,7 +309,7 @@ function OrdersTab({ detail }: AccountTableProps) {
   return (
     <TableTab title="Orders">
       <DataTable
-        {...above}
+        {...shared}
         filterGroups={orderFilters}
         label="Orders"
         tableId="account-orders"
@@ -358,7 +358,7 @@ function FilesTab({ detail, onAdd, records, sites }: AccountTableProps) {
   return (
     <TableTab title="Files">
       <DataTable
-        {...above}
+        {...shared}
         filterGroups={fileFilters}
         toolbarEnd={<AddButton label="Add File" onClick={() => onAdd('file')} />}
         label="Files"
@@ -451,7 +451,7 @@ function NotesTab({ detail, onAdd, records }: AccountTableProps) {
   return (
     <TableTab title="Notes">
       <DataTable
-        {...above}
+        {...shared}
         filterGroups={noteFilters}
         toolbarEnd={<AddButton label="Add Note" onClick={() => onAdd('note')} />}
         label="Notes"
@@ -518,7 +518,7 @@ export function ActivityLogTable({ activity }: { activity: ActivityEntry[] }) {
   return (
     <>
       <DataTable
-        {...above}
+        {...shared}
         preview={undefined}
         checkable={false}
         filterGroups={activityFilters}
@@ -574,7 +574,7 @@ function ContactsTab({ detail, siteLabel, onAdd, records }: AccountTableProps) {
   return (
     <TableTab title="Contacts" covers={allSites(siteLabel)}>
       <DataTable
-        {...above}
+        {...shared}
         toolbarEnd={<AddButton label="Add Contact" onClick={() => onAdd('contact')} />}
         label="Contacts"
         tableId="account-contacts"
@@ -639,7 +639,7 @@ function ReferralsTab({ detail, siteLabel, onAdd, canAddReferral = true, records
   return (
     <TableTab title="Referrals" covers={allSites(siteLabel)}>
       <DataTable
-        {...above}
+        {...shared}
         filterGroups={referralFilters}
         toolbarEnd={canAddReferral && <AddButton label="Add Referral" onClick={() => onAdd('referral')} />}
         label="Referrals"

@@ -16,7 +16,7 @@ export interface AccountSectionProps {
   info?: ReactNode
   /** For linking to the card, e.g. from the account menu. */
   id?: string
-  /** Puts the heading and its button over the card instead of inside it, as on the site page. */
+  /** Puts the heading and its button over the card instead of inside it, as on the site page, and gives the card a dark green outline. */
   titleOutside?: boolean
   children: ReactNode
 }
@@ -62,7 +62,9 @@ export function AccountSection({
         sx={{ ...sectionSx, gap: 1.5 }}
       >
         {heading}
-        <Box sx={{ ...card, ...accountCard, p: accountCardPadding }}>{children}</Box>
+        <Box sx={{ ...card, ...accountCard, borderColor: 'st.cardOutline', p: accountCardPadding }}>
+          {children}
+        </Box>
       </Box>
     )
   return (

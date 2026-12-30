@@ -45,6 +45,10 @@ export interface SchemeColors {
   accentLine: string
   /** Not in Round 12: a table's Total row, a step darker than `page` so it doesn't look like a gap. */
   total: string
+  /** Not in Round 12: the strip behind a table's search and buttons, when they share its card. */
+  toolStrip: string
+  /** Not in Round 12: the dark green outline around an account's detail cards and tables, so they stand out. */
+  cardOutline: string
   /** Orange text for "waiting" and "needs you" [--org]. */
   warn: string
   /** Orange chip background [--obg]. */
@@ -89,6 +93,8 @@ export const color: {
     accentBg: '#e6eeea',
     accentLine: '#a9c7b9',
     total: '#c8d9d0',
+    toolStrip: '#eef3f0',
+    cardOutline: '#015030',
     warn: '#a85200',
     warnBg: '#fdf0e3',
     warnLine: '#f0be8e',
@@ -118,6 +124,9 @@ export const color: {
     accentBg: '#14382a',
     accentLine: '#2b5a43',
     total: '#223d31',
+    toolStrip: '#27352e',
+    // Lighter than the button green, which would sink into the dark page.
+    cardOutline: '#3a7a5b',
     warn: '#ffa552',
     warnBg: '#33230f',
     warnLine: '#7a4a1e',
