@@ -1,3 +1,4 @@
+import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -9,7 +10,7 @@ import type { CatalogItem } from '../../api/types'
 import { InfoTip, PlainTable } from '../../components/data'
 import { formatCurrency } from '../../lib/format'
 import { layout, radius, textStyle } from '../../theme'
-import { listDetail, listTitles, pickedItems, type ItemList, type Quantities } from './newProposal'
+import { listAdd, listDetail, listTitles, pickedItems, type ItemList, type Quantities } from './newProposal'
 import { QuantityField } from './QuantityField'
 import { ProposalSection } from './ProposalSection'
 import { useCardsOrTable, ViewSwitch } from './ViewSwitch'
@@ -76,8 +77,14 @@ export function ItemsSection({
     <ProposalSection part={list} title={title}>
       {children}
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
-        <Button variant="outlined" size="small" onClick={onPick} aria-label={`Add or Change: ${title}`}>
-          Add or Change
+        <Button
+          variant="outlined"
+          size="small"
+          startIcon={rows.length ? undefined : <AddIcon />}
+          onClick={onPick}
+          aria-label={rows.length ? `Add or Change: ${title}` : undefined}
+        >
+          {rows.length ? 'Add or Change' : listAdd[list]}
         </Button>
         {rows.length > 0 && (
           <Box sx={{ ml: 'auto' }}>
@@ -85,7 +92,6 @@ export function ItemsSection({
           </Box>
         )}
       </Box>
-      {!rows.length && <Typography color="textSecondary">None added.</Typography>}
       {rows.length > 0 &&
         (view === 'table' ? (
           <PlainTable

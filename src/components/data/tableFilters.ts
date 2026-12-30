@@ -102,3 +102,19 @@ export function orderLabels(values: (string | number | null)[]): [asc: string, d
   // House Cue's words.
   return ['A–Z, low to high', 'Z–A, high to low']
 }
+
+/** For sorting a list by a column's values. */
+export function compareValues(
+  a: string | number | null,
+  b: string | number | null,
+  direction: 'asc' | 'desc',
+): number {
+  if (a === b) return 0
+  if (a === null) return 1 // empty values go last in both directions
+  if (b === null) return -1
+  const ascending =
+    typeof a === 'number' && typeof b === 'number'
+      ? a - b
+      : String(a).localeCompare(String(b), 'en-US', { numeric: true })
+  return direction === 'asc' ? ascending : -ascending
+}

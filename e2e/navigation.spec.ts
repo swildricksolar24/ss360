@@ -510,7 +510,7 @@ test('a dealer can add a proposal', async ({ page }) => {
   await page.getByRole('combobox', { name: /^Install Type/ }).click()
   await page.getByRole('option', { name: 'Concrete Tile' }).click()
   // The totals stay in view while the form scrolls.
-  await page.getByRole('button', { name: 'Add or change: Battery' }).click()
+  await page.getByRole('button', { name: 'Add Battery' }).click()
   const catalog = page.getByRole('dialog', { name: 'Battery' })
   await catalog.getByRole('checkbox', { name: 'Home battery, 10 kWh (sample)' }).check()
   await catalog.getByRole('button', { name: 'Save' }).click()

@@ -25,6 +25,12 @@ export const listTitles: Record<ItemList, string> = {
   adders: 'Adders',
   mainService: 'Main Service',
 }
+/** The button that opens a catalog, before anything is picked from it. */
+export const listAdd: Record<ItemList, string> = {
+  batteries: 'Add Battery',
+  adders: 'Add Adder',
+  mainService: 'Add Main Service',
+}
 /** What an item's `detail` is, as the live portal calls it. */
 export const listDetail: Record<ItemList, string> = { batteries: 'Mfr.', adders: 'UOM', mainService: 'Type' }
 /** How long each warranty lasts. */

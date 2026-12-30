@@ -69,6 +69,30 @@ export const CatalogTable: Story = {
     localStorage.removeItem('ss360.view.catalog')
   },
 }
+/** With a starred item, and only the favorites showing. */
+export const CatalogFavorites: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Adders' }))
+    await userEvent.click(picker.getByRole('button', { name: 'Favorite: Critter guard (sample)' }))
+    await userEvent.click(picker.getByRole('button', { name: /^Favorites/ }))
+    await expect(picker.getByRole('checkbox', { name: /Critter guard/ })).toBeInTheDocument()
+    // Not kept for the next story.
+    localStorage.removeItem('ss360.favorites.adders')
+  },
+}
+/** The whole catalog in one table. */
+export const CatalogUngrouped: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Adders' }))
+    await userEvent.click(picker.getByRole('switch', { name: 'By Group' }))
+    await userEvent.click(picker.getByRole('button', { name: 'Table' }))
+    await expect(picker.getByRole('table', { name: 'Adders' })).toBeInTheDocument()
+    localStorage.removeItem('ss360.view.catalog')
+    localStorage.removeItem('ss360.view.catalogGroups')
+  },
+}
 /** Every array on one line. */
 export const ArraysTable: Story = {
   play: async () => {

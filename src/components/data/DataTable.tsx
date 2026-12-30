@@ -28,7 +28,14 @@ import { motion, size, textStyle } from '../../theme'
 import { visuallyHiddenSx } from '../form/fieldLayout'
 import { ManageColumnsPanel } from './ManageColumnsPanel'
 import { TableActionsMenu, type TableAction } from './TableActionsMenu'
-import { applyFilters, noFilters, orderLabels, type FilterState, type TableFilter } from './tableFilters'
+import {
+  applyFilters,
+  compareValues,
+  noFilters,
+  orderLabels,
+  type FilterState,
+  type TableFilter,
+} from './tableFilters'
 import { CardList } from './CardList'
 import { FilterTool, SortTool, ViewToggle } from './TableTools'
 import { defaultSettings, useColumnSettings } from './useColumnSettings'
@@ -154,17 +161,6 @@ export interface DataTableProps<T> {
   /** Pass both of these when the page needs to know which rows are checked, by id. */
   selected?: ReadonlySet<string>
   onSelectedChange?: (selected: ReadonlySet<string>) => void
-}
-
-function compare(a: string | number | null, b: string | number | null, direction: SortDirection): number {
-  if (a === b) return 0
-  if (a === null) return 1 // empty values go last in both directions
-  if (b === null) return -1
-  const ascending =
-    typeof a === 'number' && typeof b === 'number'
-      ? a - b
-      : String(a).localeCompare(String(b), 'en-US', { numeric: true })
-  return direction === 'asc' ? ascending : -ascending
 }
 
 /** A column's value for a file: what the cell shows, or its sort value when it shows a chip or link. */
@@ -366,7 +362,7 @@ export function DataTable<T>({
     return (list: T[]) => {
       if (!sort || !column?.sortValue) return list
       const value = column.sortValue
-      return [...list].sort((a, b) => compare(value(a), value(b), sort.direction))
+      return [...list].sort((a, b) => compareValues(value(a), value(b), sort.direction))
     }
   }, [sort, columns])
 

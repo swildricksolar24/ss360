@@ -222,7 +222,7 @@ describe('Add Proposal', () => {
     const inWindow = within(catalogWindow)
     await userEvent.click(inWindow.getByRole('textbox', { name: 'Search Adders' }))
     await userEvent.paste('critter')
-    expect(inWindow.getAllByRole('checkbox')).toHaveLength(1)
+    expect(inWindow.getAllByRole('checkbox', { name: /\(sample\)/ })).toHaveLength(1)
     await userEvent.click(inWindow.getByRole('checkbox', { name: /Critter guard/ }))
     const quantity = inWindow.getByRole('textbox', { name: /^Quantity of Critter guard/ })
     await userEvent.clear(quantity)
@@ -375,20 +375,26 @@ describe('Add Proposal', () => {
     await open()
     await addArray('40')
     expect(screen.getByText('Over the Limit')).toBeInTheDocument()
-    await userEvent.click(button('Add or Change: Main Service'))
+    await userEvent.click(button('Add Main Service'))
     const work = within(await screen.findByRole('dialog', { name: 'Main Service' }))
     await userEvent.click(work.getByRole('checkbox', { name: /tap connection/ }))
     await userEvent.click(work.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText('Fits')).toBeInTheDocument()
   })
 
-  it('goes straight to a group of the catalog, with info on each item', async () => {
+  const openAdders = async () => {
     await open()
     await userEvent.click(button('Add or Change: Adders'))
-    const adders = within(await screen.findByRole('dialog', { name: 'Adders' }))
+    return within(await screen.findByRole('dialog', { name: 'Adders' }))
+  }
+  const itemBoxes = (inside: ReturnType<typeof within>) =>
+    inside.queryAllByRole('checkbox', { name: /\(sample\)/ })
+
+  it('has a menu of the groups in the catalog, with info on each item', async () => {
+    const adders = await openAdders()
     const groups = within(adders.getByRole('navigation', { name: 'Adders groups' }))
     expect(groups.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
-      'All: 50 items, 1 selected',
+      'Favorites: 0 items, 0 selected',
       'Selected: 1 item, 1 selected',
       'Battery: 8 items, 0 selected',
       'Installation: 16 items, 0 selected',
@@ -396,19 +402,88 @@ describe('Add Proposal', () => {
       'Fees: 9 items, 0 selected',
       'Exclusions: 9 items, 0 selected',
     ])
-    await userEvent.click(groups.getByRole('button', { name: /^Control/ }))
-    expect(adders.getAllByRole('checkbox')).toHaveLength(8)
     await userEvent.click(adders.getByRole('button', { name: 'About Critter guard (sample)' }))
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/keeps birds/)
-    await userEvent.click(adders.getByRole('button', { name: 'Show All Info' }))
+    await userEvent.click(adders.getByRole('button', { name: 'Show Info' }))
     expect(adders.getByText(/keeps birds/)).toBeInTheDocument()
     await userEvent.click(adders.getByRole('checkbox', { name: /Critter guard/ }))
     await userEvent.click(adders.getByRole('button', { name: /^One more: Critter guard/ }))
     await userEvent.click(adders.getByRole('button', { name: 'Table' }))
     expect(adders.getByRole('row', { name: /Critter guard/ })).toHaveTextContent('$200.00')
     await userEvent.click(groups.getByRole('button', { name: /^Selected/ }))
-    expect(adders.getAllByRole('checkbox')).toHaveLength(2)
-    expect(adders.getByRole('status')).toHaveTextContent('2 selected · $600.00')
+    expect(itemBoxes(adders)).toHaveLength(2)
+    expect(adders.getByRole('status')).toHaveTextContent(/^2 selected\s*\$600\.00$/)
+    // A group brings everything back, and lights up.
+    await userEvent.click(groups.getByRole('button', { name: /^Fees/ }))
+    expect(itemBoxes(adders)).toHaveLength(50)
+    expect(groups.getByRole('button', { name: /^Fees/ })).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('keeps favorites, to see on their own', async () => {
+    const adders = await openAdders()
+    const favorites = adders.getByRole('button', { name: /^Favorites/ })
+    await userEvent.click(favorites)
+    expect(adders.getByText(/^No favorites yet/)).toBeInTheDocument()
+    expect(favorites).toHaveAttribute('aria-pressed', 'true')
+    // Clicked again, it's off, and everything is back.
+    await userEvent.click(favorites)
+    expect(favorites).toHaveAttribute('aria-pressed', 'false')
+    expect(itemBoxes(adders)).toHaveLength(50)
+    const star = adders.getByRole('button', { name: 'Favorite: Critter guard (sample)' })
+    await userEvent.click(star)
+    expect(star).toHaveAttribute('aria-pressed', 'true')
+    // Starring one doesn't pick it.
+    expect(adders.getByRole('checkbox', { name: /Critter guard/ })).not.toBeChecked()
+    await userEvent.click(favorites)
+    expect(itemBoxes(adders)).toHaveLength(1)
+    expect(localStorage.getItem('ss360.favorites.adders')).toMatch(/^\["a\d+"\]$/)
+  })
+
+  it('picks an item with a click anywhere on its card or row, but not on what is in it', async () => {
+    const adders = await openAdders()
+    const box = () => adders.getByRole('checkbox', { name: /Critter guard/ })
+    await userEvent.click(box().closest('li')!)
+    expect(box()).toBeChecked()
+    // Turned off at one, a click on it reaches what's around it.
+    await userEvent.click(adders.getByRole('button', { name: /^One less: Critter/ }).parentElement!)
+    expect(box()).toBeChecked()
+    await userEvent.click(adders.getByRole('button', { name: 'Table' }))
+    await userEvent.click(within(box().closest('tr')!).getByText('$100.00', { selector: 'td:nth-child(4)' }))
+    expect(box()).not.toBeChecked()
+  })
+
+  it('shows the whole catalog as one table without its groups, sorted and filtered', async () => {
+    const adders = await openAdders()
+    await userEvent.click(adders.getByRole('switch', { name: 'By Group' }))
+    await userEvent.click(adders.getByRole('button', { name: 'Table' }))
+    expect(adders.queryByRole('navigation')).not.toBeInTheDocument()
+    const table = within(adders.getByRole('table', { name: 'Adders' }))
+    // The star comes first in a row, before its check box.
+    expect(within(table.getAllByRole('row')[1]).getAllByRole('button')[0]).toHaveAccessibleName(/^Favorite: /)
+    // A heading and all 50, by name, each saying its group.
+    expect(table.getAllByRole('row')).toHaveLength(51)
+    expect(table.getByRole('columnheader', { name: 'Description' })).toHaveAttribute('aria-sort', 'ascending')
+    expect(table.getByRole('row', { name: /Consumption monitor/ })).toHaveTextContent('Control')
+    await userEvent.click(table.getByRole('button', { name: 'Unit Cost' }))
+    await userEvent.click(table.getByRole('button', { name: 'Unit Cost' }))
+    expect(table.getAllByRole('row')[1]).toHaveTextContent('$7,500.00')
+
+    await userEvent.click(adders.getByRole('button', { name: 'Filter' }))
+    const filter = within(screen.getByRole('dialog', { name: 'Filter adders' }))
+    await userEvent.click(filter.getByRole('button', { name: /^Control/ }))
+    await userEvent.click(filter.getByRole('button', { name: 'Done' }))
+    await waitFor(() => expect(table.getAllByRole('row')).toHaveLength(9))
+    await userEvent.click(await adders.findByRole('button', { name: 'Clear Filters' }))
+
+    await userEvent.click(adders.getByRole('button', { name: 'Selected (1)' }))
+    expect(adders.getAllByRole('row')).toHaveLength(2)
+    await userEvent.click(adders.getByRole('button', { name: /^All/ }))
+    // Saving with a problem shows only what's picked, with the problem on it.
+    await userEvent.clear(adders.getByRole('textbox', { name: /^Quantity of Consumption/ }))
+    await userEvent.click(adders.getByRole('button', { name: 'Save' }))
+    expect(adders.getAllByRole('row')).toHaveLength(2)
+    expect(adders.getByText('Enter how many')).toBeInTheDocument()
+    expect(localStorage.getItem('ss360.view.catalogGroups')).toBe('one list')
   })
 
   it('shows what was picked as cards or as a table', async () => {
@@ -423,7 +498,7 @@ describe('Add Proposal', () => {
   it('saves the warranty picked for a battery', async () => {
     const saved = watchSaves()
     await open()
-    await userEvent.click(button('Add or Change: Battery'))
+    await userEvent.click(button('Add Battery'))
     const batteries = within(await screen.findByRole('dialog', { name: 'Battery' }))
     await userEvent.click(batteries.getByRole('checkbox', { name: /10 kWh \(/ }))
     await userEvent.click(batteries.getByRole('checkbox', { name: /expansion/ }))

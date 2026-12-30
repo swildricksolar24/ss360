@@ -34,6 +34,8 @@ test('every section of the DRM opens', async ({ page }) => {
 test('the DRM exports the sales report to Excel', async ({ page }) => {
   await signInAsDrm(page)
   await page.getByRole('link', { name: 'Reports', exact: true }).click()
+  // The Dashboard has an Actions button too, until Reports shows.
+  await expect(page.getByRole('heading', { level: 1, name: 'Reports', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Actions', exact: true }).click()
   const download = page.waitForEvent('download')
   await page.getByRole('menuitem', { name: 'Export To Excel' }).click()

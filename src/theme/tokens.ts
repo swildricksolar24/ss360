@@ -292,6 +292,8 @@ export const layout = {
   /** Not in Round 12: the narrowest card for a battery, adder or main service item, and the menu of their groups. */
   itemCardMinWidth: 260,
   catalogMenuWidth: 220,
+  /** The least room for the items to scroll in, before the whole window does. */
+  catalogListMinHeight: 200,
   /** Not in Round 12: the narrowest a proposal's equipment lists get before they go under each other. */
   equipmentListMinWidth: 180,
   /** Not in Round 12: from this width the proposal workspace puts its summary beside the map and parts. */

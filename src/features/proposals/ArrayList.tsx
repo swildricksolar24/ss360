@@ -110,33 +110,39 @@ function ArrayCard({ name, row, total, error, assemblies, hideCosts, onChange, .
           display: 'flex',
           alignItems: 'center',
           flexWrap: 'wrap',
+          gap: 1,
           mb: 1.5,
-          [fieldsOnOneLine]: { gap: 0.5 },
         }}
       >
-        <Box sx={{ ...textStyle.label, flex: 1, whiteSpace: 'nowrap' }}>{name}</Box>
-        <TurnPanels name={name} row={row} onChange={onChange} />
+        <Box sx={{ ...textStyle.label, flex: '1 1 auto', whiteSpace: 'nowrap' }}>{name}</Box>
+        <TurnPanels name={name} row={row} onChange={onChange} labeled />
         <Button
           size="small"
           variant="outlined"
           startIcon={<CalculateOutlined />}
           onClick={() => actions.onLoss(row.id)}
           aria-label={`System Loss for ${name}`}
-          // Only its icon on a phone.
-          sx={{
-            minWidth: 0,
-            '& .MuiButton-startIcon': { mx: 0 },
-            '& > span:last-of-type': { display: 'none' },
-            [fieldsOnOneLine]: {
-              mx: 0.5,
-              '& .MuiButton-startIcon': { mr: 1 },
-              '& > span:last-of-type': { display: 'inline' },
-            },
-          }}
         >
-          <span>System Loss</span>
+          System Loss
         </Button>
-        <CopyAndRemove name={name} id={row.id} {...actions} />
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<ContentCopyOutlined />}
+          onClick={() => actions.onCopy(row.id)}
+          aria-label={`Copy ${name}`}
+        >
+          Copy
+        </Button>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<DeleteOutlined />}
+          onClick={() => actions.onRemove(row.id)}
+          aria-label={`Remove ${name}`}
+        >
+          Remove
+        </Button>
       </Box>
       <Box sx={{ [allOnOneLine]: { display: 'flex', gap: 3 } }}>
         <Box
@@ -241,7 +247,6 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
       helperText={error[field]}
       slotProps={{ select: { SelectDisplayProps: { 'aria-label': `${label} of ${name}` } } }}
       fullWidth
-      // As wide as its column, whatever it says, so the table fits the card.
       sx={{ ...cellSx, minWidth, contain: 'inline-size' }}
     >
       {options.map((o) => (
@@ -259,7 +264,8 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
       error={Boolean(error[field])}
       helperText={error[field]}
       slotProps={{ htmlInput: { 'aria-label': `${label} of ${name}`, inputMode: 'numeric' } }}
-      sx={{ ...cellSx, width: size.arrayNumber }}
+      fullWidth
+      sx={{ ...cellSx, minWidth: size.arrayNumber, contain: 'inline-size' }}
     />
   )
   return (
@@ -273,16 +279,20 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
         { label: '#', render: (r) => r.name.replace('Array ', '') },
         {
           label: 'Assembly Description',
+          // The fields share all the room the figures and icons don't need.
+          width: '28%',
           render: (r) => list(r, 'assembly', 'Assembly Description', r.assemblies, size.arrayAssembly),
           total: 'Subtotal',
         },
         {
           label: 'Install Type',
+          width: '22%',
           render: (r) => list(r, 'installType', 'Install Type', installTypes, size.arrayInstallType),
         },
         ...numbers.map((n) => ({
           // The full name, with its unit, is on the field.
           label: n.label.replace(' (°)', ''),
+          width: '10%' as const,
           render: (r: Row): ReactNode => number(r, n),
           total: n.field === 'qty' ? formatNumber(sum('qty')) : undefined,
         })),
@@ -327,7 +337,16 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
                   <CalculateOutlined fontSize="small" />
                 </IconButton>
               </Tooltip>
-              <CopyAndRemove name={name} id={row.id} onCopy={r.onCopy} onRemove={r.onRemove} />
+              <Tooltip title="Copy">
+                <IconButton size="small" aria-label={`Copy ${name}`} onClick={() => r.onCopy(row.id)}>
+                  <ContentCopyOutlined fontSize="small" />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title="Remove">
+                <IconButton size="small" aria-label={`Remove ${name}`} onClick={() => r.onRemove(row.id)}>
+                  <DeleteOutlined fontSize="small" />
+                </IconButton>
+              </Tooltip>
             </Box>
           ),
         },
@@ -337,68 +356,67 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
 }
 
 /** Says which way the panels are turned, as the live portal does: a little panel with a P or an L. A click turns them. */
-function TurnPanels({ name, row, onChange }: Pick<Row, 'name' | 'row' | 'onChange'>) {
+function TurnPanels({
+  name,
+  row,
+  onChange,
+  labeled,
+}: Pick<Row, 'name' | 'row' | 'onChange'> & {
+  /** A button that says it in words too. */
+  labeled?: boolean
+}) {
   const { orientation } = row
   const landscape = orientation === 'Landscape'
   const other = landscape ? 'Portrait' : 'Landscape'
+  const action = {
+    size: 'small',
+    'aria-label': `Orientation of ${name}: ${orientation}. Change to ${other}`,
+    onClick: () => onChange(row.id, { orientation: other }),
+  } as const
+  const icon = (
+    // As big as the icons beside it, either way it's turned.
+    <Box
+      component="span"
+      sx={{
+        width: size.orientationLong,
+        height: size.orientationLong,
+        display: 'grid',
+        placeItems: 'center',
+      }}
+    >
+      <Box
+        component="span"
+        sx={{
+          width: landscape ? size.orientationLong : size.orientationShort,
+          height: landscape ? size.orientationShort : size.orientationLong,
+          display: 'grid',
+          placeItems: 'center',
+          borderRadius: 0.25,
+          bgcolor: 'secondary.main',
+          color: 'secondary.contrastText',
+          fontSize: fontSize.badge,
+          fontWeight: 600,
+          lineHeight: 1,
+        }}
+      >
+        {orientation[0]}
+      </Box>
+    </Box>
+  )
   return (
     <Tooltip title={`Orientation: ${orientation}. Click for ${other}.`}>
-      <IconButton
-        size="small"
-        aria-label={`Orientation of ${name}: ${orientation}. Change to ${other}`}
-        onClick={() => onChange(row.id, { orientation: other })}
-      >
-        {/* As big as the icons beside it, either way it's turned. */}
-        <Box
-          component="span"
-          sx={{
-            width: size.orientationLong,
-            height: size.orientationLong,
-            display: 'grid',
-            placeItems: 'center',
-          }}
-        >
-          <Box
-            component="span"
-            sx={{
-              width: landscape ? size.orientationLong : size.orientationShort,
-              height: landscape ? size.orientationShort : size.orientationLong,
-              display: 'grid',
-              placeItems: 'center',
-              borderRadius: 0.25,
-              bgcolor: 'secondary.main',
-              color: 'secondary.contrastText',
-              fontSize: fontSize.badge,
-              fontWeight: 600,
-              lineHeight: 1,
-            }}
-          >
-            {orientation[0]}
-          </Box>
-        </Box>
-      </IconButton>
+      {labeled ? (
+        <Button variant="outlined" startIcon={icon} {...action}>
+          {orientation}
+        </Button>
+      ) : (
+        <IconButton {...action}>{icon}</IconButton>
+      )}
     </Tooltip>
   )
 }
 
-function CopyAndRemove(props: { name: string; id: number } & Pick<ArrayListProps, 'onCopy' | 'onRemove'>) {
-  const { name, id } = props
-  return (
-    <>
-      <Tooltip title="Copy">
-        <IconButton size="small" aria-label={`Copy ${name}`} onClick={() => props.onCopy(id)}>
-          <ContentCopyOutlined fontSize="small" />
-        </IconButton>
-      </Tooltip>
-      <Tooltip title="Remove">
-        <IconButton size="small" aria-label={`Remove ${name}`} onClick={() => props.onRemove(id)}>
-          <DeleteOutlined fontSize="small" />
-        </IconButton>
-      </Tooltip>
-    </>
-  )
-}
-
+/** With `contain`, a field is as wide as its column, whatever it says. So the table fits the card, and fills it. */
 const cellSx = {
   '& .MuiInputBase-input': { px: 1, typography: 'body2' },
   '& .MuiFormHelperText-root': { mx: 0, whiteSpace: 'normal' },

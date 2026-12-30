@@ -38,4 +38,14 @@ export const Totals: Story = {
     columns: columns.map((c, i) => ({ ...c, total: i === 0 ? 25 : i === 1 ? 'Total' : undefined })),
   },
 }
+/** Rows that can be picked with a click, under headings that ask for another order. */
+export const Sortable: Story = {
+  args: {
+    columns: columns.map((c) => ({ ...c, sortId: c.label })),
+    sort: { columnId: 'Qty', direction: 'desc' },
+    onSort: () => {},
+    onRowClick: () => {},
+    isRowPicked: (p) => p.qty === 1,
+  },
+}
 export const Empty: Story = { args: { rows: [] } }
