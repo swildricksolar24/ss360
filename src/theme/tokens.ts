@@ -252,6 +252,14 @@ export const size = {
   coverTile: 200,
   /** Not in Round 12: a box for "how many" in a row. */
   quantity: 112,
+  /** Not in Round 12: the columns after the name in a table of equipment to pick, so its groups line up. */
+  catalogDetail: 88,
+  catalogCost: 92,
+  /** Not in Round 12: an array's fields on one line: its numbers with a label over each, then those in its table. */
+  arrayNumberLabeled: 92,
+  arrayNumber: 52,
+  arrayAssembly: 120,
+  arrayInstallType: 104,
   /** Not in Round 12: one solar panel in a proposal's drawing of its design. */
   solarPanel: 12,
   /** Not in Round 12: the same, with the drawing in a window of its own. */
@@ -276,6 +284,11 @@ export const layout = {
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */
   proposalTwoColumns: 560,
   proposalThreeColumns: 840,
+  /** Not in Round 12: the narrowest card for a battery, adder or main service item, and the menu of their groups. */
+  itemCardMinWidth: 260,
+  catalogMenuWidth: 220,
+  /** Not in Round 12: the narrowest a proposal's equipment lists get before they go under each other. */
+  equipmentListMinWidth: 180,
   /** Not in Round 12: from this width the proposal workspace puts its summary beside the map and parts. */
   proposalWorkspaceColumns: 820,
   /** Not in Round 12: the narrowest a part tile gets on the proposal workspace, so two fit beside the map. */

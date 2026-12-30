@@ -1,28 +1,24 @@
 import AddIcon from '@mui/icons-material/Add'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import Checkbox from '@mui/material/Checkbox'
-import FormControlLabel from '@mui/material/FormControlLabel'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import type { ProposalCatalog, SystemChoices } from '../../api/types'
-import { FieldGrid, SelectField, TextField } from '../../components/form'
-import { formatCurrency, formatNumber } from '../../lib/format'
-import { radius } from '../../theme'
-import { installTypes } from '../sites/installTypes'
+import { SelectField } from '../../components/form'
+import { layout } from '../../theme'
+import { AutoCheck } from '../sites/AutoSelect'
+import { ArrayList } from './ArrayList'
 import {
   assembliesFor,
   changeMaker,
+  systemTitle,
   withArrayCopy,
   withNewArray,
-  type ArrayRow,
   type ProposalErrors,
   type ProposalForm,
-  type RowErrors,
 } from './newProposal'
 import { arrayTotals } from './proposalTotals'
 import { ProposalSection } from './ProposalSection'
-import { formatLoss } from './systemLoss'
 import { SystemLossDialog } from './SystemLossDialog'
 
 const toOptions = (names: readonly string[] = []) => names.map((name) => ({ value: name, label: name }))
@@ -70,10 +66,40 @@ export function SystemSection({
     onChange(withNewArray(form, choices, { assembly: startAssembly, installType: startInstallType }))
 
   return (
-    <ProposalSection part="system" title="System" description={recommendation} headingLevel={headingLevel}>
-      <FieldGrid columns={2}>
+    <ProposalSection part="system" title={systemTitle} headingLevel={headingLevel}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 3, rowGap: 1 }}>
+        {recommendation && (
+          <Typography
+            variant="body2"
+            color="textSecondary"
+            sx={{ flex: '1 1 0', minWidth: 'min(100%, 240px)' }}
+          >
+            {recommendation}
+          </Typography>
+        )}
+        <Box sx={{ ml: 'auto', '& .MuiFormControlLabel-root': { whiteSpace: 'normal' } }}>
+          <AutoCheck
+            text="Auto Select Inverter Quantity"
+            on={form.autoInverter}
+            // Turning it off keeps the one it had picked.
+            onChange={(autoInverter) => set({ autoInverter, inverterModel: inverter })}
+            tip="Picks the smallest inverter that is big enough for your panels. Untick it to pick the model yourself."
+          />
+        </Box>
+      </Box>
+      <Box
+        sx={{
+          display: 'grid',
+          alignItems: 'start',
+          gap: 2,
+          gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.equipmentListMinWidth}px), 1fr))`,
+          [`@container (min-width: ${layout.proposalTwoColumns}px)`]: {
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+          },
+        }}
+      >
         <SelectField
-          label="Panel Manufacturer"
+          label="Panel Mfr."
           required
           options={toOptions(Object.keys(choices.panels))}
           value={form.panelMaker}
@@ -89,52 +115,44 @@ export function SystemSection({
           disabled={!form.panelMaker}
         />
         <SelectField
-          label="Inverter Manufacturer"
+          label="Inverter Mfr."
           required
           options={toOptions(Object.keys(choices.inverters))}
           value={form.inverterMaker}
           onChange={(inverterMaker) => onChange(changeMaker(form, { inverterMaker }, choices))}
           error={errors.inverterMaker}
         />
-        <Box>
-          <SelectField
-            label="Inverter Model"
-            options={toOptions(choices.inverters[form.inverterMaker])}
-            value={inverter}
-            onChange={(inverterModel) => set({ inverterModel })}
-            disabled={form.autoInverter || !form.inverterMaker}
-          />
-          <FormControlLabel
-            label="Pick the inverter automatically"
-            control={
-              <Checkbox
-                color="secondary"
-                checked={form.autoInverter}
-                // Turning it off keeps the one it had picked.
-                onChange={(event) => set({ autoInverter: event.target.checked, inverterModel: inverter })}
-              />
-            }
-          />
-        </Box>
-      </FieldGrid>
-
-      {arrays.map((row, i) => (
-        <ArrayFields
-          key={row.id}
-          name={`Array ${i + 1}`}
-          row={row}
-          errors={errors.arrays?.[row.id] ?? {}}
-          assemblies={assemblies}
-          totals={arrayTotals(row, form.panelModel, catalog)}
-          hideCosts={hideCosts}
-          onChange={(update) =>
-            set({ arrays: arrays.map((r) => (r.id === row.id ? { ...r, ...update } : r)) })
-          }
-          onLoss={() => setLosing(row.id)}
-          onCopy={() => onChange(withArrayCopy(form, i))}
-          onRemove={() => set({ arrays: arrays.filter((r) => r.id !== row.id) })}
+        <SelectField
+          label="Inverter Model"
+          options={toOptions(choices.inverters[form.inverterMaker])}
+          value={inverter}
+          onChange={(inverterModel) => set({ inverterModel })}
+          disabled={form.autoInverter || !form.inverterMaker}
         />
-      ))}
+      </Box>
+
+      {arrays.length > 0 && (
+        <ArrayList
+          arrays={arrays}
+          totals={arrays.map((row) => arrayTotals(row, form.panelModel, catalog))}
+          errors={errors.arrays}
+          assemblies={assemblies}
+          hideCosts={hideCosts}
+          onChange={(id, update) =>
+            set({ arrays: arrays.map((r) => (r.id === id ? { ...r, ...update } : r)) })
+          }
+          onLoss={setLosing}
+          onCopy={(id) =>
+            onChange(
+              withArrayCopy(
+                form,
+                arrays.findIndex((r) => r.id === id),
+              ),
+            )
+          }
+          onRemove={(id) => set({ arrays: arrays.filter((r) => r.id !== id) })}
+        />
+      )}
       {!arrays.length && (
         <Typography color="textSecondary">
           No panels yet. Add an array for each group of panels that faces the same way.
@@ -158,91 +176,5 @@ export function SystemSection({
         </Box>
       )}
     </ProposalSection>
-  )
-}
-
-function ArrayFields(props: {
-  name: string
-  row: ArrayRow
-  errors: RowErrors
-  assemblies: string[]
-  totals: ReturnType<typeof arrayTotals>
-  hideCosts: boolean
-  onChange: (update: Partial<ArrayRow>) => void
-  onLoss: () => void
-  onCopy: () => void
-  onRemove: () => void
-}) {
-  const { name, row, errors, totals, onChange } = props
-  const number = (field: 'azimuth' | 'pitch' | 'qty', label: string, digits: number) => (
-    <TextField
-      label={label}
-      required
-      value={row[field]}
-      onChange={(event) => onChange({ [field]: event.target.value.replace(/\D/g, '').slice(0, digits) })}
-      error={errors[field]}
-      slotProps={{ htmlInput: { inputMode: 'numeric' } }}
-    />
-  )
-  return (
-    <Box
-      role="group"
-      aria-label={name}
-      sx={{ border: 1, borderColor: 'divider', borderRadius: `${radius.card}px`, p: 2 }}
-    >
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
-        <Typography variant="h3" sx={{ flex: 1, whiteSpace: 'nowrap' }}>
-          {name}
-        </Typography>
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          <Button
-            size="small"
-            variant="outlined"
-            onClick={props.onLoss}
-            aria-label={`System Loss for ${name}`}
-          >
-            System Loss
-          </Button>
-          <Button size="small" variant="outlined" onClick={props.onCopy} aria-label={`Copy ${name}`}>
-            Copy
-          </Button>
-          <Button size="small" variant="outlined" onClick={props.onRemove} aria-label={`Remove ${name}`}>
-            Remove
-          </Button>
-        </Box>
-      </Box>
-      <FieldGrid>
-        <SelectField
-          label="Description (Assembly)"
-          required
-          span={2}
-          options={toOptions(props.assemblies)}
-          value={row.assembly}
-          onChange={(assembly) => onChange({ assembly })}
-          error={errors.assembly}
-        />
-        <SelectField
-          label="Install Type"
-          required
-          options={toOptions(installTypes)}
-          value={row.installType}
-          onChange={(installType) => onChange({ installType })}
-          error={errors.installType}
-        />
-        {number('qty', 'Qty', 6)}
-        {number('azimuth', 'Azimuth (°)', 3)}
-        {number('pitch', 'Pitch (°)', 2)}
-      </FieldGrid>
-      <Typography variant="body2" sx={{ mt: 1.5 }}>
-        <b>{formatNumber(totals.kw)}</b> kW DC · <b>{formatNumber(totals.kwh)}</b> kWh a year ·{' '}
-        <b>{formatLoss(row.losses)}</b> system loss
-        {!props.hideCosts && (
-          <>
-            {' '}
-            · Net cost <b>{formatCurrency(totals.cost)}</b>
-          </>
-        )}
-      </Typography>
-    </Box>
   )
 }

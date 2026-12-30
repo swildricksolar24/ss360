@@ -977,6 +977,17 @@ export interface NewProposal {
   workmanshipWarranty: WarrantyType
   /** Internal. The customer doesn't see it. */
   note: string
+  /** An uploaded picture of the design, as a data URL. Left out or null for none. */
+  designImage?: string | null
+  /** Where on the map the design goes. Left out or null until it's set. */
+  designLocation?: DesignLocation | null
+}
+
+export interface DesignLocation {
+  address: string
+  /** The pin's place on the map, in percent from the left and the top. A real map would have coordinates. */
+  x: number
+  y: number
 }
 
 /** One way to pay for a proposal's system, as the live portal's plan cards show it. Amounts are in dollars. */

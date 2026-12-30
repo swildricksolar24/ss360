@@ -288,12 +288,11 @@ describe("the DRM's other pages", () => {
   it('completes a design from the proposal', async () => {
     const proposal = every.proposals.find((p) => p.status === 'Created' && isTheirs(p.accountNumber))!
     renderRoute(proposalPath(proposal))
-    expect(await screen.findByRole('button', { name: 'Design Complete' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Design Request' })).not.toBeInTheDocument()
     await press(/^More actions$/)
+    expect(screen.queryByRole('button', { name: 'Design Request' })).not.toBeInTheDocument()
     expect(await screen.findByRole('menuitem', { name: 'Request Site Survey' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Design Request Support' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Design Complete' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Design Complete' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Site Survey Complete' })).not.toBeInTheDocument()
   })
 

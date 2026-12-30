@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, screen, userEvent } from 'storybook/test'
+import { expect, screen, userEvent, within } from 'storybook/test'
 import { accountDetail, accounts, proposals } from '../../mocks/data/dealer'
 import { detailsFromSite } from '../../mocks/data/projectDetails'
 import { proposalCatalog } from '../../mocks/data/proposalCatalog'
@@ -29,6 +29,8 @@ const meta = {
     setup,
     backTo: '/',
     onSave: async () => proposals[0],
+    onDesignRequest: async () => {},
+    onSurveyRequest: async () => {},
     onGenerate: async () => {},
   },
   decorators: [withLeaveRouter],
@@ -45,7 +47,7 @@ export const WithPanels: Story = {
     // The build is a card in the page here, and folded on small screens.
     const expand = screen.queryByRole('button', { name: 'Expand Your Build' })
     if (expand) await userEvent.click(expand)
-    await expect(screen.getByText('8.2 kW')).toBeInTheDocument()
+    await expect(within(screen.getByLabelText('Proposal summary')).getByText('8.2 kW')).toBeInTheDocument()
   },
 }
 /** Ticking items and how many of each. */
@@ -53,6 +55,29 @@ export const Catalog: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
     await expect(await screen.findByRole('dialog', { name: 'Adders' })).toBeInTheDocument()
+  },
+}
+/** The same picker as a table, on one group. */
+export const CatalogTable: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
+    const picker = within(await screen.findByRole('dialog', { name: 'Adders' }))
+    await userEvent.click(picker.getByRole('button', { name: /^Control/ }))
+    await userEvent.click(picker.getByRole('button', { name: 'Table' }))
+    await expect(picker.getByRole('table', { name: 'Control' })).toBeInTheDocument()
+    // Not kept for the next story.
+    localStorage.removeItem('ss360.view.catalog')
+  },
+}
+/** Every array on one line. */
+export const ArraysTable: Story = {
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Array' }))
+    const views = within(screen.getByRole('group', { name: 'Show arrays as' }))
+    await userEvent.click(views.getByRole('button', { name: 'Table' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Qty of Array 1' }), '20')
+    await expect(screen.getByRole('table', { name: 'Arrays' })).toBeInTheDocument()
+    localStorage.removeItem('ss360.view.arrays')
   },
 }
 export const Errors: Story = {

@@ -14,6 +14,8 @@ export interface PlainColumn<T> {
   align?: 'left' | 'center' | 'right'
   /** Keeps short values, such as dates and amounts, on one line. */
   noWrap?: boolean
+  /** Holds the column at one width, e.g. to line up tables under each other. */
+  width?: number
   /** Under the column, in a last row of totals. The row shows once any column has one. */
   total?: ReactNode
 }
@@ -25,13 +27,15 @@ export interface PlainTableProps<T> {
   rows: T[]
   getRowId: (row: T, index: number) => string
   emptyText: string
+  /** Less room between columns, for a table with many of them. */
+  tight?: boolean
 }
 
 /**
  * A short table to read, inside a card. No search, checkboxes or paging: use <DataTable> for lists.
  * When it's too wide it scrolls sideways, by keyboard too.
  */
-export function PlainTable<T>({ label, columns, rows, getRowId, emptyText }: PlainTableProps<T>) {
+export function PlainTable<T>({ label, columns, rows, getRowId, emptyText, tight }: PlainTableProps<T>) {
   if (rows.length === 0) return <Box sx={{ color: 'text.secondary' }}>{emptyText}</Box>
   const hasTotals = columns.some((c) => c.total !== undefined)
   return (
@@ -45,7 +49,7 @@ export function PlainTable<T>({ label, columns, rows, getRowId, emptyText }: Pla
         size="small"
         aria-label={label}
         sx={{
-          '& th, & td': { px: 1, py: 1.25 },
+          '& th, & td': { px: tight ? 0.5 : 1, py: tight ? 1 : 1.25 },
           '& th': { whiteSpace: 'nowrap' },
           '& th:first-of-type, & td:first-of-type': { pl: 0 },
           '& th:last-of-type, & td:last-of-type': { pr: 0 },
@@ -56,7 +60,7 @@ export function PlainTable<T>({ label, columns, rows, getRowId, emptyText }: Pla
         <TableHead>
           <TableRow>
             {columns.map((c, i) => (
-              <TableCell key={i} align={c.align}>
+              <TableCell key={i} align={c.align} sx={{ width: c.width, minWidth: c.width }}>
                 {c.label}
               </TableCell>
             ))}

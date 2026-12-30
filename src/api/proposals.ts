@@ -110,7 +110,6 @@ export function useProposalActions(proposalNumber: string) {
   const act = (path: string, body: unknown = {}) => mutateAsync({ path, body })
   return {
     saveContent: (content: NewProposal) => act('content', content),
-    addNote: (note: string) => act('note', { note }),
     generatePlans: () => act('plans'),
     /** Puts another lender's plan in place of one, or in a free letter. */
     changePlan: (plan: string, choice: PlanChoice) => act('plan', { plan, choice }),

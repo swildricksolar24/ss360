@@ -30,10 +30,8 @@ export interface ProposalHeaderProps {
   site: Site
   /** Left out before it's saved. */
   lastModified?: string
-  /** Beside the name. */
+  /** What can be done with the proposal, at the top right. */
   actions?: ReactNode
-  /** What can be done with the proposal, in a row under its facts, as in the account's card. */
-  buttons?: ReactNode
 }
 
 /**
@@ -51,7 +49,6 @@ export function ProposalHeader({
   site,
   lastModified,
   actions,
-  buttons,
 }: ProposalHeaderProps) {
   const type = proposalKinds.find((k) => k.value === kind)!.label
   const facts: [label: string, value: ReactNode][] = [
@@ -100,57 +97,62 @@ export function ProposalHeader({
           flexWrap: 'wrap',
           alignItems: 'flex-start',
           justifyContent: 'space-between',
-          gap: 2,
+          gap: 1.25,
         }}
       >
-        <Box sx={{ minWidth: 0, flex: '1 1 320px' }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', columnGap: 1.25, rowGap: 0.5 }}>
-            <Typography variant="h1" sx={{ overflowWrap: 'anywhere' }}>
-              {title}
-            </Typography>
-            {onEditName && (
-              <Tooltip title="Edit Proposal Name">
-                <IconButton aria-label="Edit Proposal Name" size="small" onClick={onEditName}>
-                  <EditOutlined fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            )}
-          </Box>
-          <Box
-            component="dl"
-            aria-label="Proposal facts"
-            sx={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '4px 20px',
-              m: 0,
-              mt: 1.25,
-              ...textStyle.small,
-              color: 'text.secondary',
-              '& > div': { display: 'flex', gap: 0.5 },
-              '& dd': { m: 0, color: 'text.primary', fontWeight: 600 },
-            }}
-          >
-            {facts.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </Box>
+        <Box
+          sx={{
+            minWidth: 0,
+            flex: '1 1 240px',
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            columnGap: 1.25,
+            rowGap: 0.5,
+          }}
+        >
+          <Typography variant="h1" sx={{ overflowWrap: 'anywhere' }}>
+            {title}
+          </Typography>
+          {onEditName && (
+            <Tooltip title="Edit Proposal Name">
+              <IconButton aria-label="Edit Proposal Name" size="small" onClick={onEditName}>
+                <EditOutlined fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
         </Box>
         {actions && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>{actions}</Box>
-        )}
-        {buttons && (
           <Box
             role="group"
             aria-label="Proposal actions"
-            sx={{ flexBasis: '100%', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}
+            sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}
           >
-            {buttons}
+            {actions}
           </Box>
         )}
+        <Box
+          component="dl"
+          aria-label="Proposal facts"
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: '4px 20px',
+            flexBasis: '100%',
+            m: 0,
+            ...textStyle.small,
+            color: 'text.secondary',
+            '& > div': { display: 'flex', gap: 0.5 },
+            '& dd': { m: 0, color: 'text.primary', fontWeight: 600 },
+          }}
+        >
+          {facts.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </Box>
       </Box>
     </StickyCard>
   )

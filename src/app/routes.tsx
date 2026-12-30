@@ -14,7 +14,7 @@ import { OrderPage } from '../features/orders/OrderPage'
 import { ActivityLogPage } from '../features/accounts/ActivityLogPage'
 import { OrdersPage } from '../features/orders/OrdersPage'
 import { NewProposalPage } from '../features/proposals/NewProposalPage'
-import { EditProposalPage, SavedProposalPage } from '../features/proposals/SavedProposalPage'
+import { EditProposalRedirect, SavedProposalPage } from '../features/proposals/SavedProposalPage'
 import { ProposalsPage } from '../features/proposals/ProposalsPage'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import { RequestsSection } from '../features/requests/RequestsSection'
@@ -72,7 +72,7 @@ export const routes: RouteObject[] = [
           { path: 'accounts/:accountNumber/proposals/:proposalNumber', element: <SavedProposalPage /> },
           {
             path: 'accounts/:accountNumber/proposals/:proposalNumber/edit',
-            element: <EditProposalPage />,
+            element: <EditProposalRedirect />,
           },
           { path: 'accounts/:accountNumber/orders/:proposalNumber/:tab?', element: <OrderPage /> },
           { path: 'users/:userId', element: <DealerDetailPage /> },

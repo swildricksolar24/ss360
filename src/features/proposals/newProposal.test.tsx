@@ -1,10 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { NewProposal } from '../../api/types'
 import { proposalCatalog as catalog } from '../../mocks/data/proposalCatalog'
 import { systemChoices, systemSettings } from '../../mocks/data/settings'
+import { downloadFile } from '../../lib/download'
 import { server } from '../../mocks/node'
 import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
@@ -12,6 +13,8 @@ import { startingForm, type ArrayRow } from './newProposal'
 import { maxBackfeed, powerOutput } from './backfeed'
 import { inverterFor, proposalTotals, recommendedPanels } from './proposalTotals'
 import { changedLosses, standardLosses, totalLoss } from './systemLoss'
+
+vi.mock('../../lib/download', () => ({ downloadFile: vi.fn() }))
 
 /** Marlow Finch's third site, a new lead without proposals. */
 const siteNumber = '130-0030-03'
@@ -81,7 +84,7 @@ describe('Add Proposal', () => {
     await screen.findByRole('heading', { level: 1, name: 'New Proposal' })
     expect(router.state.location.search).toBe(`?site=${siteNumber}&type=solar`)
     const defaults = systemSettings.own.residential
-    expect(list(/^Panel Manufacturer/)).toHaveTextContent(defaults.panelMaker)
+    expect(list(/^Panel Mfr\./)).toHaveTextContent(defaults.panelMaker)
     expect(list(/^Panel Model/)).toHaveTextContent(defaults.panelModel)
     expect(screen.getByRole('checkbox', { name: 'Payment' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Cash Flow' })).not.toBeChecked()
@@ -144,10 +147,50 @@ describe('Add Proposal', () => {
     const request = within(await screen.findByRole('dialog', { name: 'Design Request' }))
     await userEvent.click(request.getByRole('button', { name: 'Submit Request' }))
     expect(await screen.findByText(/^Design request sent for/)).toBeInTheDocument()
-    for (const tool of ['Set Location', 'Upload Design', 'Download Design'])
-      expect(button(tool)).toBeInTheDocument()
+    // Nothing to see or download yet.
+    for (const tool of ['Expand Design', 'Download Design']) expect(button(tool)).toBeDisabled()
+    await addArray()
     await userEvent.click(button('Expand Design'))
-    expect(await screen.findByRole('dialog', { name: 'Design' })).toBeInTheDocument()
+    const large = within(await screen.findByRole('dialog', { name: 'Design' }))
+    expect(large.getByRole('img', { name: 'Panel layout: array 1, 20 panels' })).toBeInTheDocument()
+  })
+
+  it('sets the location, and uploads, downloads and removes a picture of the design', async () => {
+    const saved = watchSaves()
+    await open()
+    await userEvent.click(button('Set Location'))
+    const window_ = within(await screen.findByRole('dialog', { name: 'Set Location' }))
+    await fill(window_.getByRole('textbox', { name: /^Address/ }), '1509 Ironwood Pl')
+    window_.getByRole('button', { name: /^Pin/ }).focus()
+    await userEvent.keyboard('{ArrowRight}{ArrowUp}')
+    await userEvent.click(window_.getByRole('button', { name: 'Set Location' }))
+    expect(await screen.findByText('Location: 1509 Ironwood Pl')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Map: 1509 Ironwood Pl' })).toBeInTheDocument()
+
+    const input = () => document.querySelector<HTMLInputElement>('input[type=file]')!
+    await userEvent.upload(input(), new File(['x'], 'roof.pdf', { type: 'application/pdf' }), {
+      applyAccept: false,
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pick a JPG or PNG picture')
+    const upload = () => userEvent.upload(input(), new File(['x'], 'roof.jpg', { type: 'image/jpeg' }))
+    await upload()
+    expect(await screen.findByRole('img', { name: 'Uploaded design' })).toBeInTheDocument()
+    await userEvent.click(button('Remove Picture'))
+    expect(screen.queryByRole('img', { name: 'Uploaded design' })).not.toBeInTheDocument()
+    await upload()
+    await screen.findByRole('img', { name: 'Uploaded design' })
+    await userEvent.click(button('Download Design'))
+    await waitFor(() =>
+      expect(downloadFile).toHaveBeenCalledWith(`${siteNumber}-design.jpg`, expect.any(Blob)),
+    )
+
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() =>
+      expect(saved[0]).toMatchObject({
+        designImage: expect.stringMatching(/^data:image\/jpeg/),
+        designLocation: { address: '1509 Ironwood Pl', x: 52, y: 48 },
+      }),
+    )
   })
 
   it('says what is missing and goes to the first problem', async () => {
@@ -250,10 +293,62 @@ describe('Add Proposal', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     // Only the window was saved, not the form behind it.
     expect(saved).toHaveLength(0)
-    expect(screen.getByText('22.67%')).toBeInTheDocument()
+    await userEvent.click(button('System Loss for Array 1'))
+    const again = within(await screen.findByRole('dialog', { name: 'Calculate System Loss' }))
+    expect(again.getByText(/22\.67%/)).toBeInTheDocument()
+    await userEvent.click(again.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await userEvent.click(button('Save Proposal'))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0].arrays[0].losses).toMatchObject({ snow: 10 })
+  })
+
+  it('shows the arrays as cards or as a table, and keeps the choice', async () => {
+    const { unmount } = await open()
+    await addArray('20')
+    const array = within(screen.getByRole('group', { name: 'Array 1' }))
+    expect(screen.getByLabelText('Totals of Array 1')).toHaveTextContent('System Size8.2 kW')
+    expect(array.queryByText(/%/)).not.toBeInTheDocument()
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Show arrays as' })).getByRole('button', { name: 'Table' }),
+    )
+    const table = within(screen.getByRole('table', { name: 'Arrays' }))
+    expect(table.getByRole('textbox', { name: 'Qty of Array 1' })).toHaveValue('20')
+    await userEvent.click(table.getByRole('button', { name: 'Copy Array 1' }))
+    expect(table.getByRole('row', { name: /^Subtotal/ })).toHaveTextContent('16.4')
+    await userEvent.click(table.getByRole('button', { name: 'Remove Array 2' }))
+    expect(figure('System size')).toHaveTextContent('8.2 kW')
+    unmount()
+    await open()
+    await userEvent.click(button('Add Array'))
+    expect(screen.getByRole('table', { name: 'Arrays' })).toBeInTheDocument()
+  })
+
+  it('hides every cost, on the page and in the build, with the dollar sign', async () => {
+    await open()
+    await addArray('20')
+    const build = within(screen.getByRole('complementary', { name: 'Your Build' }))
+    expect(build.getByText('Equipment Cost')).toBeInTheDocument()
+    expect(build.queryByText(/azimuth/)).not.toBeInTheDocument()
+    await userEvent.click(build.getByRole('button', { name: 'Hide Costs' }))
+    expect(build.queryByText(/\$/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Net Cost')).not.toBeInTheDocument()
+    await userEvent.click(build.getByRole('button', { name: 'Show Costs' }))
+    expect(screen.getByText('Net Cost')).toBeInTheDocument()
+  })
+
+  it('has the usual actions under More, with what needs a saved proposal switched off', async () => {
+    await open()
+    await userEvent.click(button('More actions'))
+    const items = await screen.findAllByRole('menuitem')
+    const off = items.filter((i) => i.getAttribute('aria-disabled') === 'true')
+    expect(off.map((i) => i.getAttribute('aria-label'))).toEqual([
+      'Copy Proposal',
+      'Cancel Proposal',
+      'View History',
+    ])
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Request Site Survey' }))
+    expect(await screen.findByRole('dialog', { name: /Survey/ })).toBeInTheDocument()
   })
 
   it('warns when the main panel is too small, until a tap is added', async () => {
@@ -267,20 +362,42 @@ describe('Add Proposal', () => {
     expect(await screen.findByText('Fits')).toBeInTheDocument()
   })
 
-  it('lists the catalog by group or from A to Z, with info on each item', async () => {
+  it('goes straight to a group of the catalog, with info on each item', async () => {
     await open()
     await userEvent.click(button('Add or Change: Adders'))
     const adders = within(await screen.findByRole('dialog', { name: 'Adders' }))
-    expect(adders.getByRole('heading', { name: 'Roof' })).toBeInTheDocument()
+    const groups = within(adders.getByRole('navigation', { name: 'Adders groups' }))
+    expect(groups.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'All: 50 items, 1 selected',
+      'Selected: 1 item, 1 selected',
+      'Battery: 8 items, 0 selected',
+      'Installation: 16 items, 0 selected',
+      'Control: 8 items, 1 selected',
+      'Fees: 9 items, 0 selected',
+      'Exclusions: 9 items, 0 selected',
+    ])
+    await userEvent.click(groups.getByRole('button', { name: /^Control/ }))
+    expect(adders.getAllByRole('checkbox')).toHaveLength(8)
     await userEvent.click(adders.getByRole('button', { name: 'About Critter guard (sample)' }))
     expect(await screen.findByRole('tooltip')).toHaveTextContent(/keeps birds/)
     await userEvent.click(adders.getByRole('button', { name: 'Show All Info' }))
     expect(adders.getByText(/keeps birds/)).toBeInTheDocument()
-    await userEvent.click(adders.getByRole('button', { name: 'A to Z' }))
-    expect(adders.queryByRole('heading', { name: 'Roof' })).not.toBeInTheDocument()
-    expect(adders.getAllByRole('checkbox')[0]).toHaveAccessibleName('Battery shade (sample)')
-    // What was picked stays picked.
-    expect(adders.getByText('1 selected')).toBeInTheDocument()
+    await userEvent.click(adders.getByRole('checkbox', { name: /Critter guard/ }))
+    await userEvent.click(adders.getByRole('button', { name: /^One more: Critter guard/ }))
+    await userEvent.click(adders.getByRole('button', { name: 'Table' }))
+    expect(adders.getByRole('row', { name: /Critter guard/ })).toHaveTextContent('$200.00')
+    await userEvent.click(groups.getByRole('button', { name: /^Selected/ }))
+    expect(adders.getAllByRole('checkbox')).toHaveLength(2)
+    expect(adders.getByRole('status')).toHaveTextContent('2 selected · $600.00')
+  })
+
+  it('shows what was picked as cards or as a table', async () => {
+    await open()
+    const adders = within(screen.getByRole('region', { name: 'Adders' }))
+    expect(adders.getByRole('list', { name: 'Adders' })).toHaveTextContent('Consumption monitor')
+    await userEvent.click(adders.getByRole('button', { name: /^One more/ }))
+    await userEvent.click(adders.getByRole('button', { name: 'Table' }))
+    expect(adders.getByRole('row', { name: /^Total/ })).toHaveTextContent('$800.00')
   })
 
   it('saves the warranty picked for a battery', async () => {
@@ -288,11 +405,11 @@ describe('Add Proposal', () => {
     await open()
     await userEvent.click(button('Add or Change: Battery'))
     const batteries = within(await screen.findByRole('dialog', { name: 'Battery' }))
-    await userEvent.click(batteries.getByRole('checkbox', { name: /10 kWh/ }))
+    await userEvent.click(batteries.getByRole('checkbox', { name: /10 kWh \(/ }))
     await userEvent.click(batteries.getByRole('checkbox', { name: /expansion/ }))
     await userEvent.click(batteries.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    await pick(/^Battery: Home battery, 10 kWh/, 'Extended Parts & Labor')
+    await pick(/^Battery: Home battery, 10 kWh \(/, 'Extended Parts & Labor')
     await userEvent.click(button('Save Proposal'))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0].extendedBatteries).toEqual(['b3'])

@@ -131,7 +131,13 @@ export function ProposalOverview({
       </FormSection>
 
       <FormSection title="Design">
-        <DesignDrawing arrays={saved.breakdown.arrays.map((a) => a.qty)} />
+        <DesignDrawing
+          design={{
+            arrays: saved.breakdown.arrays.map((a) => a.qty),
+            image: saved.content.designImage,
+            location: saved.content.designLocation,
+          }}
+        />
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
           <StatusChip label={proposal.designStatus} />
           <Button

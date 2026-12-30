@@ -45,8 +45,8 @@ export interface FormDialogProps {
    * picked; each one starts from the top.
    */
   steps?: { labels: readonly string[]; active: number; reached: number; onPick: (step: number) => void }
-  /** 'sm' for a form of only a few fields. */
-  size?: 'sm' | 'md'
+  /** 'sm' for a form of only a few fields. 'lg' for a long list to pick from: it keeps one height. */
+  size?: 'sm' | 'md' | 'lg'
   /** Things to do with the record besides saving the form, beside the title. */
   actions?: ReactNode
 }
@@ -110,7 +110,9 @@ export function FormDialog({
         fullWidth
         maxWidth={size}
         fullScreen={phone}
-        slotProps={{ paper: { sx: tabs && !phone ? { height: sizes.tabbedDialog } : undefined } }}
+        slotProps={{
+          paper: { sx: (tabs || size === 'lg') && !phone ? { height: sizes.tabbedDialog } : undefined },
+        }}
       >
         <Box
           component="form"

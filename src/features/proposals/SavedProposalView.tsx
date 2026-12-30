@@ -8,15 +8,7 @@ import Typography from '@mui/material/Typography'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import type { ProposalActions } from '../../api/proposals'
-import type {
-  Account,
-  NewProposal,
-  PlanChoice,
-  ProposalDocument,
-  SavedProposal,
-  Site,
-  SystemChoices,
-} from '../../api/types'
+import type { Account, NewProposal, PlanChoice, ProposalDocument, SavedProposal, Site } from '../../api/types'
 import {
   ActionsMenu,
   ConfirmDialog,
@@ -26,7 +18,7 @@ import {
   useNotYetBuilt,
 } from '../../components/data'
 import { formatDate } from '../../lib/format'
-import { accountPath, orderPath, proposalPath } from '../../lib/paths'
+import { accountPath, orderPath } from '../../lib/paths'
 import { layout } from '../../theme'
 import { useAccountRequests } from '../accounts/accountRequests'
 import { RecordFooter } from '../accounts/RecordFooter'
@@ -34,14 +26,16 @@ import { RecordHeading } from '../accounts/RecordHeading'
 import { OrderHeading } from '../orders/OrderHeading'
 import { OrderChecklist, type ChecklistState } from './OrderChecklist'
 import { isComplete } from './checklistQuestions'
+import { hasPicture, useDownloadDesign } from './designPicture'
+import { NewProposalView, type ProposalFormHandle } from './NewProposalView'
 import { PlanDialog } from './PlanDialog'
 import { PlansSection } from './PlansSection'
 import { ProposalDetails, type ProposalEditing } from './ProposalDetails'
 import type { ProposalSetup } from './proposalFigures'
-import { ProposalNoteDialog } from './ProposalNoteDialog'
 import { ProposalOverview } from './ProposalOverview'
 import { ProposalPartDialog, type EditPart } from './ProposalPartDialog'
 import { ProposalWorkspace, type WorkspaceTab } from './ProposalWorkspace'
+import { useCostsShown } from './useCostsShown'
 import { useNewLayout } from './useNewLayout'
 import {
   canGeneratePlans,
@@ -54,10 +48,8 @@ import {
 } from './savedProposal'
 import { UploadDocumentsDialog } from './UploadDocumentsDialog'
 import { ProposalSection } from './ProposalSection'
-import { BackfeedDialog } from './BackfeedDialog'
 import { BuildPanel } from './BuildPanel'
 import { OrderLater, PlansLater } from './LaterSections'
-import { SystemLossDialog } from './SystemLossDialog'
 import { buildFromSaved } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
 import { proposalAnchor, useShowInProposalMenu, type ProposalMenuState } from './proposalMenu'
@@ -75,13 +67,11 @@ const places = {
 } as const
 
 type Asking =
-  | { what: 'submit' | 'cancel' | 'upload' | 'note' | 'generate' | 'design' }
+  | { what: 'submit' | 'cancel' | 'upload' | 'generate' | 'design' }
   | { what: 'share' | 'accept' | 'remove'; plan: string }
-  | { what: 'part'; part: EditPart; addedOnly?: boolean; setup: ProposalSetup }
-  | { what: 'plan'; letter: string; setup: ProposalSetup }
+  | { what: 'part'; part: EditPart; addedOnly?: boolean }
+  | { what: 'plan'; letter: string }
   | { what: 'document'; document: ProposalDocument }
-  | { what: 'loss'; array: number }
-  | { what: 'backfeed' }
 
 export interface SavedProposalViewProps {
   saved: SavedProposal
@@ -90,10 +80,8 @@ export interface SavedProposalViewProps {
   actions: ProposalActions
   /** The account rep's phone, for an order's footer. */
   repPhone?: string
-  /** The equipment and plans on offer, for the cards' options. Left out where nothing can be edited. */
-  loadSetup?: () => Promise<ProposalSetup>
-  /** Each company's plans, to pick from in the plans' columns. Left out until they are loaded. */
-  planChoices?: SystemChoices['plans']
+  /** The equipment and plans on offer. Left out where nothing can be edited. */
+  setup?: ProposalSetup
   /** Shows only the order still to submit: the next step, documents and checklist. */
   asOrder?: boolean
   /** On an order's page in the office: everything is there to see, and only documents can be added. */
@@ -106,7 +94,7 @@ export interface SavedProposalViewProps {
  * A saved proposal, from its first draft to its order. Its own page has a card at the top, a menu of its
  * parts on the left (useProposalMenu) and the build on the right (BuildPanel). Says what to do next, then has the live portal's cards in its order: the
  * system and its price, the plans, and once one is accepted, its documents and order checklist. Each
- * card's options change that part here. Edit opens all of it on the proposal form.
+ * system's fields are open to change until a plan is accepted (NewProposalView).
  */
 export function SavedProposalView({
   saved,
@@ -114,8 +102,7 @@ export function SavedProposalView({
   site,
   actions,
   repPhone,
-  loadSetup,
-  planChoices,
+  setup,
   asOrder = false,
   readOnly = false,
   office,
@@ -137,13 +124,12 @@ export function SavedProposalView({
   const openRequest = useAccountRequests()
   const navigate = useNavigate()
   const { show, notice } = useNotYetBuilt()
-  const [costsHidden, setHideCosts] = useState(false)
+  const [costsShown, setCostsShown] = useCostsShown()
+  const hideCosts = !costsShown
   const [newLayout, setNewLayout] = useNewLayout()
   // The order page and the office's read-only view keep the classic layout.
   const workspace = newLayout && !asOrder && !readOnly
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(accepted ? 'order' : 'proposal')
-  // The switch is on an order's page and in the new layout, so only those hide costs.
-  const hideCosts = costsHidden && (workspace || asOrder || readOnly)
   // Hidden to start with, in case the customer is looking on.
   const [commissionShown, setCommissionShown] = useState(false)
 
@@ -152,6 +138,11 @@ export function SavedProposalView({
   const root = useRef<HTMLDivElement>(null)
   const { hash } = useLocation()
   const [startAt] = useState(hash.slice(1))
+  // While it can still change, the classic page is the form itself, its fields always open.
+  const onForm = ownPage && open && !workspace && setup !== undefined
+  const form = useRef<ProposalFormHandle>(null)
+  /** Asks about unsaved changes first: this would leave them behind. */
+  const whenSaved = (run: () => void) => (form.current ? form.current.whenSaved(run) : run())
   // Opens at the top, or at the part the address names (the plans, just after generating them).
   useEffect(() => {
     if (!ownPage) return
@@ -181,8 +172,11 @@ export function SavedProposalView({
           { id: 'checklist' },
         ],
       }
-  useShowInProposalMenu(ownPage ? menu : null)
+  // The form says what is on it itself.
+  useShowInProposalMenu(ownPage && !onForm ? menu : null)
 
+  /** What the last save answered with. */
+  const latest = useRef<SavedProposal>(null)
   const close = () => setAsking(null)
   const finish = async (action: Promise<unknown>, message: string) => {
     await action
@@ -200,35 +194,21 @@ export function SavedProposalView({
     setGenerating(false)
   }
 
-  /** Opens a window that needs to know what is on offer. */
-  async function withSetup(ask: (setup: ProposalSetup) => Asking) {
-    try {
-      setAsking(ask(await loadSetup!()))
-    } catch {
-      setDone("Couldn't load the options. Check your connection and try again.")
-    }
-  }
   async function saveContent(content: NewProposal) {
     const now = await actions.saveContent(content)
+    latest.current = now
     setDone(plans.length && !now.plans.length ? 'Saved. Generate the plans again for new prices.' : 'Saved.')
+    return now
   }
   const editing: ProposalEditing | undefined =
-    open && loadSetup
-      ? {
-          onEdit: (part, addedOnly) => void withSetup((setup) => ({ what: 'part', part, addedOnly, setup })),
-          onAddNote: () => setAsking({ what: 'note' }),
-          onLoss: (array) => setAsking({ what: 'loss', array }),
-          onBackfeed: () => setAsking({ what: 'backfeed' }),
-          onShowParts: async (show) => {
-            try {
-              await saveContent({ ...saved.content, show, note: '' })
-            } catch (error) {
-              setDone("Couldn't save the change. Check your connection and try again.")
-              throw error
-            }
-          },
-        }
-      : undefined
+    open && setup ? { onEdit: (part, addedOnly) => setAsking({ what: 'part', part, addedOnly }) } : undefined
+  /** For what is done with one plan. Saving changes first can take the plans away. */
+  const withPlan = (what: 'share' | 'accept', plan: string) => {
+    latest.current = null
+    whenSaved(() => {
+      if (!latest.current || latest.current.plans.some((p) => p.letter === plan)) setAsking({ what, plan })
+    })
+  }
   /** From a plan's own column: saves right away, and its figures follow. */
   async function pickPlan(letter: string, choice: PlanChoice) {
     setPickingPlan(true)
@@ -239,13 +219,18 @@ export function SavedProposalView({
     }
     setPickingPlan(false)
   }
-  const addPlan = (letter: string) => void withSetup((setup) => ({ what: 'plan', letter, setup }))
+  const addPlan = (letter: string) => setAsking({ what: 'plan', letter })
+  // The form saves what was changed first.
+  const startGenerating = () => (form.current ? form.current.generatePlans() : void generate())
 
   const stepButton = (action: NonNullable<ProposalStep['action']>) => {
     if (action === 'edit')
       return (
-        <Button variant="contained" component={RouterLink} to={`${proposalPath(proposal)}/edit`}>
-          Edit Proposal
+        <Button
+          variant="contained"
+          onClick={() => (workspace ? editing?.onEdit('system') : goToSection(proposalAnchor('system')))}
+        >
+          Add Equipment
         </Button>
       )
     if (action === 'generate')
@@ -254,7 +239,7 @@ export function SavedProposalView({
           variant="contained"
           disabled={!canGeneratePlans(saved)}
           loading={generating}
-          onClick={() => void generate()}
+          onClick={startGenerating}
         >
           Generate Plans
         </Button>
@@ -291,6 +276,18 @@ export function SavedProposalView({
       ? setDone('Design Complete has already been performed for this proposal.')
       : setAsking({ what: 'design' })
 
+  const design = { image: saved.content.designImage, location: saved.content.designLocation }
+  const download = useDownloadDesign()
+  async function downloadDesign() {
+    const picture = { ...design, arrays: saved.breakdown.arrays.map((a) => a.qty) }
+    if (!hasPicture(picture)) return setDone('There is no design to download yet.')
+    try {
+      await download(picture, number)
+    } catch {
+      setDone("Couldn't download the design. Try again.")
+    }
+  }
+
   const comingSoon = (label: string) => ({ label, onSelect: () => show(label) })
   const place = { tabIndex: -1, sx: { scrollMarginTop: belowHeader, outline: 'none', minWidth: 0 } }
 
@@ -304,11 +301,11 @@ export function SavedProposalView({
         editing={
           editing && {
             onAdd: addPlan,
-            choices: planChoices,
+            choices: setup?.system.choices.plans,
             onPick: (letter, choice) => void pickPlan(letter, choice),
             busy: pickingPlan,
             onRemove: (plan) => setAsking({ what: 'remove', plan: plan.letter }),
-            onGenerate: () => setAsking({ what: 'generate' }),
+            onGenerate: () => (form.current ? form.current.generatePlans() : setAsking({ what: 'generate' })),
           }
         }
         actionsFor={(plan) =>
@@ -320,7 +317,7 @@ export function SavedProposalView({
                   ? [
                       {
                         label: 'Share Proposal',
-                        onSelect: () => setAsking({ what: 'share', plan: plan.letter }),
+                        onSelect: () => withPlan('share', plan.letter),
                       },
                     ]
                   : []),
@@ -329,7 +326,7 @@ export function SavedProposalView({
                   ? [
                       {
                         label: 'Accept Proposal',
-                        onSelect: () => setAsking({ what: 'accept', plan: plan.letter }),
+                        onSelect: () => withPlan('accept', plan.letter),
                       },
                     ]
                   : []),
@@ -528,37 +525,36 @@ export function SavedProposalView({
     </>
   )
 
-  // Small in the top card, as on the account page.
-  const buttonSize = ownPage ? 'small' : 'medium'
   const actionButtons = (
     <>
-      {office && proposal.status !== 'Canceled' && (
-        <Button size={buttonSize} variant="outlined" onClick={completeDesign}>
+      {asOrder && office && (
+        <Button variant="outlined" onClick={completeDesign}>
           Design Complete
-        </Button>
-      )}
-      {open && openRequest && !office && (
-        <Button size={buttonSize} variant="outlined" onClick={() => openRequest('design')}>
-          Design Request
         </Button>
       )}
       <ActionsMenu
         label="More"
         fullLabel="More actions"
-        size={buttonSize}
+        size={ownPage ? 'small' : 'medium'}
         actions={[
           ...(openRequest && proposal.status !== 'Canceled'
             ? [
-                // Live's name for it once the button is gone.
-                ...((open && !office) || (office && !office.isDrm)
+                // Live's name for it once the proposal is settled. The office has none.
+                ...(office && !office.isDrm
                   ? []
-                  : [{ label: 'Design Request Support', onSelect: () => openRequest('design') }]),
+                  : [
+                      {
+                        label: open && !office ? 'Design Request' : 'Design Request Support',
+                        onSelect: () => openRequest('design'),
+                      },
+                    ]),
                 { label: 'Request Site Survey', onSelect: () => openRequest('survey') },
                 ...(office && !office.isDrm
-                  ? [
-                      { label: 'Site Survey Complete', onSelect: () => openRequest('survey complete') },
-                      { label: 'Design Complete', onSelect: completeDesign },
-                    ]
+                  ? [{ label: 'Site Survey Complete', onSelect: () => openRequest('survey complete') }]
+                  : []),
+                // On an order this is a button for the DRM.
+                ...(office && (ownPage || !office.isDrm)
+                  ? [{ label: 'Design Complete', onSelect: completeDesign }]
                   : []),
               ]
             : []),
@@ -577,8 +573,52 @@ export function SavedProposalView({
       />
     </>
   )
+  const nextStep = (
+    <Card
+      component="section"
+      aria-label="Next step"
+      sx={{
+        p: { xs: 2, sm: 3 },
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 2,
+      }}
+    >
+      <Box sx={{ flex: '1 1 280px', display: 'grid', justifyItems: 'start', gap: 0.5 }}>
+        <StatusChip label={step.kind} tone={stepTone[step.tone]} />
+        <Typography variant="h2" sx={{ mt: 0.5 }}>
+          {step.title}
+        </Typography>
+        <Typography color="textSecondary">{step.text}</Typography>
+      </Box>
+      {step.action && stepButton(step.action)}
+    </Card>
+  )
+  // The same place for More on every proposal: the far right.
+  const headerActions = (
+    <>
+      {withDealer && (
+        <Button
+          size="small"
+          variant="contained"
+          disabled={!ready}
+          onClick={() => setAsking({ what: 'submit' })}
+        >
+          Submit Order
+        </Button>
+      )}
+      <FormControlLabel
+        control={<Switch checked={newLayout} onChange={(_, on) => whenSaved(() => setNewLayout(on))} />}
+        label="New Layout"
+        sx={{ ml: 0, mr: 0.5 }}
+      />
+      {actionButtons}
+    </>
+  )
   const costsButton = (
-    <Button variant="outlined" onClick={() => setHideCosts(!hideCosts)}>
+    <Button variant="outlined" onClick={() => setCostsShown(hideCosts)}>
       {hideCosts ? 'Show Costs' : 'Hide Costs'}
     </Button>
   )
@@ -596,55 +636,43 @@ export function SavedProposalView({
     >
       {asOrder && proposal.orderStatus ? (
         <OrderHeading order={{ ...proposal, orderStatus: proposal.orderStatus }} />
+      ) : onForm ? (
+        <NewProposalView
+          account={account}
+          site={site}
+          setup={setup}
+          onSave={async (content) => (await saveContent(content)).proposal}
+          onGenerate={generate}
+          page={{
+            ref: form,
+            proposal: saved,
+            actions: headerActions,
+            nextStep,
+            plans: plansSection || undefined,
+            commissionShown,
+            onShowCommission: setCommissionShown,
+            costsShown,
+            onShowCosts: setCostsShown,
+            onDesignRequest: openRequest && !office ? () => openRequest('design') : undefined,
+          }}
+        />
       ) : ownPage ? (
         <ProposalHeader
           title={proposal.proposalName}
           onEditName={editing && (() => editing.onEdit('name'))}
           kind={saved.content.kind}
-          onEditType={
-            // On the form, where a Service proposal also says who it's for.
-            editing && !plans.length
-              ? () => void navigate(`${proposalPath(proposal)}/edit`, { state: { changeType: true } })
+          typeNote={
+            open
+              ? plans.length
+                ? "The type can't be changed once plans are generated."
+                : 'Turn off New Layout to change the type.'
               : undefined
           }
-          typeNote={open ? "The type can't be changed once plans are generated." : undefined}
           status={proposal.status}
           account={account}
           site={site}
           lastModified={proposal.lastModified}
-          actions={
-            <>
-              <FormControlLabel
-                control={<Switch checked={newLayout} onChange={(_, on) => setNewLayout(on)} />}
-                label="New layout"
-              />
-            </>
-          }
-          buttons={
-            <>
-              {withDealer && (
-                <Button
-                  size="small"
-                  variant="contained"
-                  disabled={!ready}
-                  onClick={() => setAsking({ what: 'submit' })}
-                >
-                  Submit Order
-                </Button>
-              )}
-              {open && (
-                <Button
-                  size="small"
-                  variant="outlined"
-                  component={RouterLink}
-                  to={`${proposalPath(proposal)}/edit`}
-                >
-                  Edit
-                </Button>
-              )}
-              {actionButtons}
-            </>
-          }
+          actions={headerActions}
         />
       ) : (
         <RecordHeading
@@ -655,48 +683,17 @@ export function SavedProposalView({
         />
       )}
 
-      {ownPage && !workspace && (
+      {ownPage && !workspace && !onForm && (
         <BuildPanel
           build={buildFromSaved(saved, site)}
+          design={design}
+          fileName={number}
           designStatus={proposal.designStatus}
-          onDesignRequest={open && openRequest && !office ? () => openRequest('design') : undefined}
-          canChange={open}
-          generate={
-            open
-              ? {
-                  onGenerate: () => (plans.length ? setAsking({ what: 'generate' }) : void generate()),
-                  busy: generating,
-                  disabledReason: canGeneratePlans(saved) ? undefined : 'Add equipment first.',
-                  note: plans.length ? 'Replaces the current plans.' : undefined,
-                }
-              : undefined
-          }
+          costs={{ shown: costsShown, onShow: setCostsShown }}
         />
       )}
 
-      {!readOnly && (
-        <Card
-          component="section"
-          aria-label="Next step"
-          sx={{
-            p: { xs: 2, sm: 3 },
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 2,
-          }}
-        >
-          <Box sx={{ flex: '1 1 280px', display: 'grid', justifyItems: 'start', gap: 0.5 }}>
-            <StatusChip label={step.kind} tone={stepTone[step.tone]} />
-            <Typography variant="h2" sx={{ mt: 0.5 }}>
-              {step.title}
-            </Typography>
-            <Typography color="textSecondary">{step.text}</Typography>
-          </Box>
-          {step.action && stepButton(step.action)}
-        </Card>
-      )}
+      {!readOnly && !onForm && nextStep}
 
       {workspace && (
         <ProposalWorkspace
@@ -705,18 +702,18 @@ export function SavedProposalView({
           saved={saved}
           site={site}
           hideCosts={hideCosts}
-          onHideCosts={setHideCosts}
+          onHideCosts={(hide) => setCostsShown(!hide)}
           commissionShown={commissionShown}
           onShowCommission={setCommissionShown}
           editing={editing}
           plans={plansSection || (proposal.status === 'Draft' && noPlans)}
           order={accepted ? orderBlock : undefined}
-          onDownloadDesign={() => show('Download Design')}
+          onDownloadDesign={() => void downloadDesign()}
           onDesignRequest={open && openRequest && !office ? () => openRequest('design') : undefined}
         />
       )}
 
-      {!asOrder && !workspace && (
+      {!asOrder && !workspace && !onForm && (
         <Box
           sx={{
             display: 'grid',
@@ -732,25 +729,26 @@ export function SavedProposalView({
               saved={saved}
               account={account}
               site={site}
-              onDownloadDesign={() => show('Download Design')}
+              onDownloadDesign={() => void downloadDesign()}
             />
           )}
           <ProposalDetails
             saved={saved}
             site={site}
             hideCosts={hideCosts}
-            editing={editing}
             commissionShown={commissionShown}
             onShowCommission={setCommissionShown}
           />
         </Box>
       )}
 
-      {!workspace && !accepted && plansSection}
-      {!workspace && ownPage && !plans.length && noPlans}
+      {!workspace && !onForm && !accepted && plansSection}
+      {!workspace && !onForm && ownPage && !plans.length && noPlans}
 
       {accepted && !workspace && orderBlock}
-      {!accepted && !workspace && ownPage && <OrderLater canceled={proposal.status === 'Canceled'} />}
+      {!accepted && !workspace && !onForm && ownPage && (
+        <OrderLater canceled={proposal.status === 'Canceled'} />
+      )}
 
       {asOrder && !readOnly && (
         <RecordFooter
@@ -786,13 +784,13 @@ export function SavedProposalView({
         </RecordFooter>
       )}
 
-      {asking?.what === 'part' && (
+      {asking?.what === 'part' && setup && (
         <ProposalPartDialog
           part={asking.part}
           addedOnly={asking.addedOnly}
           saved={saved}
           site={site}
-          setup={asking.setup}
+          setup={setup}
           hideCosts={hideCosts}
           onPriceAdjustment={() => show('Request Price Adjustment')}
           onSave={async (content) => {
@@ -802,47 +800,12 @@ export function SavedProposalView({
           onClose={close}
         />
       )}
-      {asking?.what === 'plan' && (
+      {asking?.what === 'plan' && setup && (
         <PlanDialog
           letter={asking.letter}
-          choices={asking.setup.system.choices.plans}
+          choices={setup.system.choices.plans}
           onSave={async (choice) => {
             await finish(actions.changePlan(asking.letter, choice), `Plan ${asking.letter} saved.`)
-            close()
-          }}
-          onClose={close}
-        />
-      )}
-      {asking?.what === 'loss' && (
-        <SystemLossDialog
-          array={`Array ${asking.array + 1}`}
-          losses={saved.content.arrays[asking.array].losses}
-          clearsPlans={plans.length > 0}
-          onSave={async (losses) => {
-            const arrays = saved.content.arrays.map((a, i) => (i === asking.array ? { ...a, losses } : a))
-            await saveContent({ ...saved.content, arrays, note: '' })
-            close()
-          }}
-          onClose={close}
-        />
-      )}
-      {asking?.what === 'backfeed' && (
-        <BackfeedDialog
-          panel={saved.content.mainServicePanel ?? site.mainService}
-          work={saved.breakdown.mainService}
-          powerOutput={saved.breakdown.powerOutput}
-          onSave={async (mainServicePanel) => {
-            await saveContent({ ...saved.content, mainServicePanel, note: '' })
-            close()
-          }}
-          onClose={close}
-        />
-      )}
-      {asking?.what === 'note' && (
-        <ProposalNoteDialog
-          proposalNumber={number}
-          onSave={async (note) => {
-            await finish(actions.addNote(note), 'Note added.')
             close()
           }}
           onClose={close}

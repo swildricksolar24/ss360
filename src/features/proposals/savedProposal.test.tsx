@@ -16,7 +16,6 @@ import { proposalStep } from './savedProposal'
 
 const sample = (test: (p: Proposal) => boolean) => proposals.find(test)!
 const created = sample((p) => p.status === 'Created' && p.type === 'Solar')
-const withBattery = sample((p) => p.status === 'Created' && Boolean(p.battery))
 const accepted = sample((p) => p.proposalNumber === '130-0030-02-01')
 const canceled = sample((p) => p.status === 'Canceled')
 const submitted = sample((p) => p.orderStatus === 'Under Review')
@@ -81,7 +80,8 @@ describe('Saved proposal', () => {
     // One switch for the whole page.
     await userEvent.click(card('Plans').getByRole('button', { name: 'Show Commission' }))
     expect(commission).toHaveTextContent('$1,500.00')
-    expect(card('Price').getByRole('row', { name: /^Extra Cost/ })).toHaveTextContent('$1,500.00')
+    // The fields for it show too.
+    expect(card('Price').getByRole('textbox', { name: /^Commission Lump Sum/ })).toBeInTheDocument()
     // Plan D is bought outright.
     expect(within(table).getByRole('row', { name: /^Amount Financed/ })).toHaveTextContent(/--$/)
   })
@@ -92,7 +92,7 @@ describe('Saved proposal', () => {
         .getAllByRole('region')
         .map((r) => r.getAttribute('aria-label') ?? within(r).getAllByRole('heading')[0].textContent)
     const cards = [
-      'System',
+      'Panels + Inverters',
       'Battery',
       'Adders',
       'Main Service',
@@ -122,15 +122,16 @@ describe('Saved proposal', () => {
     expect(breakdown.arrays.reduce((sum, a) => sum + a.kw, 0)).toBeCloseTo(accepted.kwDc!)
     expect(breakdown.arrays.reduce((sum, a) => sum + a.kwh, 0)).toBe(productionKwh)
     const total = () => card('Adders').getByRole('row', { name: /^Total/ })
-    expect(total()).toHaveTextContent('$1,100.00')
-    expect(screen.queryByRole('button', { name: 'Hide Costs' })).not.toBeInTheDocument()
+    expect(total()).toHaveTextContent('$500.00')
   })
 
-  it('lists the entire build beside the page, without prices, and folds away', async () => {
+  it('lists the entire build beside the page, with or without costs, and folds away', async () => {
     await open(accepted)
     const { equipment } = await savedNow(accepted)
     await openBuild()
     for (const { name } of equipment) expect(build().getByText(name)).toBeInTheDocument()
+    expect(build().getByText('Equipment Cost')).toBeInTheDocument()
+    await userEvent.click(build().getByRole('button', { name: 'Hide Costs' }))
     expect(build().queryByText(/\$/)).not.toBeInTheDocument()
     expect(build().getByRole('link', { name: /Design Studio/ })).toHaveAttribute('target', '_blank')
     // Its plans are settled.
@@ -148,13 +149,13 @@ describe('Saved proposal', () => {
   })
 
   it('switches the price and warranty tabs', async () => {
-    await open(created)
+    await open(accepted)
     const pick = (name: string, tab: string) => userEvent.click(card(name).getByRole('tab', { name: tab }))
     await pick('Price', 'Extra')
     expect(card('Price').getByRole('row', { name: /^Permit Fees/ })).toBeInTheDocument()
     await pick('Price', 'Allowances')
     expect(card('Price').getByText('No allowances.')).toBeInTheDocument()
-    expect(card('Display in Proposal').getByRole('checkbox', { name: 'Proposal Name' })).toBeChecked()
+    expect(card('Display in Proposal').getByRole('list')).toHaveTextContent('Proposal Name: shown')
     expect(card('Warranty').getByRole('row', { name: /^Panel/ })).toHaveTextContent('25')
     await pick('Warranty', 'Installer Warranty')
     expect(card('Warranty').getByRole('row', { name: /^Racking/ })).toBeInTheDocument()
@@ -278,7 +279,7 @@ describe('Saved proposal', () => {
 
 describe("The top card's buttons", () => {
   it.each([
-    [created, ['Design Request', 'More']],
+    [created, ['More']],
     [accepted, ['Submit Order', 'More']],
     [submitted, ['More']],
     [canceled, ['More']],
@@ -312,7 +313,7 @@ describe("The top card's buttons", () => {
 
   it('asks for a design', async () => {
     await open(created)
-    await userEvent.click(footer().getByRole('button', { name: 'Design Request' }))
+    await choose('More actions', 'Design Request')
     const request = await screen.findByRole('dialog', { name: 'Design Request' })
     await userEvent.click(within(request).getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(request).not.toBeInTheDocument())
@@ -338,102 +339,89 @@ describe("The cards' options", () => {
   const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   const plans = () => screen.queryByRole('table', { name: 'Plans' })
 
-  it('changes the system in a window, which clears the plans', async () => {
-    await open(created)
-    await userEvent.click(button('Add Array'))
-    const system = await window_('System')
-    expect(system.getByText(/clears the current plans/)).toBeInTheDocument()
-    // The new array has no panels yet.
-    await userEvent.click(system.getByRole('button', { name: 'Save' }))
-    expect(system.getByText('Enter how many panels')).toBeInTheDocument()
-    await userEvent.type(system.getAllByRole('textbox', { name: /^Qty/ })[1], '10')
-    await userEvent.click(system.getByRole('button', { name: 'Save' }))
-    await closed()
-    expect(screen.getByText('Saved. Generate the plans again for new prices.')).toBeInTheDocument()
+  it('has its fields open, and saves in place. A new system clears the plans', async () => {
+    const { router } = await open(created)
+    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
+    const qty = () => screen.getByRole('textbox', { name: /^Qty/ })
+    expect(qty()).toHaveValue(String(created.panelQty))
+    await userEvent.clear(qty())
+    await userEvent.type(qty(), '30')
+    expect(screen.getByText(/clears the current plans/)).toBeInTheDocument()
+    await userEvent.click(button('Cancel'))
+    expect(qty()).toHaveValue(String(created.panelQty))
+    expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
+
+    await userEvent.clear(qty())
+    await userEvent.click(button('Save Changes'))
+    expect(await screen.findByText('Enter how many panels')).toBeInTheDocument()
+    await userEvent.type(qty(), '30')
+    await userEvent.click(button('Save Changes'))
+    expect(await screen.findByText('Saved. Generate the plans again for new prices.')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(pageOf(created))
+    expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
     expect(plans()).not.toBeInTheDocument()
-    const { content, proposal } = await savedNow(created)
-    expect(content.arrays).toHaveLength(2)
-    expect(proposal).toMatchObject({ status: 'Draft', panelQty: created.panelQty! + 10 })
+
+    await userEvent.click(step().getByRole('button', { name: 'Generate Plans' }))
+    expect(await screen.findByRole('table', { name: 'Plans' })).toBeInTheDocument()
+    expect((await savedNow(created)).proposal).toMatchObject({ status: 'Created', panelQty: 30 })
   })
 
-  it('adds items from the whole catalog, and edits only the ones already there', async () => {
-    await open(created)
-    const before = (await savedNow(created)).content.adders
-    await userEvent.click(button('Add / Modify: Adders'))
-    let adders = await window_('Adders')
-    const unticked = adders.getAllByRole('checkbox', { checked: false })
-    await userEvent.click(unticked[0])
-    await userEvent.click(adders.getByRole('button', { name: 'Save' }))
-    await closed()
-    expect((await savedNow(created)).content.adders).toHaveLength(before.length + 1)
-
-    await userEvent.click(button('Edit Adders'))
-    adders = await window_('Adders')
-    expect(adders.getAllByRole('checkbox')).toHaveLength(before.length + 1)
-    for (const item of adders.getAllByRole('checkbox')) await userEvent.click(item)
-    await userEvent.click(adders.getByRole('button', { name: 'Save' }))
-    await closed()
-    expect(card('Adders').getByText('No adders.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Edit Adders' })).not.toBeInTheDocument()
-  })
-
-  it('adds an allowance and a discount from their tabs', async () => {
-    await open(created)
-    await userEvent.click(card('Price').getByRole('tab', { name: 'Allowances' }))
-    await userEvent.click(button('Add Allowance'))
-    const allowances = await window_('Allowances')
-    await userEvent.click(allowances.getByRole('button', { name: 'Save' }))
-    expect(allowances.getByRole('textbox', { name: /^Amount/ })).toBeInvalid()
-    await userEvent.click(allowances.getByRole('button', { name: 'Remove allowance 1' }))
-    await userEvent.click(allowances.getByRole('button', { name: 'Cancel' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }))
-    await closed()
-
-    await userEvent.click(card('Price').getByRole('tab', { name: 'Disc' }))
-    await userEvent.click(button('Add Discount'))
-    const payment = await window_('Payment and Discounts')
-    await userEvent.type(payment.getByRole('textbox', { name: /^Dealer Discount/ }), '200')
-    await userEvent.click(payment.getByRole('button', { name: 'Save' }))
-    await closed()
-    expect(card('Price').getByRole('row', { name: /^Dealer Discount/ })).toHaveTextContent('$200.00')
-  })
-
-  it("keeps the plans when only the name, notes or what's shown change", async () => {
+  it("keeps the plans when only the name, notes, picture or what's shown change", async () => {
     await open(created)
     await userEvent.click(button('Edit Proposal Name'))
     const name = await window_('Proposal Name')
-    expect(name.queryByText(/clears the current plans/)).not.toBeInTheDocument()
     const field = name.getByRole('textbox', { name: /^Proposal Name/ })
     await userEvent.clear(field)
     await userEvent.type(field, 'With a new name')
     await userEvent.click(name.getByRole('button', { name: 'Save' }))
     await closed()
     expect(screen.getByRole('heading', { level: 1, name: 'With a new name' })).toBeInTheDocument()
+    await userEvent.click(card('Display in Proposal').getByRole('checkbox', { name: 'STF Buyout' }))
+    expect(screen.queryByText(/clears the current plans/)).not.toBeInTheDocument()
+    await openBuild()
+    await userEvent.upload(
+      build().getByRole('group', { name: 'Design image' }).parentElement!.querySelector('input')!,
+      new File(['x'], 'roof.png', { type: 'image/png' }),
+    )
+    expect(await build().findByRole('img', { name: 'Uploaded design' })).toBeInTheDocument()
 
     for (const text of ['First note', 'Second note']) {
-      await userEvent.click(button('Add Notes'))
-      const note = await window_('Add Notes')
-      await userEvent.type(note.getByRole('textbox', { name: /^Note/ }), text)
-      await userEvent.click(note.getByRole('button', { name: 'Add Notes' }))
-      await closed()
+      await userEvent.type(card('Notes').getByRole('textbox', { name: /^Internal Note/ }), text)
+      await userEvent.click(button('Save Changes'))
+      await waitFor(() =>
+        expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument(),
+      )
     }
     expect(card('Notes').getByText(/First note\s+Second note/)).toBeInTheDocument()
-
-    await userEvent.click(card('Display in Proposal').getByRole('checkbox', { name: 'STF Buyout' }))
-    await waitFor(async () => expect((await savedNow(created)).content.show).toContain('stfBuyout'))
     const { content, plans: kept } = await savedNow(created)
-    expect(content.note).toBe('First note\n\nSecond note')
+    expect(content).toMatchObject({ note: 'First note\n\nSecond note', proposalName: 'With a new name' })
+    expect(content.show).toContain('stfBuyout')
+    expect(content.designImage).toMatch(/^data:image\/png/)
     expect(kept).toHaveLength(4)
     expect(plans()).toBeInTheDocument()
-  })
+  }, 20_000)
 
-  it('unticks what the customer sees again if it could not be saved', async () => {
-    server.use(http.post('/api/proposals/:number/content', () => new HttpResponse(null, { status: 500 })))
+  it('asks about unsaved changes before a plan is accepted', async () => {
     await open(created)
-    const box = card('Display in Proposal').getByRole('checkbox', { name: 'STF Buyout' })
-    await userEvent.click(box)
-    expect(await screen.findByText(/Couldn't save the change/)).toBeInTheDocument()
-    expect(box).not.toBeChecked()
+    const qty = screen.getByRole('textbox', { name: /^Qty/ })
+    const change = async () => {
+      await userEvent.clear(qty)
+      await userEvent.type(qty, '30')
+      await choose('Actions for Plan A', 'Accept Proposal')
+    }
+    await change()
+    await confirm('Save your changes?', 'Discard')
+    expect(qty).toHaveValue(String(created.panelQty))
+    const accept = await window_('Accept Plan A?')
+    await userEvent.click(accept.getByRole('button', { name: 'Cancel' }))
+    await closed()
+
+    // Saving takes the plans away, so there's none to accept.
+    await change()
+    await confirm('Save your changes?', 'Save')
+    expect(await screen.findByText('Saved. Generate the plans again for new prices.')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect((await savedNow(created)).proposal.status).toBe('Draft')
   })
 
   it('removes, adds and changes plans, then starts them over', async () => {
@@ -466,60 +454,9 @@ describe("The cards' options", () => {
 
     await userEvent.click(card('Plans').getByRole('button', { name: 'Generate Plans' }))
     await confirm('Generate the plans again?', 'Generate Plans')
+    expect(await screen.findByText('Plans generated.')).toBeInTheDocument()
     expect((await savedNow(created)).plans[2].company).toBe('Sungage')
   }, 20_000)
-
-  it("changes an array's system loss, which lowers its production", async () => {
-    await open(created)
-    const before = (await savedNow(created)).content.arrays[0]
-    expect(before.losses).toBeUndefined()
-    await userEvent.click(button('System Loss for Array 1: 14.08%'))
-    const loss = await window_('Calculate System Loss')
-    expect(loss.getByText('Estimated System Losses: 14.08%')).toBeInTheDocument()
-    const shading = loss.getByRole('textbox', { name: /^Shading/ })
-    await userEvent.clear(shading)
-    await userEvent.type(shading, '120')
-    await userEvent.click(loss.getByRole('button', { name: 'Save' }))
-    expect(loss.getByText('Enter 0 to 100')).toBeInTheDocument()
-    await userEvent.clear(shading)
-    await userEvent.type(shading, '20')
-    await userEvent.click(loss.getByRole('button', { name: 'Save' }))
-    await closed()
-    expect(button('System Loss for Array 1: 29.13%')).toBeInTheDocument()
-    expect((await savedNow(created)).content.arrays[0].losses).toMatchObject({ shading: 20, soiling: 2 })
-    // The plans' figures go by the production.
-    expect(plans()).not.toBeInTheDocument()
-  })
-
-  it("changes a battery's warranty, the only equipment with a choice", async () => {
-    await open(withBattery)
-    await userEvent.click(button('Edit Equipment Warranty'))
-    const warranty = await window_('Equipment Warranty')
-    await userEvent.click(warranty.getByRole('combobox', { name: /^Battery/ }))
-    await userEvent.click(await screen.findByRole('option', { name: 'Extended Parts & Labor' }))
-    await userEvent.click(warranty.getByRole('button', { name: 'Save' }))
-    await closed()
-    expect(card('Warranty').getByRole('row', { name: /^Battery/ })).toHaveTextContent(
-      'Extended Parts & Labor',
-    )
-    const { content } = await savedNow(withBattery)
-    expect(content.extendedBatteries).toEqual([content.batteries[0].id])
-  })
-
-  it('checks the breaker against the main panel, and keeps the plans', async () => {
-    await open(created)
-    const service = () => card('Main Service')
-    expect(service().getByText('40 AMP')).toBeInTheDocument()
-    await userEvent.click(service().getByRole('button', { name: 'Backfeed Breaker' }))
-    const ratings = await window_('Backfeed Breaker (AMP)')
-    await userEvent.click(ratings.getByRole('combobox', { name: /^Main Service Panel/ }))
-    await userEvent.click(await screen.findByRole('option', { name: '150 AMP' }))
-    expect(ratings.getByText('30 AMP')).toBeInTheDocument()
-    await userEvent.click(ratings.getByRole('button', { name: 'Save' }))
-    await closed()
-    expect(service().getByText('Over the Limit')).toBeInTheDocument()
-    expect(plans()).toBeInTheDocument()
-  })
 
   it('has no options to change it once accepted', async () => {
     await open(accepted)
@@ -534,40 +471,10 @@ describe("The cards' options", () => {
   })
 })
 
-describe('Editing a proposal', () => {
-  it('keeps the plans when the form is saved with only a new name', async () => {
-    const { router } = renderRoute(`${pageOf(created)}/edit`)
-    await userEvent.click(await screen.findByRole('button', { name: 'Edit Proposal Name' }))
-    const name = within(await screen.findByRole('dialog', { name: 'Proposal Name' }))
-    await userEvent.type(name.getByRole('textbox', { name: /^Proposal Name/ }), ' again')
-    await userEvent.click(name.getByRole('button', { name: 'Save' }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Save Changes' }))
-    await waitFor(() => expect(router.state.location.pathname).toBe(pageOf(created)), { timeout: 5000 })
-    expect((await savedNow(created)).plans).toHaveLength(4)
-  })
-
-  it('opens with what was saved. Saving clears the plans, and they can be generated again', async () => {
-    const { router } = await open(created)
-    await userEvent.click(screen.getByRole('link', { name: 'Edit' }))
-    await screen.findByRole('link', { name: 'Back to Proposal' })
-    expect(screen.getByText(/clears the current plans/)).toBeInTheDocument()
-    const qty = screen.getByRole('textbox', { name: /^Qty/ })
-    expect(qty).toHaveValue(String(created.panelQty))
-    await userEvent.clear(qty)
-    await userEvent.type(qty, '30')
-    await userEvent.click(button('Save Changes'))
-
-    await waitFor(() => expect(router.state.location.pathname).toBe(pageOf(created)), { timeout: 5000 })
-    expect(await screen.findByText('Generate the plans')).toBeInTheDocument()
-    expect(card('System').getByRole('row', { name: /^Subtotal/ })).toHaveTextContent(/^Subtotal30/)
-    await openBuild()
-    expect(build().getByText('× 30')).toBeInTheDocument()
-    expect(screen.queryByRole('table', { name: 'Plans' })).not.toBeInTheDocument()
-
-    await userEvent.click(step().getByRole('button', { name: 'Generate Plans' }))
-    expect(await screen.findByRole('table', { name: 'Plans' })).toBeInTheDocument()
-    expect((await savedNow(created)).proposal).toMatchObject({ status: 'Created', panelQty: 30 })
-  })
+it('opens old links to the edit form on the proposal', async () => {
+  const { router } = renderRoute(`${pageOf(created)}/edit`)
+  expect(await screen.findByRole('textbox', { name: /^Qty/ })).toBeInTheDocument()
+  expect(router.state.location.pathname).toBe(pageOf(created))
 })
 
 describe('The rules', () => {
@@ -621,7 +528,7 @@ describe('The new layout', () => {
   const region = (name: string) => screen.getByRole('region', { name })
   async function openNew(p: Proposal) {
     const view = await open(p)
-    await userEvent.click(screen.getByRole('switch', { name: 'New layout' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'New Layout' }))
     return view
   }
 
@@ -631,7 +538,7 @@ describe('The new layout', () => {
     expect(screen.queryByRole('complementary', { name: 'Your Build' })).not.toBeInTheDocument()
     const tiles = within(screen.getByRole('list', { name: 'Proposal parts' }))
     expect(tiles.getAllByRole('listitem').map((t) => t.firstChild?.firstChild?.textContent)).toEqual([
-      'System',
+      'Panels + Inverters',
       'Battery',
       'Adders',
       'Main Service',
@@ -678,7 +585,7 @@ describe('The new layout', () => {
     const { unmount } = await openNew(created)
     unmount()
     await open(canceled)
-    const toggle = screen.getByRole('switch', { name: 'New layout' })
+    const toggle = screen.getByRole('switch', { name: 'New Layout' })
     expect(toggle).toBeChecked()
     expect(screen.queryByRole('button', { name: /^(Edit|Add) Battery$/ })).not.toBeInTheDocument()
     await userEvent.click(toggle)

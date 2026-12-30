@@ -1,9 +1,33 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { layout, radius, size } from '../../theme'
+import { arrayColumns, type Design } from './designPicture'
+import { PinMap } from './PinMap'
 
-/** Stands in for the design's picture: every panel, one block for each array. */
-export function DesignDrawing({ arrays, large = false }: { arrays: number[]; large?: boolean }) {
+/**
+ * The design's picture: the uploaded one, or else a drawing of every panel, one block for each array.
+ * Before there are any panels, the place that was set on the map.
+ */
+export function DesignDrawing({ design, large = false }: { design: Design; large?: boolean }) {
+  const { arrays, image, location } = design
+  if (image)
+    return (
+      <Box
+        component="img"
+        src={image}
+        alt="Uploaded design"
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          width: '100%',
+          height: large ? undefined : layout.chatPictureHeight,
+          objectFit: 'contain',
+          bgcolor: 'st.selected',
+          borderRadius: `${radius.control}px`,
+        }}
+      />
+    )
+  if (!arrays.length && location) return <PinMap location={location} />
   const empty = arrays.length === 0
   return (
     <Box
@@ -34,8 +58,7 @@ export function DesignDrawing({ arrays, large = false }: { arrays: number[]; lar
           sx={{
             display: 'grid',
             gap: 0.25,
-            // Up to three rows deep, as on a roof.
-            gridTemplateColumns: `repeat(${Math.ceil(qty / Math.min(3, Math.ceil(qty / 4)))}, ${large ? size.solarPanelLarge : size.solarPanel}px)`,
+            gridTemplateColumns: `repeat(${arrayColumns(qty)}, ${large ? size.solarPanelLarge : size.solarPanel}px)`,
           }}
         >
           {Array.from({ length: qty }, (_, panel) => (

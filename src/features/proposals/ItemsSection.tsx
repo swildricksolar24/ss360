@@ -2,18 +2,20 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
+import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
 import type { CatalogItem } from '../../api/types'
-import { InfoTip, ListRow, RowList } from '../../components/data'
+import { InfoTip, PlainTable } from '../../components/data'
 import { formatCurrency } from '../../lib/format'
-import { pickedItems, type ItemList, type Quantities } from './newProposal'
+import { layout, radius, textStyle } from '../../theme'
+import { listDetail, listTitles, pickedItems, type ItemList, type Quantities } from './newProposal'
 import { QuantityField } from './QuantityField'
 import { ProposalSection } from './ProposalSection'
+import { useCardsOrTable, ViewSwitch } from './ViewSwitch'
 
 export interface ItemsSectionProps {
   list: ItemList
-  title: string
   items: CatalogItem[]
   picked: Quantities
   onChange: (picked: Quantities) => void
@@ -25,10 +27,9 @@ export interface ItemsSectionProps {
   children?: ReactNode
 }
 
-/** What was picked from one catalog: Battery, Adders or Main Service. */
+/** What was picked from one catalog (Battery, Adders or Main Service), as cards or a table. */
 export function ItemsSection({
   list,
-  title,
   items,
   picked,
   onChange,
@@ -37,73 +38,143 @@ export function ItemsSection({
   hideCosts,
   children,
 }: ItemsSectionProps) {
+  const title = listTitles[list]
+  const [view, setView] = useCardsOrTable(list)
   const rows = pickedItems(items, picked)
-  const total = rows.reduce((sum, { item, qty }) => sum + item.price * qty, 0)
+  type Row = (typeof rows)[number]
+  const total = formatCurrency(rows.reduce((sum, { item, qty }) => sum + item.price * qty, 0))
 
-  function remove(id: string) {
-    const { [id]: _, ...others } = picked
-    onChange(others)
-  }
+  const name = ({ item }: Row) => (
+    <>
+      {item.name} {item.info && <InfoTip label={`About ${item.name}`}>{item.info}</InfoTip>}
+    </>
+  )
+  const quantity = ({ item }: Row) => (
+    <QuantityField
+      of={item.name}
+      value={picked[item.id]}
+      onChange={(text) => onChange({ ...picked, [item.id]: text })}
+      error={errors?.[item.id]}
+    />
+  )
+  const remove = ({ item }: Row) => (
+    <Tooltip title="Remove">
+      <IconButton
+        size="small"
+        aria-label={`Remove ${item.name}`}
+        onClick={() => {
+          const { [item.id]: _, ...others } = picked
+          onChange(others)
+        }}
+      >
+        <DeleteOutlineIcon fontSize="small" />
+      </IconButton>
+    </Tooltip>
+  )
 
   return (
     <ProposalSection part={list} title={title}>
       {children}
-      {rows.length > 0 ? (
-        <RowList label={title}>
-          {rows.map(({ item, qty }) => (
-            <ListRow
-              key={item.id}
-              title={
-                <>
-                  {item.name} {item.info && <InfoTip label={`About ${item.name}`}>{item.info}</InfoTip>}
-                </>
-              }
-              detail={hideCosts ? item.detail : `${item.detail} · ${formatCurrency(item.price)}`}
-              end={
-                <>
-                  <QuantityField
-                    of={item.name}
-                    value={picked[item.id]}
-                    onChange={(text) => onChange({ ...picked, [item.id]: text })}
-                    error={errors?.[item.id]}
-                  />
-                  {!hideCosts && <Money amount={item.price * qty} />}
-                  <IconButton aria-label={`Remove ${item.name}`} onClick={() => remove(item.id)}>
-                    <DeleteOutlineIcon />
-                  </IconButton>
-                </>
-              }
-            />
-          ))}
-        </RowList>
-      ) : (
-        <Typography color="textSecondary">None added.</Typography>
-      )}
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-        <Button variant="outlined" onClick={onPick} aria-label={`Add or Change: ${title}`}>
+      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
+        <Button variant="outlined" size="small" onClick={onPick} aria-label={`Add or Change: ${title}`}>
           Add or Change
         </Button>
-        {!hideCosts && rows.length > 0 && (
-          <Typography variant="subtitle2" sx={{ ml: 'auto' }}>
-            Total {formatCurrency(total)}
-          </Typography>
+        {rows.length > 0 && (
+          <Box sx={{ ml: 'auto' }}>
+            <ViewSwitch label={`Show ${title} as`} value={view} onChange={setView} />
+          </Box>
         )}
       </Box>
+      {!rows.length && <Typography color="textSecondary">None added.</Typography>}
+      {rows.length > 0 &&
+        (view === 'table' ? (
+          <PlainTable
+            label={title}
+            rows={rows}
+            getRowId={({ item }) => item.id}
+            emptyText=""
+            columns={[
+              { label: 'Description', render: name, total: hideCosts ? undefined : 'Total' },
+              { label: listDetail[list], render: ({ item }) => item.detail },
+              { label: 'Qty', render: quantity },
+              ...(hideCosts
+                ? []
+                : [
+                    {
+                      label: 'Unit Cost',
+                      align: 'right' as const,
+                      noWrap: true,
+                      render: ({ item }: Row) => formatCurrency(item.price),
+                    },
+                    {
+                      label: 'Net Cost',
+                      align: 'right' as const,
+                      noWrap: true,
+                      render: ({ item, qty }: Row) => formatCurrency(item.price * qty),
+                      total,
+                    },
+                  ]),
+              { label: 'Actions', align: 'right', render: remove },
+            ]}
+          />
+        ) : (
+          <>
+            <Box component="ul" aria-label={title} sx={itemGridSx}>
+              {rows.map((row) => (
+                <Box key={row.item.id} component="li" sx={itemCardSx}>
+                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+                    <Box sx={{ ...textStyle.label, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                      {name(row)}
+                      <Typography variant="body2" color="textSecondary">
+                        {row.item.detail}
+                        {!hideCosts && ` · ${formatCurrency(row.item.price)}`}
+                      </Typography>
+                    </Box>
+                    {remove(row)}
+                  </Box>
+                  <Box sx={itemCardEndSx}>
+                    {quantity(row)}
+                    {!hideCosts && (
+                      <Typography component="span" variant="subtitle2">
+                        {formatCurrency(row.item.price * row.qty)}
+                      </Typography>
+                    )}
+                  </Box>
+                </Box>
+              ))}
+            </Box>
+            {!hideCosts && (
+              <Typography variant="subtitle2" sx={{ textAlign: 'right' }}>
+                Total {total}
+              </Typography>
+            )}
+          </>
+        ))}
     </ProposalSection>
   )
 }
 
-function Money({ amount }: { amount: number }) {
-  return (
-    <Box
-      component="span"
-      sx={{
-        minWidth: { sm: 100 },
-        textAlign: 'right',
-        typography: 'subtitle2',
-      }}
-    >
-      {formatCurrency(amount)}
-    </Box>
-  )
-}
+const itemGridSx = {
+  listStyle: 'none',
+  m: 0,
+  p: 0,
+  display: 'grid',
+  gap: 1.5,
+  gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${layout.itemCardMinWidth}px), 1fr))`,
+} as const
+const itemCardSx = {
+  border: 1,
+  borderColor: 'divider',
+  borderRadius: `${radius.card}px`,
+  p: 1.5,
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'space-between',
+  gap: 1.5,
+} as const
+const itemCardEndSx = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 1,
+} as const

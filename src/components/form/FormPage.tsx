@@ -4,6 +4,8 @@ import { useId, type FormEvent, type ReactNode } from 'react'
 import { goToFirstError } from './firstError'
 
 export interface FormPageProps {
+  /** For an action bar that sits outside the form (see ActionBarSlot). */
+  id?: string
   /** The page's one h1. */
   title: string
   /** Off when the page around the form already shows the h1, like Settings with its tabs. Default on. */
@@ -27,6 +29,7 @@ export interface FormPageProps {
  * sticky action bar. Every redesigned form uses it. See docs/design-decisions.md, "Form standard".
  */
 export function FormPage({
+  id,
   title,
   showTitle = true,
   overline,
@@ -40,6 +43,7 @@ export function FormPage({
   return (
     <Box
       component="form"
+      id={id}
       noValidate
       aria-labelledby={showTitle ? titleId : undefined}
       aria-label={showTitle ? undefined : title}

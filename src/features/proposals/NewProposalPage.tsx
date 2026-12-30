@@ -1,7 +1,7 @@
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
 import { useAddProposal, useGeneratePlans, useProposalSetup } from '../../api/proposals'
-import { useSendDesignRequest } from '../../api/requests'
+import { useSendDesignRequest, useSendSurveyRequest } from '../../api/requests'
 import type { AccountDetail, Site } from '../../api/types'
 import { QueryState } from '../../components/data'
 import { accountPath } from '../../lib/paths'
@@ -33,6 +33,7 @@ function SiteProposal({ account: { account, sites }, site }: { account: AccountD
   const add = useAddProposal(account.accountNumber, site.siteNumber)
   const generate = useGeneratePlans()
   const designRequest = useSendDesignRequest(account.accountNumber)
+  const surveyRequest = useSendSurveyRequest(account.accountNumber)
   const role = useRole()
   const [params] = useSearchParams()
   return (
@@ -50,6 +51,7 @@ function SiteProposal({ account: { account, sites }, site }: { account: AccountD
           )}
           onSave={add.mutateAsync}
           onDesignRequest={role === 'Dealer' ? designRequest.mutateAsync : undefined}
+          onSurveyRequest={surveyRequest.mutateAsync}
           onGenerate={generate.mutateAsync}
         />
       )}

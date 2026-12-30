@@ -25,6 +25,7 @@ import {
   type ItemList,
   type ProposalErrors,
   type ProposalForm,
+  systemTitle,
 } from './newProposal'
 import { PriceSection, type PriceGroup } from './PriceSection'
 import { defaultsFor, proposalFigures, type ProposalSetup } from './proposalFigures'
@@ -37,8 +38,8 @@ export type EditPart =
 const isList = (part: EditPart): part is ItemList => (itemLists as readonly string[]).includes(part)
 const titles: Record<EditPart, string> = {
   name: 'Proposal Name',
-  system: 'System',
-  addArray: 'System',
+  system: systemTitle,
+  addArray: systemTitle,
   ...listTitles,
   commission: 'Commission',
   allowances: 'Allowances',
@@ -119,7 +120,7 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
   if (isList(part))
     return (
       <CatalogDialog
-        title={titles[part]}
+        list={part}
         items={catalog[part].filter((item) => !props.addedOnly || item.id in start[part])}
         picked={form[part]}
         hideCosts={hideCosts}

@@ -12,6 +12,7 @@ import ViewColumnOutlined from '@mui/icons-material/ViewColumnOutlined'
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { SectionFill } from '../accounts/detailSections'
+import { systemTitle } from './newProposal'
 
 /** The proposal menu's parts. */
 export const proposalMenuSections = [
@@ -24,7 +25,7 @@ export const proposalMenuSections = [
 
 /** Everything a proposal's page has, in its order. All of it shows from the start, also what comes later. */
 export const proposalSections = [
-  { id: 'system', label: 'System', icon: SolarPowerOutlined, section: 'build' },
+  { id: 'system', label: systemTitle, icon: SolarPowerOutlined, section: 'build' },
   { id: 'batteries', label: 'Battery', icon: BatteryChargingFullOutlined, section: 'build' },
   { id: 'adders', label: 'Adders', icon: ExtensionOutlined, section: 'build' },
   { id: 'mainService', label: 'Main Service', icon: ElectricalServicesOutlined, section: 'build' },

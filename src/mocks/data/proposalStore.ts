@@ -329,7 +329,7 @@ export const joinNotes = (...notes: string[]) => notes.filter(Boolean).join('\n\
 
 const types = { solar: 'Solar', addOn: 'Add On', service: 'Service' } as const
 
-/** What the plans are worked out from: everything but the name, the note and what the customer sees. */
+/** What the plans are worked out from: everything but the name, the note, the picture and what the customer sees. */
 const priced = (content: NewProposal) =>
   JSON.stringify({
     ...content,
@@ -338,6 +338,9 @@ const priced = (content: NewProposal) =>
     show: [],
     // Only for the breaker check.
     mainServicePanel: null,
+    // Pictures. The panels are in the arrays.
+    designImage: null,
+    designLocation: null,
     // Picked by size, so it only changes when something else does.
     inverterModel: content.autoInverter ? '' : content.inverterModel,
   })

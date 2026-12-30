@@ -1,13 +1,16 @@
-import type { ProposalCatalog, SavedProposal, Site } from '../../api/types'
+import type { ProposalCatalog, ProposalItem, SavedProposal, Site } from '../../api/types'
 import { itemLists, pickedItems, type ItemList, type ProposalForm } from './newProposal'
 import type { ProposalTotals } from './proposalTotals'
 
-/** Everything the proposal is made of, for the build panel. No prices: those are on the page itself. */
+/** Everything the proposal is made of, for the build panel. */
 export interface ProposalBuild {
   panels: { name: string; qty: number } | null
   inverter: string | null
-  arrays: { number: number; qty: number; installType: string; azimuth: number; pitch: number }[]
+  /** How many panels each has, for the drawing. */
+  arrays: number[]
   items: Record<ItemList, { name: string; qty: number }[]>
+  /** What each part costs. */
+  costs: Record<'system' | ItemList, number>
   kw: number
   /** In a year. */
   productionKwh: number
@@ -24,24 +27,26 @@ export function buildFromForm(
 ): ProposalBuild {
   const items = (list: ItemList) =>
     pickedItems(catalog[list], form[list]).map(({ item, qty }) => ({ name: item.name, qty }))
+  const cost = (list: ItemList) =>
+    pickedItems(catalog[list], form[list]).reduce((sum, { item, qty }) => sum + item.price * qty, 0)
   return {
     panels: totals.panels ? { name: form.panelModel || 'Panels', qty: totals.panels } : null,
     inverter: form.arrays.length ? inverter || null : null,
-    arrays: form.arrays
-      .map((a, i) => ({
-        number: i + 1,
-        qty: Number(a.qty) || 0,
-        installType: a.installType,
-        azimuth: Number(a.azimuth) || 0,
-        pitch: Number(a.pitch) || 0,
-      }))
-      .filter((a) => a.qty > 0),
+    arrays: form.arrays.map((a) => Number(a.qty) || 0).filter((qty) => qty > 0),
     items: { batteries: items('batteries'), adders: items('adders'), mainService: items('mainService') },
+    costs: {
+      system: totals.systemCost,
+      batteries: cost('batteries'),
+      adders: cost('adders'),
+      mainService: cost('mainService'),
+    },
     kw: totals.kw,
     productionKwh: totals.kwh,
     usageKwh: site.usageKwh,
   }
 }
+
+const costOf = (items: ProposalItem[]) => items.reduce((sum, { price, qty }) => sum + price * qty, 0)
 
 export function buildFromSaved(
   { breakdown, equipment, productionKwh }: SavedProposal,
@@ -52,8 +57,14 @@ export function buildFromSaved(
   return {
     panels: panel ? { name: panel.name, qty: panel.qty } : null,
     inverter: part('Inverter')?.name ?? null,
-    arrays: breakdown.arrays.map((a, i) => ({ ...a, number: i + 1 })),
+    arrays: breakdown.arrays.map((a) => a.qty),
     items: breakdown,
+    costs: {
+      system: breakdown.arrays.reduce((sum, a) => sum + a.cost, 0),
+      batteries: costOf(breakdown.batteries),
+      adders: costOf(breakdown.adders),
+      mainService: costOf(breakdown.mainService),
+    },
     kw: Math.round(breakdown.arrays.reduce((sum, a) => sum + a.kw, 0) * 100) / 100,
     productionKwh,
     usageKwh: site.usageKwh,

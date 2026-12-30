@@ -35,12 +35,14 @@ export function proposalTotals(form: ProposalForm, catalog: ProposalCatalog) {
     .reduce((total, { item, qty }) => total + item.price * qty, 0)
   const kw = sum('kw')
   const watts = kw * 1000
-  const baseCost = sum('cost') + items
+  const systemCost = sum('cost')
+  const baseCost = systemCost + items
   const commission = typed(form.perWatt) * watts + typed(form.lumpSum)
   return {
     panels: sum('qty'),
     kw,
     kwh: sum('kwh'),
+    systemCost,
     baseCost,
     commission,
     /** Per watt, or null without panels. */

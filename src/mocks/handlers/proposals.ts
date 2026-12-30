@@ -26,7 +26,6 @@ import {
   currentProposals,
   findOrder,
   findProposal,
-  joinNotes,
   keepProposal,
   makePlans,
   newRecord,
@@ -133,13 +132,6 @@ export const proposalHandlers = [
     if (!isOpen(record.proposal)) return { activity: '' }
     addNote(findAccount(record.proposal.accountNumber)!, content.note, record.proposal.proposalNumber)
     return { record: withContent(record, content), activity: 'changed' }
-  }),
-  action<{ note: string }>('note', (record, { note }) => {
-    addNote(findAccount(record.proposal.accountNumber)!, note, record.proposal.proposalNumber)
-    return {
-      record: { ...record, content: { ...record.content, note: joinNotes(record.content.note, note) } },
-      activity: 'note added',
-    }
   }),
   action<{ plan: string; choice: PlanChoice }>('plan', (record, { plan, choice }) => {
     const [made] = makePlans(record.content, [choice], [plan])

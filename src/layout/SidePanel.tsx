@@ -18,6 +18,8 @@ export interface SidePanelProps {
   title: string
   open: boolean
   onToggle: () => void
+  /** A small button beside the fold button, about everything in the panel. */
+  action?: ReactNode
   /** What a folded panel still offers, as icon buttons. */
   rail?: ReactNode
   /** Always in view at the bottom of an open panel. */
@@ -30,7 +32,7 @@ export interface SidePanelProps {
  * while the page scrolls, and folded to a narrow strip by its button. Phones and small tablets have no
  * room beside the page, so there it's a card in the page that opens and closes.
  */
-export function SidePanel({ title, open, onToggle, rail, footer, children }: SidePanelProps) {
+export function SidePanel({ title, open, onToggle, action, rail, footer, children }: SidePanelProps) {
   const slot = useSidePanelSlot()
   const smallScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'), { noSsr: true })
   const inPage = smallScreen || slot === undefined
@@ -73,6 +75,7 @@ export function SidePanel({ title, open, onToggle, rail, footer, children }: Sid
           alignItems: 'center',
           justifyContent: open || inPage ? 'space-between' : 'center',
           minHeight: size.menuIcon,
+          gap: 0.5,
           px: 2,
           py: 1.5,
           borderBottom: open ? 1 : 0,
@@ -80,10 +83,11 @@ export function SidePanel({ title, open, onToggle, rail, footer, children }: Sid
         }}
       >
         {(open || inPage) && (
-          <Typography component="h2" sx={textStyle.label}>
+          <Typography component="h2" sx={{ ...textStyle.label, flex: 1 }}>
             {title}
           </Typography>
         )}
+        {(open || inPage) && action}
         <Tooltip title={toggleLabel} placement="left">
           <IconButton aria-label={toggleLabel} aria-expanded={open} onClick={onToggle} sx={navIconButtonSx}>
             <Icon fontSize="small" />

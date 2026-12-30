@@ -16,6 +16,7 @@ import { formatCurrency, formatNumber } from '../../lib/format'
 import { designStudioUrl } from '../../lib/paths'
 import { layout, radius, size, textStyle } from '../../theme'
 import { MapPreview } from '../sites/MapPreview'
+import { systemTitle } from './newProposal'
 import type { ProposalEditing } from './ProposalDetails'
 import type { EditPart } from './ProposalPartDialog'
 
@@ -167,7 +168,7 @@ function tilesFor({ content, breakdown, equipment }: SavedProposal) {
   ].filter(Boolean)
   const tiles: { title: string; part: EditPart; summary: string }[] = [
     {
-      title: 'System',
+      title: systemTitle,
       part: panels ? 'system' : 'addArray',
       summary: panels ? `${panels} panels · ${formatNumber(Math.round(kw * 100) / 100)} kW` : '',
     },

@@ -6,15 +6,7 @@ import Card from '@mui/material/Card'
 import Typography from '@mui/material/Typography'
 import { useId, useState, type ReactNode } from 'react'
 import type { ProposalItem, ProposalPart, ProposalWarranty, SavedProposal, Site } from '../../api/types'
-import {
-  InfoTip,
-  PageTabs,
-  PlainTable,
-  SectionTitle,
-  TableButton,
-  type PlainColumn,
-} from '../../components/data'
-import { CheckboxGroup } from '../../components/form'
+import { InfoTip, PageTabs, PlainTable, SectionTitle, type PlainColumn } from '../../components/data'
 import { visuallyHiddenSx } from '../../components/form/fieldLayout'
 import { formatCurrency, formatNumber } from '../../lib/format'
 import { layout } from '../../theme'
@@ -23,8 +15,7 @@ import { belowHeader } from '../accounts/stickyHeader'
 import { FactGrid } from '../orders/FactGrid'
 import { proposalParts } from '../settings/proposalParts'
 import { maxBackfeed } from './backfeed'
-import { EditButton } from './EditButton'
-import { itemLists, listTitles, type ItemList } from './newProposal'
+import { itemLists, listTitles, type ItemList, systemTitle, listDetail } from './newProposal'
 import type { EditPart } from './ProposalPartDialog'
 import { PowerOutput } from './PowerOutput'
 import { ProposalSection } from './ProposalSection'
@@ -35,7 +26,6 @@ const hidden = '*****'
 const sum = <T,>(rows: T[], amount: (row: T) => number) => rows.reduce((total, r) => total + amount(r), 0)
 
 /** The live portal's column for what an item is. */
-const detailLabel: Record<ItemList, string> = { batteries: 'Mfr.', adders: 'UOM', mainService: 'Type' }
 const emptyText: Record<ItemList, string> = {
   batteries: 'No batteries.',
   adders: 'No adders.',
@@ -48,25 +38,15 @@ export interface ProposalDetailsProps {
   hideCosts: boolean
   commissionShown: boolean
   onShowCommission: (shown: boolean) => void
-  /** Left out when the proposal can't change. The cards are then only to read. */
-  editing?: ProposalEditing
 }
 
-/** The options on the cards. */
+/** Opens a window for one part. `addedOnly` lists only the items already on the proposal. */
 export interface ProposalEditing {
-  /** Opens a window for one part. `addedOnly` lists only the items already on the proposal. */
   onEdit: (part: EditPart, addedOnly?: boolean) => void
-  onAddNote: () => void
-  /** Opens the losses of one array, by its place in the list. */
-  onLoss: (array: number) => void
-  /** Opens the main panel's ratings. */
-  onBackfeed: () => void
-  /** Saves what the customer sees, right away. */
-  onShowParts: (parts: ProposalPart[]) => Promise<unknown>
 }
 
-/** What was filled in on the proposal form, in the live portal's cards, order and options. */
-export function ProposalDetails({ saved, site, hideCosts, editing, ...commission }: ProposalDetailsProps) {
+/** What was filled in on the proposal form, in the live portal's cards and order, to read. */
+export function ProposalDetails({ saved, site, hideCosts, ...commission }: ProposalDetailsProps) {
   const { content, breakdown, equipment } = saved
   const { arrays } = breakdown
   const money = (n: number | null) => (hideCosts ? hidden : formatCurrency(n))
@@ -74,17 +54,10 @@ export function ProposalDetails({ saved, site, hideCosts, editing, ...commission
 
   return (
     <>
-      <ProposalSection
-        part="system"
-        title="System"
-        action={
-          editing &&
-          arrays.length > 0 && <EditButton label="Edit System" onClick={() => editing.onEdit('system')} />
-        }
-      >
+      <ProposalSection part="system" title={systemTitle}>
         {arrays.length > 0 && (
           <FactGrid
-            label="System"
+            label={systemTitle}
             facts={[
               ['Panel Mfr.', content.panelMaker],
               ['Panel Model', nameOf('Panel')],
@@ -120,17 +93,7 @@ export function ProposalDetails({ saved, site, hideCosts, editing, ...commission
             {
               label: 'System Loss',
               align: 'right',
-              render: (a) =>
-                editing ? (
-                  <TableButton onClick={() => editing.onLoss(a.number - 1)}>
-                    <Box component="span" sx={visuallyHiddenSx}>
-                      System Loss for Array {a.number}:{' '}
-                    </Box>
-                    {formatLoss(a.losses)}
-                  </TableButton>
-                ) : (
-                  formatLoss(a.losses)
-                ),
+              render: (a) => formatLoss(a.losses),
             },
             {
               label: 'Net Cost',
@@ -140,26 +103,14 @@ export function ProposalDetails({ saved, site, hideCosts, editing, ...commission
             },
           ]}
         />
-        {editing && <CardButton label="Add Array" onClick={() => editing.onEdit('addArray')} />}
       </ProposalSection>
 
       {itemLists.map((list) => (
-        <ProposalSection
-          key={list}
-          part={list}
-          title={listTitles[list]}
-          action={
-            editing &&
-            breakdown[list].length > 0 && (
-              <EditButton label={`Edit ${listTitles[list]}`} onClick={() => editing.onEdit(list, true)} />
-            )
-          }
-        >
+        <ProposalSection key={list} part={list} title={listTitles[list]}>
           {list === 'mainService' && (
             <PowerOutput
               output={breakdown.powerOutput}
               max={maxBackfeed(content.mainServicePanel ?? site.mainService, breakdown.mainService)}
-              onCheck={editing?.onBackfeed}
             />
           )}
           <PlainTable
@@ -167,15 +118,8 @@ export function ProposalDetails({ saved, site, hideCosts, editing, ...commission
             rows={breakdown[list]}
             getRowId={(item) => item.id}
             emptyText={emptyText[list]}
-            columns={itemColumns(breakdown[list], detailLabel[list], money)}
+            columns={itemColumns(breakdown[list], listDetail[list], money)}
           />
-          {editing && (
-            <CardButton
-              label="Add / Modify"
-              fullLabel={`Add / Modify: ${listTitles[list]}`}
-              onClick={() => editing.onEdit(list)}
-            />
-          )}
         </ProposalSection>
       ))}
 
@@ -190,20 +134,12 @@ export function ProposalDetails({ saved, site, hideCosts, editing, ...commission
           },
         }}
       >
-        <PriceCard saved={saved} money={money} editing={editing} {...commission} />
-        <WarrantyCard saved={saved} money={money} editing={editing} />
+        <PriceCard saved={saved} money={money} {...commission} />
+        <WarrantyCard saved={saved} money={money} />
       </Box>
 
-      <ProposalSection
-        part="display"
-        title="Display in Proposal"
-        description={editing && 'Changes save right away.'}
-      >
-        {editing ? (
-          <ShownParts parts={content.show} onChange={editing.onShowParts} />
-        ) : (
-          <ShownList parts={content.show} />
-        )}
+      <ProposalSection part="display" title="Display in Proposal">
+        <ShownList parts={content.show} />
       </ProposalSection>
 
       <ProposalSection part="notes" title="Notes" description="Internal. The customer doesn't see them.">
@@ -213,24 +149,8 @@ export function ProposalDetails({ saved, site, hideCosts, editing, ...commission
         >
           {content.note || 'No notes.'}
         </Typography>
-        {editing && <CardButton label="Add Notes" onClick={editing.onAddNote} />}
       </ProposalSection>
     </>
-  )
-}
-
-/** Opens a window to add to a card or change it. */
-function CardButton(props: { label: string; fullLabel?: string; onClick: () => void }) {
-  return (
-    <Button
-      size="small"
-      variant="outlined"
-      aria-label={props.fullLabel}
-      onClick={props.onClick}
-      sx={{ alignSelf: 'flex-start', justifySelf: 'start' }}
-    >
-      {props.label}
-    </Button>
   )
 }
 
@@ -313,7 +233,6 @@ function TabbedCard<V extends string>({
 interface CardProps {
   saved: SavedProposal
   money: Money
-  editing?: ProposalEditing
 }
 
 function PriceCard({
@@ -321,35 +240,19 @@ function PriceCard({
   money,
   commissionShown,
   onShowCommission,
-  editing,
 }: CardProps & Pick<ProposalDetailsProps, 'commissionShown' | 'onShowCommission'>) {
   const secret = (n: number | null) => (commissionShown ? money(n) : hidden)
-  const options = (...buttons: [label: string, part: EditPart][]) =>
-    editing &&
-    buttons.map(([label, part]) => (
-      <CardButton key={label} label={label} onClick={() => editing.onEdit(part)} />
-    ))
-  const amounts = (
-    label: string,
-    rows: [name: string, amount: number][],
-    empty = 'None.',
-    ...buttons: [label: string, part: EditPart][]
-  ) => (
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
-      <PlainTable
-        label={label}
-        rows={rows}
-        getRowId={([name], i) => `${name}-${i}`}
-        emptyText={empty}
-        columns={[
-          { label: 'Description', render: ([name]) => name },
-          { label: 'Amount', align: 'right', render: ([, amount]) => money(amount) },
-        ]}
-      />
-      {editing && buttons.length > 0 && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>{options(...buttons)}</Box>
-      )}
-    </Box>
+  const amounts = (label: string, rows: [name: string, amount: number][], empty = 'None.') => (
+    <PlainTable
+      label={label}
+      rows={rows}
+      getRowId={([name], i) => `${name}-${i}`}
+      emptyText={empty}
+      columns={[
+        { label: 'Description', render: ([name]) => name },
+        { label: 'Amount', align: 'right', render: ([, amount]) => money(amount) },
+      ]}
+    />
   )
   const given = (rows: [string, number | null][]) => rows.filter((r): r is [string, number] => Boolean(r[1]))
 
@@ -390,13 +293,9 @@ function PriceCard({
                   ]}
                 />
               </Box>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {options(['Edit Commission', 'commission'])}
-                <CardButton
-                  label={commissionShown ? 'Hide Commission' : 'Show Commission'}
-                  onClick={() => onShowCommission(!commissionShown)}
-                />
-              </Box>
+              <Button size="small" variant="outlined" onClick={() => onShowCommission(!commissionShown)}>
+                {commissionShown ? 'Hide Commission' : 'Show Commission'}
+              </Button>
             </Box>
           ),
         },
@@ -407,10 +306,6 @@ function PriceCard({
             'Allowances',
             content.allowances.map((a) => [a.type, a.amount]),
             'No allowances.',
-            ['Add Allowance', 'addAllowance'],
-            ...(content.allowances.length
-              ? ([['Edit Allowances', 'allowances']] as [string, EditPart][])
-              : []),
           ),
         },
         {
@@ -420,7 +315,6 @@ function PriceCard({
             'Down payment',
             given([['Down payment', content.downPayment]]),
             'No down payment.',
-            [content.downPayment ? 'Edit Down Payment' : 'Add Down Payment', 'payment'],
           ),
         },
         {
@@ -433,10 +327,6 @@ function PriceCard({
               ['Dealer Discount', content.dealerDiscount],
             ]),
             'No discounts.',
-            [
-              content.consultantDiscount || content.dealerDiscount ? 'Edit Discounts' : 'Add Discount',
-              'payment',
-            ],
           ),
         },
         {
@@ -446,7 +336,6 @@ function PriceCard({
             'Rebate',
             content.rebateCode ? [[content.rebateCode, breakdown.rebate]] : [],
             'No rebate.',
-            [content.rebateCode ? 'Edit Rebate' : 'Add Rebate', 'payment'],
           ),
         },
         {
@@ -496,24 +385,7 @@ function ShownList({ parts }: { parts: ProposalPart[] }) {
   )
 }
 
-/** What the customer sees. Each tick saves right away, as the plans' prices don't change. */
-function ShownParts(props: { parts: ProposalPart[]; onChange: ProposalEditing['onShowParts'] }) {
-  const [parts, setParts] = useState<string[]>(props.parts)
-  return (
-    <CheckboxGroup
-      label="What the customer sees"
-      options={proposalParts.map((part) => ({ value: part.id, label: part.label }))}
-      value={parts}
-      onChange={(next) => {
-        setParts(next)
-        // Back to what is saved, if it couldn't be.
-        props.onChange(next as ProposalPart[]).catch(() => setParts(props.parts))
-      }}
-    />
-  )
-}
-
-function WarrantyCard({ saved: { breakdown }, money, editing }: CardProps) {
+function WarrantyCard({ saved: { breakdown }, money }: CardProps) {
   const covers = (w: ProposalWarranty) => {
     const battery = breakdown.batteries.find((b) => b.id === w.itemId)
     return battery ? `${w.covers}: ${battery.name}` : w.covers
@@ -545,30 +417,12 @@ function WarrantyCard({ saved: { breakdown }, money, editing }: CardProps) {
         {
           value: 'equipment',
           label: 'Equipment Warranty',
-          content: (
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
-              {table('Equipment Warranty', breakdown.equipmentWarranty)}
-              {/* Only batteries have a second kind to pick. */}
-              {editing && breakdown.batteries.length > 0 && (
-                <CardButton
-                  label="Edit Equipment Warranty"
-                  onClick={() => editing.onEdit('equipmentWarranty')}
-                />
-              )}
-            </Box>
-          ),
+          content: table('Equipment Warranty', breakdown.equipmentWarranty),
         },
         {
           value: 'installer',
           label: 'Installer Warranty',
-          content: (
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2 }}>
-              {table('Installer Warranty', breakdown.installerWarranty)}
-              {editing && (
-                <CardButton label="Edit Installer Warranty" onClick={() => editing.onEdit('warranty')} />
-              )}
-            </Box>
-          ),
+          content: table('Installer Warranty', breakdown.installerWarranty),
         },
       ]}
     />

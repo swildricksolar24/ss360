@@ -173,9 +173,12 @@ describe('Request', () => {
     )!
     const { proposal } = findProposal(request.proposalNumber)!
     renderRoute(proposalPath(proposal))
-    const footer = within(await screen.findByRole('group', { name: 'Proposal actions' }))
+    const complete = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'More actions' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: 'Design Complete' }))
+    }
     if (proposal.designStatus !== 'Completed') {
-      await userEvent.click(footer.getByRole('button', { name: 'Design Complete' }))
+      await complete()
       await userEvent.click(
         within(await dialog('Design Complete')).getByRole('button', { name: 'Mark Complete' }),
       )
@@ -184,7 +187,7 @@ describe('Request', () => {
         designRequests().find((r) => r.request.requestNumber === request.requestNumber)!.request.status,
       ).toBe('Completed')
     }
-    await userEvent.click(footer.getByRole('button', { name: 'Design Complete' }))
+    await complete()
     expect(await screen.findByText(/has already been performed/)).toBeInTheDocument()
   })
 })

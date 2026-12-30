@@ -515,7 +515,7 @@ test('a dealer can add a proposal', async ({ page }) => {
   await catalog.getByRole('checkbox', { name: 'Home battery, 10 kWh (sample)' }).check()
   await catalog.getByRole('button', { name: 'Save' }).click()
   await expect(catalog).toHaveCount(0)
-  await expect(page.getByText('8.2 kW', { exact: true })).toBeInViewport()
+  await expect(page.getByLabel('Proposal summary').getByText('8.2 kW', { exact: true })).toBeInViewport()
   await page.getByRole('button', { name: 'Save proposal' }).click()
   await expect(page).toHaveURL(/\/accounts\/C1000130\/proposals\/130-0030-03-01$/)
   await expect(page.getByText('Proposal 130-0030-03-01 saved.')).toBeVisible()
@@ -545,6 +545,20 @@ test('a proposal opens with its own menu and build panel', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Next step' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { level: 1, name: 'Proposals' })).toBeVisible()
+})
+
+test('a saved proposal is open to change, and its design downloads', async ({ page }) => {
+  await page.goto('/accounts/C1000106/proposals/106-0006-01-01')
+  await page.getByRole('button', { name: 'Add Array' }).click()
+  await page.getByRole('textbox', { name: /^Qty/ }).fill('12')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download Design' }).click()
+  expect((await download).suggestedFilename()).toBe('106-0006-01-01-design.png')
+  await page.getByRole('combobox', { name: /^Install Type/ }).click()
+  await page.getByRole('option', { name: 'Concrete Tile' }).click()
+  await page.getByRole('button', { name: 'Save Changes' }).click()
+  await expect(page.getByText('Saved. Generate the plans again for new prices.')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Form actions' })).toHaveCount(0)
 })
 
 test('the next step jumps to the plans', async ({ page }) => {

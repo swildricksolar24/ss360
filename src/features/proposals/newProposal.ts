@@ -1,4 +1,5 @@
 import type {
+  DesignLocation,
   CatalogItem,
   MainService,
   NewProposal,
@@ -16,11 +17,15 @@ import { parseNumber } from '../../lib/parseNumber'
 export type Quantities = Record<string, string>
 export const itemLists = ['batteries', 'adders', 'mainService'] as const
 export type ItemList = (typeof itemLists)[number]
+/** The first part of a proposal: panels, inverter and arrays. */
+export const systemTitle = 'Panels + Inverters'
 export const listTitles: Record<ItemList, string> = {
   batteries: 'Battery',
   adders: 'Adders',
   mainService: 'Main Service',
 }
+/** What an item's `detail` is, as the live portal calls it. */
+export const listDetail: Record<ItemList, string> = { batteries: 'Mfr.', adders: 'UOM', mainService: 'Type' }
 /** How long each warranty lasts. */
 export const warrantyYears = { panel: 25, inverter: 10, battery: 10, roof: 10, workmanship: 10, racking: 25 }
 
@@ -63,6 +68,8 @@ export interface ProposalForm extends Record<ItemList, Quantities>, Record<Amoun
   roofWarranty: WarrantyType
   workmanshipWarranty: WarrantyType
   note: string
+  designImage: string | null
+  designLocation: DesignLocation | null
 }
 
 export const proposalLimits = { proposalName: 250, note: 2400 }
@@ -99,6 +106,8 @@ export function startingForm(
     roofWarranty: 'Standard',
     workmanshipWarranty: 'Standard',
     note: '',
+    designImage: null,
+    designLocation: null,
   }
 }
 
@@ -141,7 +150,26 @@ export const formFromProposal = (p: NewProposal): ProposalForm => ({
   roofWarranty: p.roofWarranty,
   workmanshipWarranty: p.workmanshipWarranty,
   note: '',
+  designImage: p.designImage ?? null,
+  designLocation: p.designLocation ?? null,
 })
+
+/** Not in the plans' prices, so changing these keeps the plans. */
+const unpriced = {
+  proposalName: '',
+  note: '',
+  show: [],
+  mainServicePanel: null,
+  designImage: null,
+  designLocation: null,
+}
+export const samePrices = (a: ProposalForm, b: ProposalForm) =>
+  sameForm({ ...a, ...unpriced }, { ...b, ...unpriced })
+
+/** Whether two forms have the same answers. A picture is long, so it isn't read through each time. */
+export const sameForm = (a: ProposalForm, b: ProposalForm) =>
+  a.designImage === b.designImage &&
+  JSON.stringify({ ...a, designImage: null }) === JSON.stringify({ ...b, designImage: null })
 
 /** The assemblies for a pair of manufacturers. */
 export const assembliesFor = (choices: SystemChoices, form: ProposalForm) =>
@@ -317,5 +345,7 @@ export function proposalFromForm(v: ProposalForm, inverterModel: string): NewPro
     roofWarranty: v.roofWarranty,
     workmanshipWarranty: v.workmanshipWarranty,
     note: v.note.trim(),
+    designImage: v.designImage,
+    designLocation: v.designLocation,
   }
 }

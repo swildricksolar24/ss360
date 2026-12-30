@@ -7,8 +7,8 @@ import { InfoTip } from '../../components/data'
 export interface AutoCheckProps {
   /** What it reads, e.g. "Auto Select" or "Auto Calculate". */
   text: string
-  /** What it's for, for screen readers, e.g. "Utility". Read after `text`. */
-  field: string
+  /** What it's for, for screen readers, e.g. "Utility". Read after `text`. Left out when that says it already. */
+  field?: string
   on: boolean
   onChange: (on: boolean) => void
   /** What it does, from the info icon beside it (hover, focus or click). */
@@ -21,6 +21,7 @@ export interface AutoCheckProps {
  * date; picking or typing a value yourself unticks it; ticking it again fills it in again.
  */
 export function AutoCheck({ text, field, on, onChange, tip }: AutoCheckProps) {
+  const name = field ? `${text} ${field}` : text
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
       <FormControlLabel
@@ -30,7 +31,7 @@ export function AutoCheck({ text, field, on, onChange, tip }: AutoCheckProps) {
             size="small"
             checked={on}
             onChange={(event) => onChange(event.target.checked)}
-            slotProps={{ input: { 'aria-label': `${text} ${field}` } }}
+            slotProps={{ input: { 'aria-label': name } }}
             sx={{ p: 0.25, mr: 0.5 }}
           />
         }
@@ -44,7 +45,7 @@ export function AutoCheck({ text, field, on, onChange, tip }: AutoCheckProps) {
         }}
       />
       {/* What it does lives here only: on hover, on keyboard focus, or held open by a click. */}
-      <InfoTip label={`About ${text} on ${field}`}>
+      <InfoTip label={field ? `About ${text} on ${field}` : `About ${text}`}>
         <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>
           {text}
         </Box>

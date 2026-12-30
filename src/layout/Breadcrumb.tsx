@@ -11,7 +11,7 @@ import { accountPath } from '../lib/paths'
  */
 function useCrumbs() {
   const { pathname, search } = useLocation()
-  const [first, second, third, fourth, fifth] = pathname.split('/').filter(Boolean)
+  const [first, second, third, fourth] = pathname.split('/').filter(Boolean)
   const accountNumber = first === 'accounts' && second ? decodeURIComponent(second) : ''
   const detail = useAccount(accountNumber).data
   const accountName = detail?.account.name
@@ -32,14 +32,7 @@ function useCrumbs() {
   // A saved proposal has its own page under its account.
   if (third === 'proposals' && fourth && fourth !== 'new') {
     const account = { label: record, to: accountPath(accountNumber, 'proposals', recordSite()) }
-    return fifth === 'edit'
-      ? [
-          list,
-          account,
-          { label: fourth, to: pathname.replace(/\/edit$/, '') },
-          { label: 'Edit Proposal', to: undefined },
-        ]
-      : [list, account, { label: fourth, to: undefined }]
+    return [list, account, { label: fourth, to: undefined }]
   }
   // An order opens inside its account. Its Orders tab could lead straight back here, so Details it is.
   if (third === 'orders' && fourth)

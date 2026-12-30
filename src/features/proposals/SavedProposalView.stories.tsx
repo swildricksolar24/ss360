@@ -41,11 +41,9 @@ const meta = {
   args: {
     ...created,
     repPhone: '(602) 555-0100',
-    loadSetup: async () => setup,
-    planChoices: systemChoices.plans,
+    setup,
     actions: {
       saveContent: unchanged,
-      addNote: unchanged,
       generatePlans: unchanged,
       changePlan: unchanged,
       removePlan: unchanged,
@@ -103,11 +101,11 @@ export const AcceptFailed: Story = {
     await expect(await screen.findByText(/Couldn't accept the plan/)).toBeInTheDocument()
   },
 }
-/** The pencil and buttons on each card open just that part of the form. */
-export const EditingACard: Story = {
+/** The fields are always open. The green bar shows once something is changed. */
+export const Changed: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Add Array' }))
-    await expect(await screen.findByRole('dialog', { name: 'System' })).toBeInTheDocument()
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Internal Note/ }), 'Call before noon')
+    await expect(await screen.findByRole('button', { name: 'Save Changes' })).toBeInTheDocument()
   },
 }
 /** Another company or plan is picked right in the plan's column. */

@@ -1,15 +1,12 @@
-import type { ReactNode } from 'react'
 import { Navigate, useLocation, useParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
 import { useProposalActions, useProposalSetup, useSavedProposal } from '../../api/proposals'
-import { useSendDesignRequest } from '../../api/requests'
 import type { Account, SavedProposal, Site } from '../../api/types'
 import { QueryState } from '../../components/data'
-import { accountPath, proposalPath } from '../../lib/paths'
+import { accountPath } from '../../lib/paths'
 import { useRole } from '../auth/signedInUser'
 import { useOrderOffice } from '../orders/useOrderOffice'
 import { AccountScreen } from '../accounts/AccountScreen'
-import { NewProposalView } from './NewProposalView'
 import { isOpen } from './savedProposal'
 import { SavedProposalView } from './SavedProposalView'
 
@@ -28,7 +25,7 @@ export function SavedProposalPage() {
       tab="proposals"
       record={{
         proposalNumber,
-        content: <Load key={proposalNumber} Page={Read} />,
+        content: <Load key={proposalNumber} />,
         // A proposal has a card of its own at the top, which also says whose it is.
         card: <></>,
       }}
@@ -36,12 +33,13 @@ export function SavedProposalPage() {
   )
 }
 
-/** /edit under it: the proposal form, which has the page to itself, as Add Proposal does. */
-export function EditProposalPage() {
-  return <Load Page={Edit} />
+/** Editing a proposal used to be its own page (…/edit). Old links open the proposal, which is always open to change. */
+export function EditProposalRedirect() {
+  const { pathname } = useLocation()
+  return <Navigate to={pathname.replace(/\/edit\/?$/, '')} replace />
 }
 
-function Load({ Page }: { Page: (loaded: Loaded) => ReactNode }) {
+function Load() {
   const { accountNumber = '', proposalNumber = '' } = useParams()
   const proposal = useSavedProposal(proposalNumber)
   return (
@@ -51,7 +49,7 @@ function Load({ Page }: { Page: (loaded: Loaded) => ReactNode }) {
           {(saved) => {
             const site = sites.find((s) => s.siteNumber === saved.proposal.siteNumber)
             if (!site) return <Navigate to={accountPath(accountNumber, 'proposals')} replace />
-            return <Page key={proposalNumber} account={account} site={site} saved={saved} />
+            return <OneProposal key={proposalNumber} account={account} site={site} saved={saved} />
           }}
         </QueryState>
       )}
@@ -59,11 +57,18 @@ function Load({ Page }: { Page: (loaded: Loaded) => ReactNode }) {
   )
 }
 
-function Read({ account, site, saved }: Loaded) {
+function OneProposal({ account, site, saved }: Loaded) {
   const actions = useProposalActions(saved.proposal.proposalNumber)
   const setup = useProposalSetup(account.accountNumber, site.siteNumber, isOpen(saved.proposal))
   const role = useRole()
   const { office, windows } = useOrderOffice()
+  // The page is the form while it can change, so it needs what's on offer first.
+  if (isOpen(saved.proposal) && !setup.data)
+    return (
+      <QueryState query={setup} label="this proposal">
+        {() => null}
+      </QueryState>
+    )
   return (
     <>
       <SavedProposalView
@@ -79,39 +84,9 @@ function Read({ account, site, saved }: Loaded) {
                 isDrm: role === 'DRM',
               }
         }
-        planChoices={setup.data?.system.choices.plans}
-        // Usually here by the time it's needed. If it failed, asking for it tries again.
-        loadSetup={async () => setup.data ?? (await setup.refetch({ throwOnError: true })).data!}
+        setup={setup.data}
       />
       {windows}
     </>
-  )
-}
-
-function Edit({ account, site, saved }: Loaded) {
-  const { saveContent, generatePlans } = useProposalActions(saved.proposal.proposalNumber)
-  const page = proposalPath(saved.proposal)
-  const designRequest = useSendDesignRequest(account.accountNumber)
-  const role = useRole()
-  const { state } = useLocation()
-  const setup = useProposalSetup(account.accountNumber, site.siteNumber)
-  // Accepted and canceled proposals can't change.
-  if (!isOpen(saved.proposal)) return <Navigate to={page} replace />
-  return (
-    <QueryState query={setup} label="the proposal form">
-      {(loaded) => (
-        <NewProposalView
-          account={account}
-          site={site}
-          setup={loaded}
-          editing={saved}
-          backTo={page}
-          onSave={async (content) => (await saveContent(content)).proposal}
-          startOnType={(state as { changeType?: boolean } | null)?.changeType}
-          onDesignRequest={role === 'Dealer' ? designRequest.mutateAsync : undefined}
-          onGenerate={generatePlans}
-        />
-      )}
-    </QueryState>
   )
 }

@@ -28,12 +28,12 @@ export function ProposalSection({
   if (headingLevel === 3)
     return (
       <FormSection title={title} description={description} headingLevel={3} action={action}>
-        {children}
+        <Box sx={bodySx}>{children}</Box>
       </FormSection>
     )
   return (
     <AccountSection titleOutside title={title} id={part && proposalAnchor(part)} action={action}>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0 }}>
+      <Box sx={bodySx}>
         {description && (
           <Typography variant="body2" color="textSecondary">
             {description}
@@ -44,3 +44,12 @@ export function ProposalSection({
     </AccountSection>
   )
 }
+
+// What's inside goes by the room in the card, not the window's.
+const bodySx = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 2.5,
+  minWidth: 0,
+  containerType: 'inline-size',
+} as const

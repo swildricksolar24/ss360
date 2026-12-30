@@ -13,18 +13,22 @@ const meta = {
     build: {
       panels: { name: 'Hyundai 410 W (sample)', qty: 20 },
       inverter: 'Tesla 7.6 kW (sample)',
-      arrays: [{ number: 1, qty: 20, installType: 'Concrete Tile', azimuth: 180, pitch: 20 }],
+      arrays: [20],
       items: {
         batteries: [{ name: 'Home battery, 10 kWh (sample)', qty: 1 }],
         adders: [{ name: 'Consumption monitor (sample)', qty: 1 }],
         mainService: [],
       },
+      costs: { system: 9000, batteries: 6200, adders: 350, mainService: 0 },
       kw: 8.2,
       productionKwh: 13530,
       usageKwh: 12000,
     },
     designStatus: 'Completed',
     onDesignRequest: fn(),
+    fileName: '130-0030-03-01',
+    designChanges: { address: '1507 Ironwood Pl, Gilbert, AZ 85234', onLocation: fn(), onImage: fn() },
+    costs: { shown: true, onShow: fn() },
     generate: { onGenerate: fn(), busy: false, note: 'Saves the proposal first.' },
   },
 } satisfies Meta<typeof BuildPanel>
@@ -33,6 +37,7 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Filled: Story = {}
+export const CostsHidden: Story = { args: { costs: { shown: false, onShow: fn() } } }
 export const Empty: Story = {
   args: {
     build: {
@@ -40,6 +45,7 @@ export const Empty: Story = {
       inverter: null,
       arrays: [],
       items: { batteries: [], adders: [], mainService: [] },
+      costs: { system: 0, batteries: 0, adders: 0, mainService: 0 },
       kw: 0,
       productionKwh: 0,
       usageKwh: 12000,

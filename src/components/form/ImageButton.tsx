@@ -3,6 +3,7 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import type { ChangeEvent } from 'react'
 import { focusRing, visuallyHiddenSx } from './fieldLayout'
+import { pickImage } from './pickImage'
 
 export interface ImageButtonProps {
   /** Names the button and its file input, e.g. "Upload Logo". */
@@ -15,31 +16,15 @@ export interface ImageButtonProps {
   describedBy?: string
 }
 
-const read = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error ?? new Error('The file could not be read'))
-    reader.readAsDataURL(file)
-  })
-
-const sizeName = (kb: number) => (kb >= 1024 ? `${kb / 1024} MB` : `${kb} KB`)
-
 /** Picks one JPG or PNG from the computer. */
 export function ImageButton({ label, maxKb, onPick, onProblem, describedBy }: ImageButtonProps) {
   async function pick(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (!['image/jpeg', 'image/png'].includes(file.type)) return onProblem('Pick a JPG or PNG picture')
-    if (file.size > maxKb * 1024) return onProblem(`Pick a picture of ${sizeName(maxKb)} or less`)
-    try {
-      const image = await read(file)
-      onProblem(undefined)
-      onPick(image)
-    } catch {
-      onProblem("Couldn't open that file. Try another one.")
-    }
+    const { image, problem } = await pickImage(file, maxKb)
+    onProblem(problem)
+    if (image) onPick(image)
   }
   return (
     <Button
