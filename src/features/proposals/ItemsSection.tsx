@@ -24,8 +24,8 @@ export interface ItemsSectionProps {
   onPick: () => void
   errors?: Record<string, string>
   hideCosts: boolean
-  /** Above the items. */
-  children?: ReactNode
+  /** At the right of the buttons, before Cards and Table. */
+  tools?: ReactNode
 }
 
 /** What was picked from one catalog (Battery, Adders or Main Service), as cards or a table. */
@@ -37,7 +37,7 @@ export function ItemsSection({
   onPick,
   errors,
   hideCosts,
-  children,
+  tools,
 }: ItemsSectionProps) {
   const title = listTitles[list]
   const [view, setView] = useCardsOrTable(list)
@@ -75,7 +75,6 @@ export function ItemsSection({
 
   return (
     <ProposalSection part={list} title={title}>
-      {children}
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
         <Button
           variant="outlined"
@@ -86,11 +85,10 @@ export function ItemsSection({
         >
           {rows.length ? 'Add or Change' : listAdd[list]}
         </Button>
-        {rows.length > 0 && (
-          <Box sx={{ ml: 'auto' }}>
-            <ViewSwitch label={`Show ${title} as`} value={view} onChange={setView} />
-          </Box>
-        )}
+        <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
+          {tools}
+          {rows.length > 0 && <ViewSwitch label={`Show ${title} as`} value={view} onChange={setView} />}
+        </Box>
       </Box>
       {rows.length > 0 &&
         (view === 'table' ? (

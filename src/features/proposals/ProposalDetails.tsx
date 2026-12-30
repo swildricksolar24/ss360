@@ -17,7 +17,7 @@ import { proposalParts } from '../settings/proposalParts'
 import { maxBackfeed } from './backfeed'
 import { itemLists, listTitles, type ItemList, systemTitle, listDetail } from './newProposal'
 import type { EditPart } from './ProposalPartDialog'
-import { PowerOutput } from './PowerOutput'
+import { PowerOutputLine } from './PowerOutput'
 import { ProposalSection } from './ProposalSection'
 import { formatLoss } from './systemLoss'
 import { proposalAnchor, type ProposalSectionId } from './proposalMenu'
@@ -109,7 +109,7 @@ export function ProposalDetails({ saved, site, hideCosts, ...commission }: Propo
       {itemLists.map((list) => (
         <ProposalSection key={list} part={list} title={listTitles[list]}>
           {list === 'mainService' && (
-            <PowerOutput
+            <PowerOutputLine
               output={breakdown.powerOutput}
               max={maxBackfeed(content.mainServicePanel ?? site.mainService, breakdown.mainService)}
             />

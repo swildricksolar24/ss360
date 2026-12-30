@@ -57,7 +57,7 @@ import { BackfeedDialog } from './BackfeedDialog'
 import { BuildPanel } from './BuildPanel'
 import { EquipmentWarrantyFields } from './EquipmentWarrantyFields'
 import { OrderLater, PlansLater } from './LaterSections'
-import { PowerOutput } from './PowerOutput'
+import { PowerOutputButton } from './PowerOutput'
 import { buildFromForm, hasEquipment } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
 import { ProposalNameDialog } from './ProposalNameDialog'
@@ -429,15 +429,16 @@ export function NewProposalView({
             onPick={() => setPicking(list)}
             errors={errors.items}
             hideCosts={hideCosts}
-          >
-            {list === 'mainService' && (
-              <PowerOutput
-                output={backfeed.output}
-                max={backfeed.max}
-                onCheck={() => setCheckingPanel(true)}
-              />
-            )}
-          </ItemsSection>
+            tools={
+              list === 'mainService' && (
+                <PowerOutputButton
+                  output={backfeed.output}
+                  max={backfeed.max}
+                  onClick={() => setCheckingPanel(true)}
+                />
+              )
+            }
+          />
         ))}
 
         <PriceSection

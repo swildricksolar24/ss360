@@ -371,15 +371,23 @@ describe('Add Proposal', () => {
     expect(await screen.findByRole('dialog', { name: /Survey/ })).toBeInTheDocument()
   })
 
-  it('warns when the main panel is too small, until a tap is added', async () => {
+  it('warns on the Power Output button when the main panel is too small, until a tap is added', async () => {
     await open()
+    expect(button('Power Output 1A')).toBeInTheDocument()
     await addArray('40')
-    expect(screen.getByText('Over the Limit')).toBeInTheDocument()
+    const over = await screen.findByRole('button', { name: /^Power Output \d+A, over the limit$/ })
+    await userEvent.click(over)
+    const ratings = within(await screen.findByRole('dialog', { name: 'Power Output' }))
+    expect(ratings.getByText('Over the Limit')).toBeInTheDocument()
+    expect(ratings.getByRole('combobox', { name: /^Busbar Rating/ })).toBeInTheDocument()
+    await userEvent.click(ratings.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
     await userEvent.click(button('Add Main Service'))
     const work = within(await screen.findByRole('dialog', { name: 'Main Service' }))
     await userEvent.click(work.getByRole('checkbox', { name: /tap connection/ }))
     await userEvent.click(work.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByText('Fits')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /^Power Output \d+A$/ })).toBeInTheDocument()
   })
 
   const openAdders = async () => {

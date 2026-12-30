@@ -4,6 +4,7 @@ import { ListRow, RowList } from '../../components/data'
 import { FieldGrid, FormDialog, FormSection, useFormSending } from '../../components/form'
 import { MainServiceFields } from '../sites/MainServiceFields'
 import { maxBackfeed } from './backfeed'
+import { outputAmps, PowerOutputFit } from './PowerOutput'
 
 export interface BackfeedDialogProps {
   panel: MainService
@@ -15,13 +16,14 @@ export interface BackfeedDialogProps {
   onClose: () => void
 }
 
-/** Whether the main panel can take the inverter's breaker, for the ratings picked here. */
+/** Power Output: whether the main panel can take the inverter's breaker, for the ratings picked here. */
 export function BackfeedDialog({ panel, work, powerOutput, onSave, onClose }: BackfeedDialogProps) {
   const [value, setValue] = useState(panel)
+  const max = maxBackfeed(value, work)
   const { state, send } = useFormSending()
   return (
     <FormDialog
-      title="Backfeed Breaker (AMP)"
+      title="Power Output"
       description="Starts from the site's main service. A change here is for this proposal only."
       size="sm"
       submitLabel="Save"
@@ -40,13 +42,14 @@ export function BackfeedDialog({ panel, work, powerOutput, onSave, onClose }: Ba
           <MainServiceFields value={value} onChange={setValue} allRequired />
         </FieldGrid>
         <RowList label="Backfeed">
-          <ListRow compact detail="Max Backfeed" end={<b>{maxBackfeed(value, work)} AMP</b>} />
+          <ListRow compact detail="Max Backfeed" end={<b>{max}A</b>} />
           <ListRow
             compact
             detail="Power Output (Nearest Backfeed Breaker)"
-            end={<b>{powerOutput === null ? '--' : `${powerOutput} AMP`}</b>}
+            end={<b>{outputAmps(powerOutput)}</b>}
           />
         </RowList>
+        <PowerOutputFit output={powerOutput} max={max} />
       </FormSection>
     </FormDialog>
   )
