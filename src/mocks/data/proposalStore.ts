@@ -259,6 +259,7 @@ function fromSample(proposal: Proposal): ProposalRecord {
     azimuth,
     pitch: '20',
     qty: String(qty),
+    orientation: 'Portrait' as const,
   })
   const onSecond = full ? Math.floor((proposal.panelQty ?? 0) / 3) : 0
   const form: ProposalForm = {
@@ -341,6 +342,8 @@ const priced = (content: NewProposal) =>
     // Pictures. The panels are in the arrays.
     designImage: null,
     designLocation: null,
+    // Turned panels cost the same.
+    arrays: content.arrays.map((a) => ({ ...a, orientation: undefined })),
     // Picked by size, so it only changes when something else does.
     inverterModel: content.autoInverter ? '' : content.inverterModel,
   })

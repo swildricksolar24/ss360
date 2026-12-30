@@ -96,6 +96,9 @@ describe('Add Proposal', () => {
 
   it('works out the totals as the form is filled in', async () => {
     await open()
+    expect(
+      screen.getByText(/^Add an array .* For 100% Offset Recm\. Panel Qty is 14 \[5\.74 kW\]$/),
+    ).toBeInTheDocument()
     const summary = screen.getByLabelText('Proposal summary')
     expect(
       within(summary)
@@ -307,7 +310,9 @@ describe('Add Proposal', () => {
     const { unmount } = await open()
     await addArray('20')
     const array = within(screen.getByRole('group', { name: 'Array 1' }))
-    expect(screen.getByLabelText('Totals of Array 1')).toHaveTextContent('System Size8.2 kW')
+    expect(screen.getByLabelText('Totals of Array 1')).toHaveTextContent('kW (DC)8.2kWh11,501Net Cost')
+    // Now under the heading.
+    expect(screen.getByText('For 100% Offset Recm. Panel Qty is 14 [5.74 kW]')).toBeInTheDocument()
     expect(array.queryByText(/%/)).not.toBeInTheDocument()
     await userEvent.click(
       within(screen.getByRole('group', { name: 'Show arrays as' })).getByRole('button', { name: 'Table' }),
@@ -322,6 +327,21 @@ describe('Add Proposal', () => {
     await open()
     await userEvent.click(button('Add Array'))
     expect(screen.getByRole('table', { name: 'Arrays' })).toBeInTheDocument()
+  })
+
+  it("turns an array's panels, and explains the assembly", async () => {
+    const saved = watchSaves()
+    await open()
+    await addArray('20')
+    await userEvent.click(button('Orientation of Array 1: Portrait. Change to Landscape'))
+    expect(
+      screen.getByRole('img', { name: 'Panel layout: array 1, 20 panels, landscape' }),
+    ).toBeInTheDocument()
+    await userEvent.click(button('About the assembly'))
+    expect(await screen.findByRole('tooltip', { name: /Max DC input/ })).toBeInTheDocument()
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].arrays[0].orientation).toBe('Landscape')
   })
 
   it('hides every cost, on the page and in the build, with the dollar sign', async () => {
@@ -497,6 +517,7 @@ describe('proposal totals', () => {
     azimuth: '180',
     pitch: '20',
     qty: '20',
+    orientation: 'Portrait',
   }
   const base = { ...start, panelModel: 'Hyundai 410 W (sample)', adders: {}, arrays: [row] }
   const north = { ...base, arrays: [{ ...row, azimuth: '0' }] }

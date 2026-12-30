@@ -894,6 +894,9 @@ export interface CatalogItem {
   maxBackfeed?: number
 }
 
+/** Which way the panels of an array are turned. */
+export type PanelOrientation = 'Portrait' | 'Landscape'
+
 /** The equipment and extras on offer in a proposal, with their prices. */
 export interface ProposalCatalog {
   /** Watts, by panel model. */
@@ -902,6 +905,8 @@ export interface ProposalCatalog {
   inverterKw: Record<string, number | null>
   /** Dollars for each panel, by assembly. */
   assemblyPrice: Record<string, number>
+  /** What each assembly is made of and what to know about it. */
+  assemblyInfo: Record<string, string>
   /** What 1 kW of panels facing south makes in a year. */
   kwhPerKw: number
   batteries: CatalogItem[]
@@ -954,6 +959,8 @@ export interface NewProposal {
     azimuth: number
     pitch: number
     qty: number
+    /** Left out for Portrait. */
+    orientation?: PanelOrientation
     /** Left out for the standard ones. */
     losses?: SystemLosses
   }[]

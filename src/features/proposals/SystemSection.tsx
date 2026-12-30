@@ -4,6 +4,7 @@ import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import type { ProposalCatalog, SystemChoices } from '../../api/types'
+import { InfoTip } from '../../components/data'
 import { SelectField } from '../../components/form'
 import { layout } from '../../theme'
 import { AutoCheck } from '../sites/AutoSelect'
@@ -34,7 +35,7 @@ export interface SystemSectionProps {
   /** For the first array. */
   startAssembly: string
   startInstallType: string
-  /** e.g. "About 20 panels (8.2 kW) would cover…", when there is enough to go on. */
+  /** e.g. "For 100% Offset Recm. Panel Qty is 20 [8.2 kW]", when there is enough to go on. */
   recommendation?: string
   hideCosts: boolean
   /** 3 in a window. */
@@ -62,21 +63,31 @@ export function SystemSection({
   const assemblies = assembliesFor(choices, form)
   const set = (update: Partial<ProposalForm>) => onChange({ ...form, ...update })
 
-  const addArray = () =>
-    onChange(withNewArray(form, choices, { assembly: startAssembly, installType: startInstallType }))
+  const withOneMore = () =>
+    withNewArray(form, choices, { assembly: startAssembly, installType: startInstallType })
+  /** The arrays' assemblies, or before there are any, the one the first would have. */
+  const inUse = [...new Set((arrays.length ? arrays : withOneMore().arrays).map((r) => r.assembly))].filter(
+    (name) => catalog.assemblyInfo[name],
+  )
 
   return (
     <ProposalSection part="system" title={systemTitle} headingLevel={headingLevel}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 3, rowGap: 1 }}>
-        {recommendation && (
-          <Typography
-            variant="body2"
-            color="textSecondary"
-            sx={{ flex: '1 1 0', minWidth: 'min(100%, 240px)' }}
-          >
-            {recommendation}
-          </Typography>
-        )}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Typography variant="h3">Equipment Details</Typography>
+          {inUse.length > 0 && (
+            <InfoTip label="About the assembly">
+              {inUse.map((name) => (
+                <Box key={name} component="span" sx={{ display: 'block', '& + &': { mt: 1 } }}>
+                  <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>
+                    {name}
+                  </Box>
+                  {catalog.assemblyInfo[name]}
+                </Box>
+              ))}
+            </InfoTip>
+          )}
+        </Box>
         <Box sx={{ ml: 'auto', '& .MuiFormControlLabel-root': { whiteSpace: 'normal' } }}>
           <AutoCheck
             text="Auto Select Inverter Quantity"
@@ -134,6 +145,7 @@ export function SystemSection({
       {arrays.length > 0 && (
         <ArrayList
           arrays={arrays}
+          note={recommendation}
           totals={arrays.map((row) => arrayTotals(row, form.panelModel, catalog))}
           errors={errors.arrays}
           assemblies={assemblies}
@@ -155,10 +167,16 @@ export function SystemSection({
       )}
       {!arrays.length && (
         <Typography color="textSecondary">
-          No panels yet. Add an array for each group of panels that faces the same way.
+          Add an array for each group of panels that faces the same way.
+          {recommendation && ` ${recommendation}`}
         </Typography>
       )}
-      <Button variant="outlined" startIcon={<AddIcon />} onClick={addArray} sx={{ alignSelf: 'flex-start' }}>
+      <Button
+        variant="outlined"
+        startIcon={<AddIcon />}
+        onClick={() => onChange(withOneMore())}
+        sx={{ alignSelf: 'flex-start' }}
+      >
         Add Array
       </Button>
       {losingAt >= 0 && (

@@ -1,12 +1,27 @@
 import { useTheme } from '@mui/material/styles'
-import type { DesignLocation } from '../../api/types'
+import type { DesignLocation, PanelOrientation } from '../../api/types'
 import { downloadFile } from '../../lib/download'
 import { size } from '../../theme'
 
+/** How many panels an array has, and which way they're turned. */
+export interface DrawnArray {
+  qty: number
+  landscape: boolean
+}
+export const drawnArrays = (
+  arrays: { qty: number | string; orientation?: PanelOrientation }[],
+): DrawnArray[] =>
+  arrays
+    .map((a) => ({ qty: Number(a.qty) || 0, landscape: a.orientation === 'Landscape' }))
+    .filter((a) => a.qty > 0)
+
+/** A panel's long side is this many times its short one. */
+const long = 5 / 3
+export const panelWidth = ({ landscape }: DrawnArray, short: number) => (landscape ? short * long : short)
+
 /** A proposal's design, as its panel shows it. */
 export interface Design {
-  /** Panels in each array. */
-  arrays: number[]
+  arrays: DrawnArray[]
   /** An uploaded picture, as a data URL. It shows in place of the drawing. */
   image?: string | null
   location?: DesignLocation | null
@@ -18,15 +33,16 @@ export const arrayColumns = (qty: number) => Math.ceil(qty / Math.min(3, Math.ce
 /** There's a picture to download: an uploaded one, or panels to draw. */
 export const hasPicture = ({ image, arrays }: Design) => Boolean(image) || arrays.length > 0
 
-async function draw(arrays: number[], colors: { background: string; panel: string }) {
-  const width: number = size.solarPanelLarge
-  const height = (width * 5) / 3
+async function draw(arrays: DrawnArray[], colors: { background: string; panel: string }) {
   const gap = 2
-  const space = width
-  const blocks = arrays.map((qty) => {
+  const space: number = size.solarPanelLarge
+  const blocks = arrays.map((array) => {
+    const { qty, landscape } = array
+    const width = panelWidth(array, space)
+    const height = landscape ? space : space * long
     const columns = arrayColumns(qty)
     const rows = Math.ceil(qty / columns)
-    return { qty, columns, w: columns * (width + gap) - gap, h: rows * (height + gap) - gap }
+    return { qty, columns, width, height, w: columns * (width + gap) - gap, h: rows * (height + gap) - gap }
   })
   const canvas = document.createElement('canvas')
   canvas.width = blocks.reduce((sum, b) => sum + b.w + space, space)
@@ -37,7 +53,7 @@ async function draw(arrays: number[], colors: { background: string; panel: strin
   paint.fillRect(0, 0, canvas.width, canvas.height)
   paint.fillStyle = colors.panel
   let left = space
-  for (const { qty, columns, w, h } of blocks) {
+  for (const { qty, columns, width, height, w, h } of blocks) {
     const top = (canvas.height - h) / 2
     for (let i = 0; i < qty; i++)
       paint.fillRect(

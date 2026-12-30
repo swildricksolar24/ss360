@@ -53,6 +53,12 @@ export const proposalCatalog: ProposalCatalog = {
       .map((name) => [name, numberBefore('kW', name) || null]),
   ),
   assemblyPrice: Object.fromEntries(systemChoices.assemblies.map((a, i) => [a.name, 600 + i * 25])),
+  assemblyInfo: Object.fromEntries(
+    systemChoices.assemblies.map((a) => [
+      a.name,
+      `${a.panelMaker} panels and a ${a.inverterMaker} inverter, with racking. Max DC input 15 kW.`,
+    ]),
+  ),
   kwhPerKw: 1650,
   // As many of each, in the same groups, as the live portal has.
   batteries: [

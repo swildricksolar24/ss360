@@ -11,6 +11,7 @@ import { FormSection } from '../../components/form'
 import { formatDate, formatNumber } from '../../lib/format'
 import { accountPath, designStudioUrl } from '../../lib/paths'
 import { layout, textStyle } from '../../theme'
+import { drawnArrays } from './designPicture'
 import { DesignDrawing } from './DesignDrawing'
 import { EditButton } from './EditButton'
 
@@ -133,7 +134,7 @@ export function ProposalOverview({
       <FormSection title="Design">
         <DesignDrawing
           design={{
-            arrays: saved.breakdown.arrays.map((a) => a.qty),
+            arrays: drawnArrays(saved.breakdown.arrays),
             image: saved.content.designImage,
             location: saved.content.designLocation,
           }}

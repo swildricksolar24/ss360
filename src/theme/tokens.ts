@@ -257,7 +257,10 @@ export const size = {
   catalogCost: 92,
   /** Not in Round 12: an array's fields on one line: its numbers with a label over each, then those in its table. */
   arrayNumberLabeled: 92,
-  arrayNumber: 52,
+  /** The little panel that says which way an array's panels are turned. */
+  orientationShort: 14,
+  orientationLong: 20,
+  arrayNumber: 48,
   arrayAssembly: 120,
   arrayInstallType: 104,
   /** Not in Round 12: one solar panel in a proposal's drawing of its design. */
@@ -284,6 +287,8 @@ export const layout = {
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */
   proposalTwoColumns: 560,
   proposalThreeColumns: 840,
+  /** Not in Round 12: how wide a proposal's card has to be for an array's fields and totals on one line. */
+  arrayOneLine: 860,
   /** Not in Round 12: the narrowest card for a battery, adder or main service item, and the menu of their groups. */
   itemCardMinWidth: 260,
   catalogMenuWidth: 220,

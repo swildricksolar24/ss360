@@ -3,6 +3,7 @@ import type {
   CatalogItem,
   MainService,
   NewProposal,
+  PanelOrientation,
   ProposalCatalog,
   ProposalDefaults,
   ProposalPart,
@@ -36,6 +37,7 @@ export interface ArrayRow {
   azimuth: string
   pitch: string
   qty: string
+  orientation: PanelOrientation
   /** Left out for the standard ones. */
   losses?: SystemLosses
 }
@@ -132,6 +134,7 @@ export const formFromProposal = (p: NewProposal): ProposalForm => ({
     azimuth: String(row.azimuth),
     pitch: String(row.pitch),
     qty: String(row.qty),
+    orientation: row.orientation ?? 'Portrait',
     losses: row.losses,
   })),
   batteries: typedQuantities(p.batteries),
@@ -163,8 +166,14 @@ const unpriced = {
   designImage: null,
   designLocation: null,
 }
+/** Turned panels cost the same. */
+const turnedAlike = (arrays: ArrayRow[]) =>
+  arrays.map((row) => ({ ...row, orientation: 'Portrait' as const }))
 export const samePrices = (a: ProposalForm, b: ProposalForm) =>
-  sameForm({ ...a, ...unpriced }, { ...b, ...unpriced })
+  sameForm(
+    { ...a, ...unpriced, arrays: turnedAlike(a.arrays) },
+    { ...b, ...unpriced, arrays: turnedAlike(b.arrays) },
+  )
 
 /** Whether two forms have the same answers. A picture is long, so it isn't read through each time. */
 export const sameForm = (a: ProposalForm, b: ProposalForm) =>
@@ -213,6 +222,7 @@ export function withNewArray(
     azimuth: '270',
     pitch: '20',
     qty: '',
+    orientation: arrays.at(-1)?.orientation ?? 'Portrait',
   }
   return { ...form, arrays: [...arrays, row] }
 }
@@ -327,6 +337,7 @@ export function proposalFromForm(v: ProposalForm, inverterModel: string): NewPro
       azimuth: Number(row.azimuth),
       pitch: Number(row.pitch),
       qty: Number(row.qty),
+      orientation: row.orientation,
       losses: row.losses,
     })),
     batteries: quantities(v.batteries),

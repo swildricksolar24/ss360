@@ -13,7 +13,10 @@ const meta = {
     build: {
       panels: { name: 'Hyundai 410 W (sample)', qty: 20 },
       inverter: 'Tesla 7.6 kW (sample)',
-      arrays: [20],
+      arrays: [
+        { qty: 12, landscape: false },
+        { qty: 8, landscape: true },
+      ],
       items: {
         batteries: [{ name: 'Home battery, 10 kWh (sample)', qty: 1 }],
         adders: [{ name: 'Consumption monitor (sample)', qty: 1 }],

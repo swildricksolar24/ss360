@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { layout, radius, size } from '../../theme'
-import { arrayColumns, type Design } from './designPicture'
+import { arrayColumns, panelWidth, type Design } from './designPicture'
 import { PinMap } from './PinMap'
 
 /**
@@ -35,7 +35,7 @@ export function DesignDrawing({ design, large = false }: { design: Design; large
       aria-label={
         empty
           ? undefined
-          : `Panel layout: ${arrays.map((qty, i) => `array ${i + 1}, ${qty} panels`).join('; ')}`
+          : `Panel layout: ${arrays.map((a, i) => `array ${i + 1}, ${a.qty} panels${a.landscape ? ', landscape' : ''}`).join('; ')}`
       }
       sx={{
         flex: 1,
@@ -52,17 +52,20 @@ export function DesignDrawing({ design, large = false }: { design: Design; large
       }}
     >
       {empty && <Typography color="textSecondary">No panels to show.</Typography>}
-      {arrays.map((qty, i) => (
+      {arrays.map((array, i) => (
         <Box
           key={i}
           sx={{
             display: 'grid',
             gap: 0.25,
-            gridTemplateColumns: `repeat(${arrayColumns(qty)}, ${large ? size.solarPanelLarge : size.solarPanel}px)`,
+            gridTemplateColumns: `repeat(${arrayColumns(array.qty)}, ${panelWidth(array, large ? size.solarPanelLarge : size.solarPanel)}px)`,
           }}
         >
-          {Array.from({ length: qty }, (_, panel) => (
-            <Box key={panel} sx={{ aspectRatio: '3 / 5', bgcolor: 'secondary.main' }} />
+          {Array.from({ length: array.qty }, (_, panel) => (
+            <Box
+              key={panel}
+              sx={{ aspectRatio: array.landscape ? '5 / 3' : '3 / 5', bgcolor: 'secondary.main' }}
+            />
           ))}
         </Box>
       ))}

@@ -38,7 +38,7 @@ export function proposalFigures(form: ProposalForm, { catalog, system, details }
       max: maxBackfeed(panel, work),
     },
     recommendation: panels
-      ? `About ${panels} panels (${formatNumber(panelKw)} kW) would cover ${wantedOffset}% of this site's yearly usage.`
+      ? `For ${wantedOffset}% Offset Recm. Panel Qty is ${panels} [${formatNumber(panelKw)} kW]`
       : undefined,
   }
 }

@@ -27,7 +27,7 @@ export interface PlainTableProps<T> {
   rows: T[]
   getRowId: (row: T, index: number) => string
   emptyText: string
-  /** Less room between columns, for a table with many of them. */
+  /** Less room between columns, and headings may wrap, for a table with many of them. */
   tight?: boolean
 }
 
@@ -50,7 +50,7 @@ export function PlainTable<T>({ label, columns, rows, getRowId, emptyText, tight
         aria-label={label}
         sx={{
           '& th, & td': { px: tight ? 0.5 : 1, py: tight ? 1 : 1.25 },
-          '& th': { whiteSpace: 'nowrap' },
+          '& th': tight ? { verticalAlign: 'bottom' } : { whiteSpace: 'nowrap' },
           '& th:first-of-type, & td:first-of-type': { pl: 0 },
           '& th:last-of-type, & td:last-of-type': { pr: 0 },
           [`& ${hasTotals ? 'tfoot' : 'tbody'} tr:last-child td`]: { borderBottom: 0 },

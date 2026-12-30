@@ -26,7 +26,7 @@ import { RecordHeading } from '../accounts/RecordHeading'
 import { OrderHeading } from '../orders/OrderHeading'
 import { OrderChecklist, type ChecklistState } from './OrderChecklist'
 import { isComplete } from './checklistQuestions'
-import { hasPicture, useDownloadDesign } from './designPicture'
+import { drawnArrays, hasPicture, useDownloadDesign } from './designPicture'
 import { NewProposalView, type ProposalFormHandle } from './NewProposalView'
 import { PlanDialog } from './PlanDialog'
 import { PlansSection } from './PlansSection'
@@ -279,7 +279,7 @@ export function SavedProposalView({
   const design = { image: saved.content.designImage, location: saved.content.designLocation }
   const download = useDownloadDesign()
   async function downloadDesign() {
-    const picture = { ...design, arrays: saved.breakdown.arrays.map((a) => a.qty) }
+    const picture = { ...design, arrays: drawnArrays(saved.breakdown.arrays) }
     if (!hasPicture(picture)) return setDone('There is no design to download yet.')
     try {
       await download(picture, number)

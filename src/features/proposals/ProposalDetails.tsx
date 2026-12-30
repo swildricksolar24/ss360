@@ -73,7 +73,7 @@ export function ProposalDetails({ saved, site, hideCosts, ...commission }: Propo
           emptyText="No arrays."
           columns={[
             { label: 'Array', render: (a) => a.number },
-            { label: 'Description', render: (a) => a.assembly, total: 'Subtotal' },
+            { label: 'Assembly Description', render: (a) => a.assembly, total: 'Subtotal' },
             { label: 'Install Type', render: (a) => a.installType },
             { label: 'Azimuth', align: 'right', render: (a) => `${a.azimuth}°` },
             { label: 'Pitch', align: 'right', render: (a) => `${a.pitch}°` },
@@ -90,6 +90,7 @@ export function ProposalDetails({ saved, site, hideCosts, ...commission }: Propo
               render: (a) => formatNumber(a.kwh),
               total: formatNumber(sum(arrays, (a) => a.kwh)),
             },
+            { label: 'Orientation', render: (a) => a.orientation ?? 'Portrait' },
             {
               label: 'System Loss',
               align: 'right',

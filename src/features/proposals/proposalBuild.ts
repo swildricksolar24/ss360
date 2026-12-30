@@ -1,4 +1,5 @@
 import type { ProposalCatalog, ProposalItem, SavedProposal, Site } from '../../api/types'
+import { drawnArrays, type DrawnArray } from './designPicture'
 import { itemLists, pickedItems, type ItemList, type ProposalForm } from './newProposal'
 import type { ProposalTotals } from './proposalTotals'
 
@@ -6,8 +7,8 @@ import type { ProposalTotals } from './proposalTotals'
 export interface ProposalBuild {
   panels: { name: string; qty: number } | null
   inverter: string | null
-  /** How many panels each has, for the drawing. */
-  arrays: number[]
+  /** For the drawing. */
+  arrays: DrawnArray[]
   items: Record<ItemList, { name: string; qty: number }[]>
   /** What each part costs. */
   costs: Record<'system' | ItemList, number>
@@ -32,7 +33,7 @@ export function buildFromForm(
   return {
     panels: totals.panels ? { name: form.panelModel || 'Panels', qty: totals.panels } : null,
     inverter: form.arrays.length ? inverter || null : null,
-    arrays: form.arrays.map((a) => Number(a.qty) || 0).filter((qty) => qty > 0),
+    arrays: drawnArrays(form.arrays),
     items: { batteries: items('batteries'), adders: items('adders'), mainService: items('mainService') },
     costs: {
       system: totals.systemCost,
@@ -57,7 +58,7 @@ export function buildFromSaved(
   return {
     panels: panel ? { name: panel.name, qty: panel.qty } : null,
     inverter: part('Inverter')?.name ?? null,
-    arrays: breakdown.arrays.map((a) => a.qty),
+    arrays: drawnArrays(breakdown.arrays),
     items: breakdown,
     costs: {
       system: breakdown.arrays.reduce((sum, a) => sum + a.cost, 0),

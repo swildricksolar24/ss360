@@ -12,7 +12,7 @@ import type { ReactNode } from 'react'
 import { PlainTable } from '../../components/data'
 import { SelectField, TextField } from '../../components/form'
 import { formatCurrency, formatNumber } from '../../lib/format'
-import { layout, radius, size, textStyle } from '../../theme'
+import { fontSize, layout, radius, size, textStyle } from '../../theme'
 import { installTypes } from '../sites/installTypes'
 import type { ArrayRow, RowErrors } from './newProposal'
 import type { arrayTotals } from './proposalTotals'
@@ -22,6 +22,8 @@ type Totals = ReturnType<typeof arrayTotals>
 
 export interface ArrayListProps {
   arrays: ArrayRow[]
+  /** Under the heading, e.g. how many panels to aim for. */
+  note?: string
   /** What each one comes to, in the same order. */
   totals: Totals[]
   errors?: Record<number, RowErrors>
@@ -33,7 +35,7 @@ export interface ArrayListProps {
   onRemove: (id: number) => void
 }
 
-interface Row extends Omit<ArrayListProps, 'arrays' | 'totals' | 'errors'> {
+interface Row extends Omit<ArrayListProps, 'arrays' | 'note' | 'totals' | 'errors'> {
   name: string
   row: ArrayRow
   total: Totals
@@ -41,17 +43,18 @@ interface Row extends Omit<ArrayListProps, 'arrays' | 'totals' | 'errors'> {
 }
 
 const numbers = [
-  { field: 'qty', label: 'Qty', digits: 6 },
   { field: 'azimuth', label: 'Azimuth (°)', digits: 3 },
   { field: 'pitch', label: 'Pitch (°)', digits: 2 },
+  { field: 'qty', label: 'Qty', digits: 6 },
 ] as const
 type NumberField = (typeof numbers)[number]
 
 const digitsOf = (text: string, most: number) => text.replace(/\D/g, '').slice(0, most)
-const oneLine = `@container (min-width: ${layout.proposalTwoColumns}px)`
+const fieldsOnOneLine = `@container (min-width: ${layout.proposalTwoColumns}px)`
+const allOnOneLine = `@container (min-width: ${layout.arrayOneLine}px)`
 
 /** A proposal's arrays, to change: a card for each, or a table with one line for each. */
-export function ArrayList({ arrays, totals, errors, ...rest }: ArrayListProps) {
+export function ArrayList({ arrays, note, totals, errors, ...rest }: ArrayListProps) {
   const [view, setView] = useCardsOrTable('arrays')
   const rows = arrays.map((row, i): Row => ({
     ...rest,
@@ -71,7 +74,14 @@ export function ArrayList({ arrays, totals, errors, ...rest }: ArrayListProps) {
           gap: 1,
         }}
       >
-        <Typography variant="h3">Arrays</Typography>
+        <div>
+          <Typography variant="h3">Arrays</Typography>
+          {note && (
+            <Typography variant="body2" color="textSecondary" sx={{ mt: 0.5 }}>
+              {note}
+            </Typography>
+          )}
+        </div>
         <ViewSwitch label="Show arrays as" value={view} onChange={setView} />
       </Box>
       {view === 'table' ? (
@@ -85,8 +95,8 @@ export function ArrayList({ arrays, totals, errors, ...rest }: ArrayListProps) {
 
 function ArrayCard({ name, row, total, error, assemblies, hideCosts, onChange, ...actions }: Row) {
   const figures = [
-    ['System Size', `${formatNumber(total.kw)} kW`],
-    ['Production', `${formatNumber(total.kwh)} kWh`],
+    ['kW (DC)', formatNumber(total.kw)],
+    ['kWh', formatNumber(total.kwh)],
     ...(hideCosts ? [] : [['Net Cost', formatCurrency(total.cost)]]),
   ]
   return (
@@ -95,86 +105,117 @@ function ArrayCard({ name, row, total, error, assemblies, hideCosts, onChange, .
       aria-label={name}
       sx={{ border: 1, borderColor: 'divider', borderRadius: `${radius.card}px`, p: 2 }}
     >
-      <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 0.5, mb: 1.5 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          mb: 1.5,
+          [fieldsOnOneLine]: { gap: 0.5 },
+        }}
+      >
         <Box sx={{ ...textStyle.label, flex: 1, whiteSpace: 'nowrap' }}>{name}</Box>
+        <TurnPanels name={name} row={row} onChange={onChange} />
         <Button
           size="small"
           variant="outlined"
           startIcon={<CalculateOutlined />}
           onClick={() => actions.onLoss(row.id)}
           aria-label={`System Loss for ${name}`}
-          sx={{ mr: 0.5 }}
+          // Only its icon on a phone.
+          sx={{
+            minWidth: 0,
+            '& .MuiButton-startIcon': { mx: 0 },
+            '& > span:last-of-type': { display: 'none' },
+            [fieldsOnOneLine]: {
+              mx: 0.5,
+              '& .MuiButton-startIcon': { mr: 1 },
+              '& > span:last-of-type': { display: 'inline' },
+            },
+          }}
         >
-          System Loss
+          <span>System Loss</span>
         </Button>
         <CopyAndRemove name={name} id={row.id} {...actions} />
       </Box>
-      <Box
-        sx={{
-          display: 'grid',
-          alignItems: 'start',
-          columnGap: 1.5,
-          rowGap: 2,
-          // On a phone the two lists get a line each, over the three numbers.
-          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-          '& > :nth-of-type(-n + 2)': { gridColumn: '1 / -1' },
-          [oneLine]: {
-            gridTemplateColumns: `minmax(0, 4fr) minmax(0, 3fr) repeat(3, ${size.arrayNumberLabeled}px)`,
-            '& > :nth-of-type(-n + 2)': { gridColumn: 'auto' },
-          },
-        }}
-      >
-        <SelectField
-          label="Description (Assembly)"
-          required
-          options={assemblies.map((a) => ({ value: a, label: a }))}
-          value={row.assembly}
-          onChange={(assembly) => onChange(row.id, { assembly })}
-          error={error.assembly}
-        />
-        <SelectField
-          label="Install Type"
-          required
-          options={installTypes.map((t) => ({ value: t, label: t }))}
-          value={row.installType}
-          onChange={(installType) => onChange(row.id, { installType })}
-          error={error.installType}
-        />
-        {numbers.map(({ field, label, digits }) => (
-          <TextField
-            key={field}
-            label={label}
+      <Box sx={{ [allOnOneLine]: { display: 'flex', gap: 3 } }}>
+        <Box
+          sx={{
+            flex: 1,
+            display: 'grid',
+            alignItems: 'start',
+            columnGap: 1.5,
+            rowGap: 2,
+            // On a phone the two lists get a line each, over the three numbers, two or three to a line.
+            gridTemplateColumns: `repeat(auto-fit, minmax(max(${size.arrayNumberLabeled}px, 30%), 1fr))`,
+            '& > :nth-of-type(-n + 2)': { gridColumn: '1 / -1' },
+            [fieldsOnOneLine]: {
+              gridTemplateColumns: `minmax(0, 4fr) minmax(0, 3fr) repeat(3, ${size.arrayNumberLabeled}px)`,
+              '& > :nth-of-type(-n + 2)': { gridColumn: 'auto' },
+            },
+          }}
+        >
+          <SelectField
+            label="Assembly Description"
             required
-            value={row[field]}
-            onChange={(event) => onChange(row.id, { [field]: digitsOf(event.target.value, digits) })}
-            error={error[field]}
-            slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+            options={assemblies.map((a) => ({ value: a, label: a }))}
+            value={row.assembly}
+            onChange={(assembly) => onChange(row.id, { assembly })}
+            error={error.assembly}
           />
-        ))}
-      </Box>
-      <Box
-        component="dl"
-        aria-label={`Totals of ${name}`}
-        sx={{
-          m: 0,
-          mt: 2,
-          display: 'flex',
-          columnGap: { xs: 2, sm: 3 },
-          typography: 'body2',
-          '& > div': { display: 'flex', flexDirection: 'column' },
-          [oneLine]: { '& > div': { flexDirection: 'row', gap: 0.75 } },
-        }}
-      >
-        {figures.map(([label, value]) => (
-          <div key={label}>
-            <Box component="dt" sx={{ color: 'text.secondary' }}>
-              {label}
-            </Box>
-            <Box component="dd" sx={{ m: 0, fontWeight: 600, whiteSpace: 'nowrap' }}>
-              {value}
-            </Box>
-          </div>
-        ))}
+          <SelectField
+            label="Install Type"
+            required
+            options={installTypes.map((t) => ({ value: t, label: t }))}
+            value={row.installType}
+            onChange={(installType) => onChange(row.id, { installType })}
+            error={error.installType}
+          />
+          {numbers.map(({ field, label, digits }) => (
+            <TextField
+              key={field}
+              label={label}
+              required
+              value={row[field]}
+              onChange={(event) => onChange(row.id, { [field]: digitsOf(event.target.value, digits) })}
+              error={error[field]}
+              slotProps={{ htmlInput: { inputMode: 'numeric' } }}
+            />
+          ))}
+        </Box>
+        <Box
+          component="dl"
+          aria-label={`Totals of ${name}`}
+          sx={{
+            m: 0,
+            mt: 2,
+            display: 'flex',
+            flexWrap: 'wrap',
+            rowGap: 1,
+            columnGap: { xs: 1.5, sm: 3 },
+            typography: 'body2',
+            '& > div': { display: 'flex', flexDirection: 'column' },
+            [fieldsOnOneLine]: { '& > div': { flexDirection: 'row', gap: 0.75 } },
+            // Like the fields before them: the name over the value, in line with what's typed.
+            [allOnOneLine]: {
+              mt: 0,
+              '& > div': { flexDirection: 'column', gap: 0.75 },
+              '& dt': { typography: 'subtitle2', color: 'text.primary' },
+              '& dd': { display: 'flex', alignItems: 'center', minHeight: size.input },
+            },
+          }}
+        >
+          {figures.map(([label, value]) => (
+            <div key={label}>
+              <Box component="dt" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                {label}
+              </Box>
+              <Box component="dd" sx={{ m: 0, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                {value}
+              </Box>
+            </div>
+          ))}
+        </Box>
       </Box>
     </Box>
   )
@@ -231,8 +272,8 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
       columns={[
         { label: '#', render: (r) => r.name.replace('Array ', '') },
         {
-          label: 'Description',
-          render: (r) => list(r, 'assembly', 'Description (Assembly)', r.assemblies, size.arrayAssembly),
+          label: 'Assembly Description',
+          render: (r) => list(r, 'assembly', 'Assembly Description', r.assemblies, size.arrayAssembly),
           total: 'Subtotal',
         },
         {
@@ -246,7 +287,7 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
           total: n.field === 'qty' ? formatNumber(sum('qty')) : undefined,
         })),
         {
-          label: 'kW',
+          label: 'kW (DC)',
           align: 'right',
           noWrap: true,
           render: (r) => formatNumber(r.total.kw),
@@ -275,7 +316,8 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
           align: 'right',
           noWrap: true,
           render: ({ name, row, onLoss, ...r }) => (
-            <>
+            <Box sx={{ display: 'flex', justifyContent: 'flex-end', '& .MuiIconButton-root': { p: 0.5 } }}>
+              <TurnPanels name={name} row={row} onChange={r.onChange} />
               <Tooltip title="System Loss">
                 <IconButton
                   size="small"
@@ -286,11 +328,56 @@ function ArrayTable({ rows, hideCosts }: { rows: Row[]; hideCosts: boolean }) {
                 </IconButton>
               </Tooltip>
               <CopyAndRemove name={name} id={row.id} onCopy={r.onCopy} onRemove={r.onRemove} />
-            </>
+            </Box>
           ),
         },
       ]}
     />
+  )
+}
+
+/** Says which way the panels are turned, as the live portal does: a little panel with a P or an L. A click turns them. */
+function TurnPanels({ name, row, onChange }: Pick<Row, 'name' | 'row' | 'onChange'>) {
+  const { orientation } = row
+  const landscape = orientation === 'Landscape'
+  const other = landscape ? 'Portrait' : 'Landscape'
+  return (
+    <Tooltip title={`Orientation: ${orientation}. Click for ${other}.`}>
+      <IconButton
+        size="small"
+        aria-label={`Orientation of ${name}: ${orientation}. Change to ${other}`}
+        onClick={() => onChange(row.id, { orientation: other })}
+      >
+        {/* As big as the icons beside it, either way it's turned. */}
+        <Box
+          component="span"
+          sx={{
+            width: size.orientationLong,
+            height: size.orientationLong,
+            display: 'grid',
+            placeItems: 'center',
+          }}
+        >
+          <Box
+            component="span"
+            sx={{
+              width: landscape ? size.orientationLong : size.orientationShort,
+              height: landscape ? size.orientationShort : size.orientationLong,
+              display: 'grid',
+              placeItems: 'center',
+              borderRadius: 0.25,
+              bgcolor: 'secondary.main',
+              color: 'secondary.contrastText',
+              fontSize: fontSize.badge,
+              fontWeight: 600,
+              lineHeight: 1,
+            }}
+          >
+            {orientation[0]}
+          </Box>
+        </Box>
+      </IconButton>
+    </Tooltip>
   )
 }
 
