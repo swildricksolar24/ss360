@@ -17,7 +17,8 @@ import {
   type ProposalForm,
 } from '../../features/proposals/newProposal'
 import { checklistGroups } from '../../features/proposals/checklistQuestions'
-import { arrayTotals, proposalTotals } from '../../features/proposals/proposalTotals'
+import { powerOutput } from '../../features/proposals/backfeed'
+import { arrayTotals, inverterSize, proposalTotals } from '../../features/proposals/proposalTotals'
 import { makeOrder, officeColumns } from './dealer'
 import { isKept } from './deletedSites'
 import { isMine } from './dealerships'
@@ -93,11 +94,23 @@ const nameOf = (list: 'batteries' | 'adders' | 'mainService', id: string) =>
 /** Costs and warranties, item by item. An extended warranty isn't priced in the sample data. */
 function breakdownOf(content: NewProposal): ProposalBreakdown {
   const form = formFromProposal(content)
-  const { baseCost, commission, basePpw, systemPpw, panels } = proposalTotals(form, catalog)
+  const { baseCost, commission, basePpw, systemPpw, panels, kw } = proposalTotals(form, catalog)
   const items = (list: 'batteries' | 'adders' | 'mainService') =>
     content[list].flatMap(({ id, qty }) => {
       const item = catalog[list].find((i) => i.id === id)
-      return item ? [{ id, name: item.name, detail: item.detail, price: item.price, qty }] : []
+      return item
+        ? [
+            {
+              id,
+              name: item.name,
+              detail: item.detail,
+              price: item.price,
+              qty,
+              info: item.info,
+              maxBackfeed: item.maxBackfeed,
+            },
+          ]
+        : []
     })
   const maker = (covers: string, years: number) => ({ covers, type: 'Manufacturer Warranty', years, cost: 0 })
   const installer = (covers: string, type: NewProposal['roofWarranty'], years: number) => ({
@@ -114,18 +127,26 @@ function breakdownOf(content: NewProposal): ProposalBreakdown {
     batteries: items('batteries'),
     adders: items('adders'),
     mainService: items('mainService'),
+    powerOutput: powerOutput(inverterSize(content.inverterModel, catalog, kw)),
     baseCost,
     commission,
     basePpw,
     systemPpw,
-    fees: [
-      { name: 'Permit Fees', amount: 0 },
-      { name: 'Design Fees', amount: 0 },
-    ],
+    fees: catalog.fees,
     rebate: catalog.rebates.find((r) => r.code === content.rebateCode)?.amount ?? 0,
     equipmentWarranty: [
       ...(panels ? [maker('Panel', warrantyYears.panel)] : []),
-      ...(content.batteries.length ? [maker('Battery', warrantyYears.battery)] : []),
+      ...content.batteries.map(({ id }) =>
+        content.extendedBatteries.includes(id)
+          ? {
+              covers: 'Battery',
+              itemId: id,
+              type: 'Extended Parts & Labor',
+              years: warrantyYears.battery,
+              cost: null,
+            }
+          : { ...maker('Battery', warrantyYears.battery), itemId: id },
+      ),
       ...(panels ? [maker('Inverter', warrantyYears.inverter)] : []),
     ],
     installerWarranty: [
@@ -315,6 +336,8 @@ const priced = (content: NewProposal) =>
     proposalName: '',
     note: '',
     show: [],
+    // Only for the breaker check.
+    mainServicePanel: null,
     // Picked by size, so it only changes when something else does.
     inverterModel: content.autoInverter ? '' : content.inverterModel,
   })

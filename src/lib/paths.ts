@@ -6,9 +6,9 @@ export const projectDetailsPath = (accountNumber: string, siteNumber: string, ca
 export const accountPath = (accountNumber: string, section: string, siteNumber?: string) =>
   `/accounts/${accountNumber}/${section}${siteNumber ? `?site=${encodeURIComponent(siteNumber)}` : ''}`
 
-/** The form for a new proposal for one of an account's sites. */
-export const newProposalPath = (accountNumber: string, siteNumber: string) =>
-  `/accounts/${accountNumber}/proposals/new?site=${encodeURIComponent(siteNumber)}`
+/** The form for a new proposal of one type (solar, addOn or service), for one of an account's sites. */
+export const newProposalPath = (accountNumber: string, siteNumber: string, type: string) =>
+  `/accounts/${accountNumber}/proposals/new?site=${encodeURIComponent(siteNumber)}&type=${type}`
 
 /** A saved proposal's own page. */
 export const proposalPath = ({

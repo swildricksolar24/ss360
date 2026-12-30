@@ -1,12 +1,8 @@
-import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import Box from '@mui/material/Box'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
-import ClickAwayListener from '@mui/material/ClickAwayListener'
-import IconButton from '@mui/material/IconButton'
-import Tooltip from '@mui/material/Tooltip'
-import { useState } from 'react'
 import type { Utility } from '../../api/types'
+import { InfoTip } from '../../components/data'
 
 export interface AutoCheckProps {
   /** What it reads, e.g. "Auto Select" or "Auto Calculate". */
@@ -25,9 +21,6 @@ export interface AutoCheckProps {
  * date; picking or typing a value yourself unticks it; ticking it again fills it in again.
  */
 export function AutoCheck({ text, field, on, onChange, tip }: AutoCheckProps) {
-  const [hovered, setHovered] = useState(false)
-  // A click keeps it open, for touch screens and for reading at leisure; a click elsewhere closes it.
-  const [pinned, setPinned] = useState(false)
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
       <FormControlLabel
@@ -51,36 +44,12 @@ export function AutoCheck({ text, field, on, onChange, tip }: AutoCheckProps) {
         }}
       />
       {/* What it does lives here only: on hover, on keyboard focus, or held open by a click. */}
-      <ClickAwayListener onClickAway={() => setPinned(false)}>
-        <Box component="span" sx={{ display: 'flex' }}>
-          <Tooltip
-            open={hovered || pinned}
-            onOpen={() => setHovered(true)}
-            onClose={() => setHovered(false)}
-            describeChild
-            placement="top"
-            title={
-              <>
-                <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>
-                  {text}
-                </Box>
-                {tip}
-              </>
-            }
-          >
-            <IconButton
-              size="small"
-              aria-label={`About ${text} on ${field}`}
-              aria-pressed={pinned}
-              onClick={() => setPinned((p) => !p)}
-              onKeyDown={(event) => event.key === 'Escape' && setPinned(false)}
-              sx={{ p: 0.25, color: pinned ? 'st.accent' : 'text.secondary' }}
-            >
-              <InfoOutlined fontSize="small" />
-            </IconButton>
-          </Tooltip>
+      <InfoTip label={`About ${text} on ${field}`}>
+        <Box component="span" sx={{ display: 'block', fontWeight: 600 }}>
+          {text}
         </Box>
-      </ClickAwayListener>
+        {tip}
+      </InfoTip>
     </Box>
   )
 }

@@ -10,6 +10,7 @@ import {
   useFormSending,
 } from '../../components/form'
 import { CatalogDialog } from './CatalogDialog'
+import { EquipmentWarrantyFields } from './EquipmentWarrantyFields'
 import {
   formFromProposal,
   itemLists,
@@ -30,7 +31,8 @@ import { defaultsFor, proposalFigures, type ProposalSetup } from './proposalFigu
 import { SystemSection } from './SystemSection'
 
 /** What one card's options open. Adding starts with an empty row. */
-export type EditPart = 'name' | 'system' | 'addArray' | ItemList | PriceGroup | 'addAllowance' | 'warranty'
+export type EditPart =
+  'name' | 'system' | 'addArray' | ItemList | PriceGroup | 'addAllowance' | 'equipmentWarranty' | 'warranty'
 
 const isList = (part: EditPart): part is ItemList => (itemLists as readonly string[]).includes(part)
 const titles: Record<EditPart, string> = {
@@ -42,6 +44,7 @@ const titles: Record<EditPart, string> = {
   allowances: 'Allowances',
   addAllowance: 'Allowances',
   payment: 'Payment and Discounts',
+  equipmentWarranty: 'Equipment Warranty',
   warranty: 'Installer Warranty',
 }
 /** The problems that can be fixed in each window. */
@@ -93,7 +96,7 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
   const [tried, setTried] = useState(false)
   const { state, send } = useFormSending()
 
-  const found = proposalErrors(form)
+  const found = proposalErrors(form, catalog)
   const wrong = checks[part]?.some((key) => found[key]) ?? false
   const errors = tried ? found : {}
   const { totals, inverter, recommendation } = proposalFigures(form, setup, site)
@@ -195,6 +198,11 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
       {part === 'commission' && price('commission')}
       {(part === 'allowances' || part === 'addAllowance') && price('allowances')}
       {part === 'payment' && price('payment')}
+      {part === 'equipmentWarranty' && (
+        <FormSection title="Warranty" headingLevel={3}>
+          <EquipmentWarrantyFields form={form} onChange={set} catalog={catalog} />
+        </FormSection>
+      )}
       {part === 'warranty' && (
         <FormSection title="Warranty" headingLevel={3}>
           <FieldGrid columns={2}>

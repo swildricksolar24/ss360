@@ -8,8 +8,9 @@ import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
 import { useEffect, useRef, useState } from 'react'
 import type { Checklist, ProposalPlan } from '../../api/types'
-import { FormSection, TextField, useFormSending, useUnsavedChanges } from '../../components/form'
+import { TextField, useFormSending, useUnsavedChanges } from '../../components/form'
 import { checklistGroups } from './checklistQuestions'
+import { ProposalSection } from './ProposalSection'
 
 /** The live portal's limit. */
 const maxNotes = 250
@@ -66,7 +67,7 @@ export function OrderChecklist({ plan, saved, locked, onSave, id, onState }: Ord
           void save()
         }}
       >
-        <FormSection
+        <ProposalSection
           title="Order Checklist"
           description={`${answered} of ${questions.length} answered. Every question needs an answer before the order can be submitted.`}
         >
@@ -119,7 +120,7 @@ export function OrderChecklist({ plan, saved, locked, onSave, id, onState }: Ord
           {state === 'failed' && (
             <Alert severity="error">Couldn't save the checklist. Check your connection and try again.</Alert>
           )}
-        </FormSection>
+        </ProposalSection>
       </Box>
       {unsaved.dialog}
     </>

@@ -10,11 +10,9 @@ import Link from '@mui/material/Link'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
-import { Link as RouterLink } from 'react-router'
 import type { Account, Site } from '../../api/types'
 import { ActionsMenu, StatusChip, type MenuAction } from '../../components/data'
 import { formatDate } from '../../lib/format'
-import { newProposalPath } from '../../lib/paths'
 import { textStyle } from '../../theme'
 import { accountCard, accountCardPadding } from './accountCard'
 import { RepButton } from './RepButton'
@@ -34,7 +32,7 @@ function WhyOff({ reason, children }: { reason?: string; children: ReactNode }) 
   )
 }
 
-export type AccountRequest = 'design' | 'survey' | 'survey complete' | 'site'
+export type AccountRequest = 'design' | 'survey' | 'survey complete' | 'site' | 'proposal'
 
 export interface AccountHeaderProps {
   account: Account
@@ -212,11 +210,10 @@ export function AccountHeader({
               Site is the main button instead. */}
           <WhyOff reason={siteNumber ? undefined : needsSite}>
             <Button
-              component={RouterLink}
-              to={newProposalPath(account.accountNumber, siteNumber)}
               size="small"
               variant={siteNumber ? 'contained' : 'outlined'}
               disabled={!siteNumber}
+              onClick={() => onRequest('proposal')}
             >
               Add Proposal
             </Button>

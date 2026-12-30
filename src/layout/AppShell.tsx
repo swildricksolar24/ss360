@@ -1,27 +1,37 @@
 import Box from '@mui/material/Box'
 import type { Theme } from '@mui/material/styles'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Outlet, useMatch } from 'react-router'
 import { AccountMenu } from '../features/accounts/AccountMenu'
 import { useAccountMenu } from '../features/accounts/useAccountMenu'
+import { proposalMenuSections } from '../features/proposals/proposalMenu'
+import { useProposalMenu } from '../features/proposals/useProposalMenu'
 import { KeptChatsProvider } from '../features/chat/KeptChatsProvider'
 import { Breadcrumb } from './Breadcrumb'
 import { SideNav } from './SideNav'
+import { SidePanelSlotProvider } from './sidePanelSlot'
 import { typing } from './typing'
 import { sectionShortcut, toggleSectionMenu, useMenuFocus } from './useMenuFocus'
 
 /**
  * Signed-in layout, as in House Cue: the full-height left menu, then the page, with no top bar. The
  * page starts with its breadcrumb and keeps 24px from each side. An open account has a menu of its
- * own, 8px from the main one; only one of the two is open at a time (useMenuFocus). Phones and small
- * tablets have no room for two menus, so there it goes under Accounts in the left menu.
+ * own, 8px from the main one, and so has an open proposal, in place of its account's; only one of the two is open at a time (useMenuFocus). Phones and small
+ * tablets have no room for two menus, so there it goes under Accounts in the left menu. A page's
+ * right side panel (SidePanel) sits at the window's right edge.
  */
 export function AppShell() {
   const smallScreen = useMediaQuery((theme: Theme) => theme.breakpoints.down('md'), { noSsr: true })
-  const menu = useAccountMenu()
+  const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null)
+  const accountMenu = useAccountMenu()
+  const proposalMenu = useProposalMenu()
+  const menu = proposalMenu ?? accountMenu
   const items = menu?.items
   const accountNumber = useMatch('/accounts/:accountNumber/*')?.params.accountNumber
+  const own = proposalMenu
+    ? ({ name: 'Proposal', sections: proposalMenuSections, back: proposalMenu.back } as const)
+    : {}
   const focus = useMenuFocus()
   const column = Boolean(items) && !smallScreen
 
@@ -54,18 +64,25 @@ export function AppShell() {
           underAccounts={
             items &&
             smallScreen && (
-              <AccountMenu items={items} site={menu?.site} onePage={menu?.onePage} form="icons" />
+              <AccountMenu
+                {...own}
+                items={items}
+                site={accountMenu?.site}
+                onePage={menu?.onePage}
+                form="icons"
+              />
             )
           }
         />
         {items && column && (
           <Box sx={{ pl: 1, flexShrink: 0, height: '100%', displayPrint: 'none' }}>
             <AccountMenu
+              {...own}
               items={items}
-              site={menu?.site}
+              site={accountMenu?.site}
               onePage={menu?.onePage}
               form="column"
-              title={accountNumber && decodeURIComponent(accountNumber)}
+              title={proposalMenu?.title ?? (accountNumber && decodeURIComponent(accountNumber))}
               collapsed={focus !== 'section'}
               onToggle={toggleSectionMenu}
             />
@@ -91,8 +108,14 @@ export function AppShell() {
           }}
         >
           <Breadcrumb />
-          <Outlet />
+          <SidePanelSlotProvider value={panelSlot}>
+            <Outlet />
+          </SidePanelSlotProvider>
         </Box>
+        <Box
+          ref={setPanelSlot}
+          sx={{ flexShrink: 0, height: '100%', displayPrint: 'none', '&:empty': { display: 'none' } }}
+        />
       </Box>
     </KeptChatsProvider>
   )

@@ -3,7 +3,6 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Typography from '@mui/material/Typography'
 import { useState, type ReactElement, type ReactNode } from 'react'
-import { Link as RouterLink } from 'react-router'
 import type {
   AccountDetail,
   AccountFile,
@@ -26,7 +25,7 @@ import {
   type TableFilter,
 } from '../../components/data'
 import { formatDate, formatDateTime, formatNumber } from '../../lib/format'
-import { accountPath, newProposalPath, orderLinkPath, proposalPath } from '../../lib/paths'
+import { accountPath, orderLinkPath, proposalPath } from '../../lib/paths'
 import type { AccountAddition } from './AccountAddDialog'
 import { accountCardPadding } from './accountCard'
 import { FileViewer } from './FileViewer'
@@ -43,6 +42,8 @@ export interface AccountTableProps {
   siteLabel?: string
   /** Opens the form behind a tab's "Add" button. */
   onAdd: (what: AccountAddition) => void
+  /** Starts a proposal for the site on screen. */
+  onAddProposal?: () => void
   canAddReferral?: boolean
   /** Opens the Add Site form, on the list of sites. Left out for someone who can't add sites. */
   onAddSite?: () => void
@@ -208,7 +209,7 @@ const proposalFilters: TableFilter<Proposal>[] = [
   { id: 'modified', label: 'Last Modified', choices: dateChoices((p) => p.lastModified) },
 ]
 
-function ProposalsTab({ detail }: AccountTableProps) {
+function ProposalsTab({ detail, onAddProposal }: AccountTableProps) {
   const { proposals } = detail
   return (
     <TableTab title="Proposals">
@@ -217,15 +218,7 @@ function ProposalsTab({ detail }: AccountTableProps) {
         filterGroups={proposalFilters}
         toolbarEnd={
           // For the site on screen. An account with no site can't have a proposal yet.
-          detail.sites[0] && (
-            <Button
-              variant="contained"
-              component={RouterLink}
-              to={newProposalPath(detail.account.accountNumber, detail.sites[0].siteNumber)}
-            >
-              Add Proposal
-            </Button>
-          )
+          detail.sites[0] && onAddProposal && <AddButton label="Add Proposal" onClick={onAddProposal} />
         }
         label="Proposals"
         tableId="account-proposals"

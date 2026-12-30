@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { accountDetail } from '../../mocks/data/dealer'
+import { accountDetail, accounts } from '../../mocks/data/dealer'
 import { withRouter } from '../../test/withRouter'
 import { NoteViewer } from './NoteViewer'
 
-const { notes, account } = accountDetail('C1000130')!
+// Any account with a few notes, to step between them: how many each has comes from the sample data.
+const { notes, account } = accounts
+  .map((a) => accountDetail(a.accountNumber)!)
+  .find((detail) => detail.notes.length > 1)!
 
 /** A note from an account's Notes table, in its own window. Sample data is made up. */
 const meta = {

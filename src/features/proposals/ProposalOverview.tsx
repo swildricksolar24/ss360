@@ -3,7 +3,6 @@ import OpenInNew from '@mui/icons-material/OpenInNew'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Link from '@mui/material/Link'
-import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
 import { Link as RouterLink } from 'react-router'
 import type { Account, SavedProposal, Site } from '../../api/types'
@@ -11,7 +10,8 @@ import { StatusChip } from '../../components/data'
 import { FormSection } from '../../components/form'
 import { formatDate, formatNumber } from '../../lib/format'
 import { accountPath, designStudioUrl } from '../../lib/paths'
-import { layout, radius, size, textStyle } from '../../theme'
+import { layout, textStyle } from '../../theme'
+import { DesignDrawing } from './DesignDrawing'
 import { EditButton } from './EditButton'
 
 export interface ProposalOverviewProps {
@@ -181,50 +181,6 @@ function Facts({ label, facts }: { label: string; facts: [term: string, value: R
         <Box key={term} sx={{ display: 'contents' }}>
           <dt>{term}</dt>
           <dd>{value}</dd>
-        </Box>
-      ))}
-    </Box>
-  )
-}
-
-/** Stands in for the design's picture: every panel, one block for each array. */
-function DesignDrawing({ arrays }: { arrays: number[] }) {
-  const empty = arrays.length === 0
-  return (
-    <Box
-      role={empty ? undefined : 'img'}
-      aria-label={
-        empty
-          ? undefined
-          : `Panel layout: ${arrays.map((qty, i) => `array ${i + 1}, ${qty} panels`).join('; ')}`
-      }
-      sx={{
-        flex: 1,
-        minHeight: layout.chatPictureHeight,
-        p: 2,
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 2.5,
-        bgcolor: 'st.selected',
-        borderRadius: `${radius.control}px`,
-      }}
-    >
-      {empty && <Typography color="textSecondary">No panels to show.</Typography>}
-      {arrays.map((qty, i) => (
-        <Box
-          key={i}
-          sx={{
-            display: 'grid',
-            gap: 0.25,
-            // Up to three rows deep, as on a roof.
-            gridTemplateColumns: `repeat(${Math.ceil(qty / Math.min(3, Math.ceil(qty / 4)))}, ${size.solarPanel}px)`,
-          }}
-        >
-          {Array.from({ length: qty }, (_, panel) => (
-            <Box key={panel} sx={{ aspectRatio: '3 / 5', bgcolor: 'secondary.main' }} />
-          ))}
         </Box>
       ))}
     </Box>

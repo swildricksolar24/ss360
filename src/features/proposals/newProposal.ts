@@ -1,12 +1,15 @@
 import type {
   CatalogItem,
+  MainService,
   NewProposal,
   ProposalCatalog,
   ProposalDefaults,
   ProposalPart,
   SystemChoices,
+  SystemLosses,
   WarrantyType,
 } from '../../api/types'
+import { formatCurrency } from '../../lib/format'
 import { parseNumber } from '../../lib/parseNumber'
 
 /** How many of each catalog item, by its id, as typed. */
@@ -28,6 +31,8 @@ export interface ArrayRow {
   azimuth: string
   pitch: string
   qty: string
+  /** Left out for the standard ones. */
+  losses?: SystemLosses
 }
 export interface AllowanceRow {
   id: number
@@ -48,9 +53,13 @@ export interface ProposalForm extends Record<ItemList, Quantities>, Record<Amoun
   inverterModel: string
   autoInverter: boolean
   arrays: ArrayRow[]
+  /** The main panel's ratings for this proposal. Null for the site's own. */
+  mainServicePanel: MainService | null
   allowances: AllowanceRow[]
   rebateCode: string
   show: ProposalPart[]
+  /** By id. One taken off the proposal is left out when saving. */
+  extendedBatteries: string[]
   roofWarranty: WarrantyType
   workmanshipWarranty: WarrantyType
   note: string
@@ -77,6 +86,7 @@ export function startingForm(
     batteries: {},
     adders: Object.fromEntries(catalog.startingAdders.map((id) => [id, '1'])),
     mainService: {},
+    mainServicePanel: null,
     perWatt: '',
     lumpSum: '',
     downPayment: '',
@@ -85,6 +95,7 @@ export function startingForm(
     allowances: [],
     rebateCode: '',
     show,
+    extendedBatteries: [],
     roofWarranty: 'Standard',
     workmanshipWarranty: 'Standard',
     note: '',
@@ -112,10 +123,12 @@ export const formFromProposal = (p: NewProposal): ProposalForm => ({
     azimuth: String(row.azimuth),
     pitch: String(row.pitch),
     qty: String(row.qty),
+    losses: row.losses,
   })),
   batteries: typedQuantities(p.batteries),
   adders: typedQuantities(p.adders),
   mainService: typedQuantities(p.mainService),
+  mainServicePanel: p.mainServicePanel ?? null,
   perWatt: typedAmount(p.commissionPerWatt),
   lumpSum: typedAmount(p.commissionLumpSum),
   downPayment: typedAmount(p.downPayment),
@@ -124,6 +137,7 @@ export const formFromProposal = (p: NewProposal): ProposalForm => ({
   allowances: p.allowances.map((a, i) => ({ id: i + 1, type: a.type, amount: String(a.amount) })),
   rebateCode: p.rebateCode ?? '',
   show: p.show,
+  extendedBatteries: p.extendedBatteries,
   roofWarranty: p.roofWarranty,
   workmanshipWarranty: p.workmanshipWarranty,
   note: '',
@@ -213,8 +227,22 @@ export function itemErrors(picked: Quantities): Record<string, string> | undefin
   return missing.length ? Object.fromEntries(missing.map((id) => [id, 'Enter how many'])) : undefined
 }
 
+/** The most for one allowance. Undefined for a type that is no longer offered. */
+export const allowanceMax = (type: string, { allowances }: Pick<ProposalCatalog, 'allowances'>) =>
+  allowances.find((a) => a.type === type)?.max
+
+function allowanceError(row: AllowanceRow, catalog: Pick<ProposalCatalog, 'allowances'>) {
+  const amount = parseNumber(row.amount)
+  if (!amount) return 'Enter an amount, like 500'
+  const max = allowanceMax(row.type, catalog)
+  return max !== undefined && amount > max ? `The most is ${formatCurrency(max)}` : undefined
+}
+
 /** What to fix before saving. Empty when all is well. */
-export function proposalErrors(v: ProposalForm): ProposalErrors {
+export function proposalErrors(
+  v: ProposalForm,
+  catalog: Pick<ProposalCatalog, 'allowances'>,
+): ProposalErrors {
   const hasArrays = v.arrays.length > 0
   return clean<ProposalErrors>({
     customer: v.kind === 'service' && !v.customer ? 'Pick one' : undefined,
@@ -237,7 +265,7 @@ export function proposalErrors(v: ProposalForm): ProposalErrors {
         id: row.id,
         errors: {
           type: row.type ? undefined : 'Pick an allowance',
-          amount: parseNumber(row.amount) ? undefined : 'Enter an amount, like 500',
+          amount: allowanceError(row, catalog),
         },
       })),
     ),
@@ -271,10 +299,12 @@ export function proposalFromForm(v: ProposalForm, inverterModel: string): NewPro
       azimuth: Number(row.azimuth),
       pitch: Number(row.pitch),
       qty: Number(row.qty),
+      losses: row.losses,
     })),
     batteries: quantities(v.batteries),
     adders: quantities(v.adders),
     mainService: quantities(v.mainService),
+    mainServicePanel: v.mainServicePanel,
     commissionPerWatt: amount('perWatt'),
     commissionLumpSum: amount('lumpSum'),
     allowances: v.allowances.map((row) => ({ type: row.type, amount: parseNumber(row.amount) ?? 0 })),
@@ -283,6 +313,7 @@ export function proposalFromForm(v: ProposalForm, inverterModel: string): NewPro
     dealerDiscount: amount('dealerDiscount'),
     rebateCode: v.rebateCode || null,
     show: v.show,
+    extendedBatteries: Object.keys(v.batteries).filter((id) => v.extendedBatteries.includes(id)),
     roofWarranty: v.roofWarranty,
     workmanshipWarranty: v.workmanshipWarranty,
     note: v.note.trim(),

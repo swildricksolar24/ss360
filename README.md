@@ -17,15 +17,16 @@ Then open http://localhost:5173. Any email and password sign you in.
 
 ## Scripts
 
-| Script                 | What it does                                                                |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `npm run dev`          | Start the app with the fake API                                             |
-| `npm run check`        | Format check, lint, typecheck, unit tests and build (run before committing) |
-| `npm test`             | Unit and component tests (Vitest)                                           |
-| `npm run test:stories` | Render every Storybook story in headless Chromium                           |
-| `npm run e2e`          | Playwright click-through tests (starts the app itself)                      |
-| `npm run storybook`    | Component workshop at http://localhost:6006                                 |
-| `npm run build`        | Production build into `dist/`                                               |
+| Script                 | What it does                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------- |
+| `npm run dev`          | Start the app with the fake API                                                       |
+| `npm run check:quick`  | Format check, lint, typecheck and the unit tests of what changed (run before pushing) |
+| `npm run check`        | Format check, lint, typecheck, all unit tests and build                               |
+| `npm test`             | Unit and component tests (Vitest)                                                     |
+| `npm run test:stories` | Render every Storybook story in headless Chromium                                     |
+| `npm run e2e`          | Playwright click-through tests (starts the app itself)                                |
+| `npm run storybook`    | Component workshop at http://localhost:6006                                           |
+| `npm run build`        | Production build into `dist/`                                                         |
 
 The first time you run `npm run e2e` or `npm run test:stories`, install the test browser:
 

@@ -29,6 +29,8 @@ export function SavedProposalPage() {
       record={{
         proposalNumber,
         content: <Load key={proposalNumber} Page={Read} />,
+        // A proposal has a card of its own at the top, which also says whose it is.
+        card: <></>,
       }}
     />
   )
@@ -79,6 +81,7 @@ function Read({ account, site, saved }: Loaded) {
                 isDrm: role === 'DRM',
               }
         }
+        planChoices={setup.data?.system.choices.plans}
         // Usually here by the time it's needed. If it failed, asking for it tries again.
         loadSetup={async () => setup.data ?? (await setup.refetch({ throwOnError: true })).data!}
       />
@@ -88,7 +91,7 @@ function Read({ account, site, saved }: Loaded) {
 }
 
 function Edit({ account, site, saved }: Loaded) {
-  const { saveContent } = useProposalActions(saved.proposal.proposalNumber)
+  const { saveContent, generatePlans } = useProposalActions(saved.proposal.proposalNumber)
   const page = proposalPath(saved.proposal)
   const setup = useProposalSetup(account.accountNumber, site.siteNumber)
   // Accepted and canceled proposals can't change.
@@ -103,6 +106,7 @@ function Edit({ account, site, saved }: Loaded) {
           editing={saved}
           backTo={page}
           onSave={async (content) => (await saveContent(content)).proposal}
+          onGenerate={generatePlans}
         />
       )}
     </QueryState>

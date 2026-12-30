@@ -9,7 +9,9 @@ import { server } from '../../mocks/node'
 import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
 import { startingForm, type ArrayRow } from './newProposal'
+import { maxBackfeed, powerOutput } from './backfeed'
 import { inverterFor, proposalTotals, recommendedPanels } from './proposalTotals'
+import { changedLosses, standardLosses, totalLoss } from './systemLoss'
 
 /** Marlow Finch's third site, a new lead without proposals. */
 const siteNumber = '130-0030-03'
@@ -23,6 +25,8 @@ const figure = (label: string) =>
 async function open() {
   const view = renderRoute(form)
   await screen.findByRole('heading', { level: 1, name: 'Add Proposal' })
+  // The tests' window is narrow, so the build panel starts folded.
+  await userEvent.click(button('Expand Your Build'))
   return view
 }
 async function fill(field: HTMLElement, value: string) {
@@ -54,17 +58,30 @@ describe('Add Proposal', () => {
   it('opens from the account page for the site on screen, with the dealer’s defaults', async () => {
     const { router } = renderRoute(`/accounts/C1000130/details?site=${siteNumber}`)
     // The account's card has one, and so do the site's Proposals.
-    const [inCard, inProposals] = await screen.findAllByRole('link', { name: 'Add Proposal' })
-    expect(inProposals).toHaveAttribute('href', inCard.getAttribute('href'))
+    const [inCard, inProposals] = await screen.findAllByRole('button', { name: 'Add Proposal' })
+    await userEvent.click(inProposals)
+    const window_ = await screen.findByRole('dialog', { name: 'Add Proposal' })
+    expect(window_).toHaveTextContent('You can change this until you generate plans.')
+    expect(
+      within(window_)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label') ?? b.textContent),
+    ).toHaveLength(4)
+    await userEvent.click(within(window_).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(window_).not.toBeInTheDocument())
     await userEvent.click(inCard)
+    await userEvent.click(await screen.findByRole('button', { name: 'Solar' }))
     await screen.findByRole('heading', { level: 1, name: 'Add Proposal' })
-    expect(router.state.location.search).toBe(`?site=${siteNumber}`)
+    expect(router.state.location.search).toBe(`?site=${siteNumber}&type=solar`)
     const defaults = systemSettings.own.residential
     expect(list(/^Panel Manufacturer/)).toHaveTextContent(defaults.panelMaker)
     expect(list(/^Panel Model/)).toHaveTextContent(defaults.panelModel)
     expect(screen.getByRole('checkbox', { name: 'Payment' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: 'Cash Flow' })).not.toBeChecked()
     expect(screen.getByText('Consumption monitor (sample)')).toBeInTheDocument()
+    // And in the build beside the form.
+    await userEvent.click(button('Expand Your Build'))
+    expect(screen.getAllByText('Consumption monitor (sample)')).toHaveLength(2)
   })
 
   it('works out the totals as the form is filled in', async () => {
@@ -86,7 +103,9 @@ describe('Add Proposal', () => {
   it('says what is missing and goes to the first problem', async () => {
     const saved = watchSaves()
     await open()
-    await userEvent.click(screen.getByRole('radio', { name: /^Service/ }))
+    await userEvent.click(button('Change Type'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Service' }))
+    await screen.findByRole('radio', { name: /^Existing/ })
     await userEvent.click(button('Add Array'))
     await userEvent.click(button('Show Commission'))
     await fill(box(/^Commission Lump Sum/), 'lots')
@@ -136,7 +155,7 @@ describe('Add Proposal', () => {
       await screen.findByText(`Proposal ${siteNumber}-01 saved.`, undefined, { timeout: 5000 }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(`/accounts/C1000130/proposals/${siteNumber}-01`)
-    expect(await screen.findByRole('heading', { level: 2, name: 'Roof and garage' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Roof and garage' })).toBeInTheDocument()
     await act(() => router.navigate(`/accounts/C1000130/proposals?site=${siteNumber}`))
     expect(
       await within(await screen.findByRole('table', { name: 'Proposals' })).findByRole('link', {
@@ -158,6 +177,126 @@ describe('Add Proposal', () => {
         note: 'Call before noon',
       }),
     ])
+  })
+
+  it('shows every section from the start, also the ones that come later', async () => {
+    await open()
+    const menu = within(screen.getByRole('navigation', { name: 'Proposal' }))
+    for (const name of [/^Plans/, 'Documents', 'Order Checklist'])
+      expect(menu.getByRole('link', { name })).toBeInTheDocument()
+    for (const name of ['Plans', 'Documents and order', 'Order Checklist'])
+      expect(screen.getByRole('region', { name })).toBeInTheDocument()
+  })
+
+  it("saves an array's system loss with the proposal, not on its own", async () => {
+    const saved = watchSaves()
+    await open()
+    await addArray('20')
+    await userEvent.click(button('System Loss for Array 1'))
+    const loss = within(await screen.findByRole('dialog', { name: 'Calculate System Loss' }))
+    await fill(loss.getByRole('textbox', { name: /^Snow/ }), '10')
+    await userEvent.click(loss.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    // Only the window was saved, not the form behind it.
+    expect(saved).toHaveLength(0)
+    expect(screen.getByText('22.67%')).toBeInTheDocument()
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].arrays[0].losses).toMatchObject({ snow: 10 })
+  })
+
+  it('warns when the main panel is too small, until a tap is added', async () => {
+    await open()
+    await addArray('40')
+    expect(screen.getByText('Over the Limit')).toBeInTheDocument()
+    await userEvent.click(button('Add or Change: Main Service'))
+    const work = within(await screen.findByRole('dialog', { name: 'Main Service' }))
+    await userEvent.click(work.getByRole('checkbox', { name: /tap connection/ }))
+    await userEvent.click(work.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Fits')).toBeInTheDocument()
+  })
+
+  it('lists the catalog by group or from A to Z, with info on each item', async () => {
+    await open()
+    await userEvent.click(button('Add or Change: Adders'))
+    const adders = within(await screen.findByRole('dialog', { name: 'Adders' }))
+    expect(adders.getByRole('heading', { name: 'Roof' })).toBeInTheDocument()
+    await userEvent.click(adders.getByRole('button', { name: 'About Critter guard (sample)' }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/keeps birds/)
+    await userEvent.click(adders.getByRole('button', { name: 'Show All Info' }))
+    expect(adders.getByText(/keeps birds/)).toBeInTheDocument()
+    await userEvent.click(adders.getByRole('button', { name: 'A to Z' }))
+    expect(adders.queryByRole('heading', { name: 'Roof' })).not.toBeInTheDocument()
+    expect(adders.getAllByRole('checkbox')[0]).toHaveAccessibleName('Battery shade (sample)')
+    // What was picked stays picked.
+    expect(adders.getByText('1 selected')).toBeInTheDocument()
+  })
+
+  it('saves the warranty picked for a battery', async () => {
+    const saved = watchSaves()
+    await open()
+    await userEvent.click(button('Add or Change: Battery'))
+    const batteries = within(await screen.findByRole('dialog', { name: 'Battery' }))
+    await userEvent.click(batteries.getByRole('checkbox', { name: /10 kWh/ }))
+    await userEvent.click(batteries.getByRole('checkbox', { name: /expansion/ }))
+    await userEvent.click(batteries.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await pick(/^Battery: Home battery, 10 kWh/, 'Extended Parts & Labor')
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0].extendedBatteries).toEqual(['b3'])
+  })
+
+  it('keeps an allowance under its limit', async () => {
+    const saved = watchSaves()
+    await open()
+    await userEvent.click(button('Add Allowance'))
+    await pick(/^Allowance/, 'Roofing')
+    expect(screen.getByText('Up to $15,000.00')).toBeInTheDocument()
+    await fill(box(/^Amount/), '15,001')
+    await userEvent.click(button('Save Proposal'))
+    expect(await screen.findByText('The most is $15,000.00')).toBeInTheDocument()
+    expect(saved).toHaveLength(0)
+    await fill(box(/^Amount/), '15,000')
+    expect(screen.queryByText('The most is $15,000.00')).not.toBeInTheDocument()
+  })
+
+  it('starts with the type picked in the window', async () => {
+    renderRoute(`${form}&type=service`)
+    await screen.findByRole('heading', { level: 1, name: 'Add Proposal' })
+    expect(screen.getByRole('radio', { name: /^Existing/ })).toBeInTheDocument()
+  })
+
+  it('has its own menu, which goes back to the account', async () => {
+    const { router } = await open()
+    const menu = within(screen.getByRole('navigation', { name: 'Proposal' }))
+    expect(menu.getByRole('link', { name: 'Adders (1)' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument()
+    await userEvent.click(menu.getByRole('link', { name: 'Back to Account' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/accounts/C1000130/proposals'))
+  })
+
+  it('saves and generates the plans in one go from the build panel', async () => {
+    const saved = watchSaves()
+    const { router } = await open()
+    await addArray('20')
+    await userEvent.click(button('Generate Plans'))
+    expect(await screen.findByRole('table', { name: 'Plans' }, { timeout: 5000 })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`/accounts/C1000130/proposals/${siteNumber}-01`)
+    expect(saved).toHaveLength(1)
+  })
+
+  it('keeps the saved proposal, and says so, when its plans fail', async () => {
+    server.use(http.post('/api/proposals/:number/plans', () => new HttpResponse(null, { status: 500 })))
+    const { router } = await open()
+    await addArray('20')
+    await userEvent.click(button('Generate Plans'))
+    expect(
+      await screen.findByText(/Proposal saved, but its plans couldn't be generated/, undefined, {
+        timeout: 5000,
+      }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(`/accounts/C1000130/proposals/${siteNumber}-01`)
   })
 
   it('stays open when saving fails, and asks before leaving', async () => {
@@ -205,6 +344,21 @@ describe('proposal totals', () => {
     expect(totals.commission).toBeCloseTo(4200)
     expect(proposalTotals(north, catalog).kwh).toBeLessThan(totals.kwh)
     expect(proposalTotals({ ...base, arrays: [] }, catalog).basePpw).toBeNull()
+  })
+
+  it('takes the system loss off the production', () => {
+    expect(totalLoss()).toBeCloseTo(14.08, 2)
+    const shaded = { ...row, losses: { ...standardLosses, shading: 51.5 } }
+    expect(proposalTotals({ ...base, arrays: [shaded] }, catalog).kwh).toBe(6765)
+    expect(changedLosses({ ...standardLosses })).toBeUndefined()
+  })
+
+  it('works out the breaker and what the main panel can take', () => {
+    expect(powerOutput(11.5)).toBe(60)
+    expect(powerOutput(null)).toBeNull()
+    const panel = { serviceRating: 200, mainBreaker: 200, busbarRating: 200 }
+    expect(maxBackfeed(panel, [])).toBe(40)
+    expect(maxBackfeed(panel, [{}, { maxBackfeed: 200 }])).toBe(200)
   })
 
   it('suggests panels and an inverter', () => {

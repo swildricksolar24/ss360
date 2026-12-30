@@ -11,7 +11,6 @@ import { CountBadge } from '../../components/data'
 import { navIconButtonSx, navItemSx } from '../../layout/navItemSx'
 import { sectionShortcut } from '../../layout/useMenuFocus'
 import { layout, motion, radius, size, textStyle } from '../../theme'
-import type { AccountMenuSection } from './accountTabs'
 import { fillText } from './detailSections'
 import { FillIcon } from './FillIcon'
 import { goToSection, useSectionOnScreen } from './useSectionOnScreen'
@@ -31,6 +30,12 @@ export interface AccountMenuProps {
   site?: AccountSiteSwitch
   /** The account's single page is on screen: items scroll to their part of it and light up as it's read. */
   onePage?: boolean
+  /** Whose menu it is. A proposal has one of its own, in place of its account's. */
+  name?: 'Account' | 'Proposal'
+  /** Its parts, each under a heading. */
+  sections?: readonly { id: string; heading: string }[]
+  /** Where the arrow beside the heading goes. */
+  back?: { to: string; label: string }
   /** The column's heading, e.g. the account number. */
   title?: string
   /** The column is folded to its icons. */
@@ -48,7 +53,16 @@ const nameOf = ({ label, count, warning, fill, fillNote }: AccountMenuItem) =>
     .filter(Boolean)
     .join(', ')
 
-const sections: { id: AccountMenuSection; heading: string }[] = [
+/** For the items that are buttons, so they look like the links. */
+const buttonReset = {
+  appearance: 'none',
+  border: 0,
+  bgcolor: 'transparent',
+  textAlign: 'left',
+  cursor: 'pointer',
+} as const
+
+const accountSections = [
   { id: 'site', heading: 'Site' },
   { id: 'account', heading: 'Account' },
 ]
@@ -64,6 +78,9 @@ const sections: { id: AccountMenuSection; heading: string }[] = [
 export function AccountMenu({
   items,
   form,
+  name = 'Account',
+  sections = accountSections,
+  back = { to: '/accounts', label: 'Back to Accounts' },
   title,
   site,
   onePage = false,
@@ -81,7 +98,7 @@ export function AccountMenu({
   }, [currentId, form])
 
   const icons = form === 'icons' || collapsed
-  const toggleLabel = collapsed ? 'Expand account menu' : 'Minimize account menu'
+  const toggleLabel = `${collapsed ? 'Expand' : 'Minimize'} ${name.toLowerCase()} menu`
 
   const link = (item: AccountMenuItem) => {
     const { id, label, icon: Icon, to, anchor, count, warning, fill } = item
@@ -104,7 +121,9 @@ export function AccountMenu({
             pick(anchor)
           },
         }
-      : { component: RouterLink, to }
+      : item.onSelect
+        ? { component: 'button', type: 'button', onClick: item.onSelect }
+        : { component: RouterLink, to }
     return (
       <Tooltip key={id} title={icons ? `${label}${warning ? `, ${warning}` : ''}` : ''} placement="right">
         <Box
@@ -116,6 +135,7 @@ export function AccountMenu({
           sx={{
             ...navItemSx,
             minHeight: size.control,
+            ...(!inPage && item.onSelect && buttonReset),
             ...(icons ? { justifyContent: 'center', position: 'relative' } : { gap: 1, px: 1 }),
           }}
         >
@@ -143,7 +163,9 @@ export function AccountMenu({
     )
   }
 
-  const list = sections.map(({ id, heading }, i) => (
+  // A new proposal has no plans or order yet, so not their heading either.
+  const filled = sections.filter(({ id }) => (id === 'site' && site) || items.some((i) => i.section === id))
+  const list = filled.map(({ id, heading }, i) => (
     <Box
       key={id}
       role="group"
@@ -182,7 +204,7 @@ export function AccountMenu({
     return (
       <Box
         component="nav"
-        aria-label="Account"
+        aria-label={name}
         sx={{
           display: 'flex',
           flexDirection: 'column',
@@ -203,7 +225,7 @@ export function AccountMenu({
   return (
     <Box
       component="nav"
-      aria-label="Account"
+      aria-label={name}
       sx={{
         width: collapsed ? layout.sideNavCollapsedWidth : layout.accountMenuWidth,
         height: '100%',
@@ -241,15 +263,10 @@ export function AccountMenu({
       >
         {/* Back to the list of accounts. Folded, it also names the account. */}
         <Tooltip
-          title={collapsed && title ? `Back to Accounts (Account ${title})` : 'Back to Accounts'}
+          title={collapsed && title ? `${back.label} (${name} ${title})` : back.label}
           placement="right"
         >
-          <IconButton
-            component={RouterLink}
-            to="/accounts"
-            aria-label="Back to Accounts"
-            sx={navIconButtonSx}
-          >
+          <IconButton component={RouterLink} to={back.to} aria-label={back.label} sx={navIconButtonSx}>
             <ArrowBack fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -259,7 +276,7 @@ export function AccountMenu({
               component="span"
               sx={{ ...textStyle.menuHeading, display: 'block', color: 'text.secondary' }}
             >
-              Account
+              {name}
             </Typography>
             {title && (
               <Typography component="span" sx={{ ...textStyle.label, display: 'block' }} noWrap>

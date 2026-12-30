@@ -362,8 +362,11 @@ test('a dealer can add a site to an account', async ({ page }) => {
     .getByRole('navigation', { name: 'Account' })
     .getByRole('button', { name: /^Site: / })
     .click()
-  // The four sites (the one on screen and the three opened last), See All Sites and Add Site.
-  await expect(page.getByRole('menu', { name: 'Sites' }).getByRole('menuitem')).toHaveCount(6)
+  // The four sites (the one on screen and the three opened last), See All Sites, Add Site and Delete Site.
+  const menu = page.getByRole('menu', { name: 'Sites' })
+  await expect(menu.getByRole('menuitem')).toHaveCount(7)
+  await expect(menu.getByRole('menuitem', { name: 'See All Sites (4)' })).toBeVisible()
+  await expect(menu.getByRole('menuitem', { name: 'Delete Site' })).toBeVisible()
 })
 
 test("a dealer edits a site's details right on the account page", async ({ page }) => {
@@ -498,8 +501,9 @@ test('a dealer can add a proposal', async ({ page }) => {
   // The account card's button; the Proposals table has one too.
   await page
     .getByRole('group', { name: 'Add to the account' })
-    .getByRole('link', { name: 'Add Proposal' })
+    .getByRole('button', { name: 'Add Proposal' })
     .click()
+  await page.getByRole('dialog', { name: 'Add Proposal' }).getByRole('button', { name: 'Solar' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Add Proposal' })).toBeInViewport()
   await page.getByRole('button', { name: 'Add Array' }).click()
   await page.getByRole('textbox', { name: /^Qty/ }).fill('20')
@@ -515,9 +519,9 @@ test('a dealer can add a proposal', async ({ page }) => {
   await page.getByRole('button', { name: 'Save proposal' }).click()
   await expect(page).toHaveURL(/\/accounts\/C1000130\/proposals\/130-0030-03-01$/)
   await expect(page.getByText('Proposal 130-0030-03-01 saved.')).toBeVisible()
-  await expect(page.getByRole('heading', { level: 2, name: '20 panel system' })).toBeInViewport()
+  await expect(page.getByRole('heading', { level: 1, name: '20 panel system' })).toBeInViewport()
 
-  // Inside the account: plans, then the customer's pick.
+  // Then its plans, then the customer's pick.
   await page
     .getByRole('region', { name: 'Next step' })
     .getByRole('button', { name: 'Generate Plans' })
@@ -528,13 +532,16 @@ test('a dealer can add a proposal', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
 })
 
-test('a proposal opens inside its account, with Proposals selected', async ({ page }) => {
+test('a proposal opens with its own menu and build panel', async ({ page }) => {
   await page.goto('/dashboard')
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Proposals' }).click()
   await page.getByRole('table').getByRole('link').first().click()
   await expect(page).toHaveURL(/\/accounts\/C\d+\/proposals\/[\d-]+$/)
-  const menu = page.getByRole('navigation', { name: 'Account' })
-  await expect(menu.getByRole('link', { name: /^Proposals/ })).toHaveAttribute('aria-current', 'page')
+  await expect(page.getByRole('navigation', { name: 'Account' })).toHaveCount(0)
+  await page.getByRole('navigation', { name: 'Proposal' }).getByRole('link', { name: 'Notes' }).click()
+  await expect(page.getByRole('region', { name: 'Notes' })).toBeInViewport()
+  // The build stays in view while the page scrolls.
+  await expect(page.getByRole('complementary', { name: 'Your Build' })).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('region', { name: 'Next step' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { level: 1, name: 'Proposals' })).toBeVisible()
@@ -561,7 +568,7 @@ test('an order still to submit opens inside its account, with Orders selected', 
 test('a dealer can finish the checklist and submit an order', async ({ page }) => {
   await page.goto('/accounts/C1000130/proposals?site=130-0030-02')
   await page.getByRole('table', { name: 'Proposals' }).getByRole('link', { name: '130-0030-02-01' }).click()
-  await expect(page.getByRole('heading', { level: 2, name: '18 panel system' })).toBeInViewport()
+  await expect(page.getByRole('heading', { level: 1, name: '18 panel system' })).toBeInViewport()
   // The footer stays in sight, from the top of the page to the checklist.
   const footer = page.getByRole('group', { name: 'Proposal actions' })
   const submit = footer.getByRole('button', { name: 'Submit Order' })

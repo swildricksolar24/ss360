@@ -78,6 +78,20 @@ export function useSavedProposal(proposalNumber: string) {
   })
 }
 
+/** Generates the plans of a proposal that was just saved, before its page opens. */
+export function useGeneratePlans() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (proposalNumber: string) =>
+      apiCreate<SavedProposal>(`/proposals/${proposalNumber}/plans`, {}),
+    onSuccess: (saved, proposalNumber) => {
+      queryClient.setQueryData(savedKey(proposalNumber), saved)
+      void queryClient.invalidateQueries({ queryKey: ['proposals'], exact: true })
+      for (const key of ['accounts', 'dashboard']) void queryClient.invalidateQueries({ queryKey: [key] })
+    },
+  })
+}
+
 /** What can be done to a saved proposal. Each one finishes once the page shows the change. */
 export function useProposalActions(proposalNumber: string) {
   const queryClient = useQueryClient()

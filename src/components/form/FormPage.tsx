@@ -16,6 +16,8 @@ export interface FormPageProps {
   children: ReactNode
   /** Usually <FormActions>. It sticks to the bottom of the screen while the form scrolls. */
   actions: ReactNode
+  /** Takes the page's whole width, for a page whose other cards do. */
+  fullWidth?: boolean
   /** Called on submit. The browser's own validation is off; check fields in here. Then the first error gets focus. */
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void
 }
@@ -31,6 +33,7 @@ export function FormPage({
   description,
   children,
   actions,
+  fullWidth = false,
   onSubmit,
 }: FormPageProps) {
   const titleId = useId()
@@ -51,7 +54,7 @@ export function FormPage({
       <Box
         sx={{
           width: '100%',
-          maxWidth: 'lg',
+          maxWidth: fullWidth ? undefined : 'lg',
           mx: 'auto',
           display: 'flex',
           flexDirection: 'column',
@@ -59,23 +62,25 @@ export function FormPage({
           pb: { xs: 2, sm: 3 },
         }}
       >
-        <Box component="header">
-          {overline && (
-            <Typography variant="overline" component="p" color="textSecondary">
-              {overline}
-            </Typography>
-          )}
-          {showTitle && (
-            <Typography id={titleId} variant="h1" component="h1">
-              {title}
-            </Typography>
-          )}
-          {description && (
-            <Typography variant="body1" color="textSecondary">
-              {description}
-            </Typography>
-          )}
-        </Box>
+        {(overline || showTitle || description) && (
+          <Box component="header">
+            {overline && (
+              <Typography variant="overline" component="p" color="textSecondary">
+                {overline}
+              </Typography>
+            )}
+            {showTitle && (
+              <Typography id={titleId} variant="h1" component="h1">
+                {title}
+              </Typography>
+            )}
+            {description && (
+              <Typography variant="body1" color="textSecondary">
+                {description}
+              </Typography>
+            )}
+          </Box>
+        )}
         {children}
       </Box>
       {actions}

@@ -1,0 +1,46 @@
+import Box from '@mui/material/Box'
+import Typography from '@mui/material/Typography'
+import type { ReactNode } from 'react'
+import { FormSection } from '../../components/form'
+import { AccountSection } from '../accounts/AccountSection'
+import { proposalAnchor, type ProposalSectionId } from './proposalMenu'
+
+export interface ProposalSectionProps {
+  title: string
+  description?: ReactNode
+  /** Its place in the proposal's menu. */
+  part?: ProposalSectionId
+  /** 3 in a window, where it's an ordinary form card. */
+  headingLevel?: 2 | 3
+  action?: ReactNode
+  children: ReactNode
+}
+
+/** One part of a proposal's page, like the account page's: its heading, then a card outlined in green. */
+export function ProposalSection({
+  title,
+  description,
+  part,
+  headingLevel = 2,
+  action,
+  children,
+}: ProposalSectionProps) {
+  if (headingLevel === 3)
+    return (
+      <FormSection title={title} description={description} headingLevel={3} action={action}>
+        {children}
+      </FormSection>
+    )
+  return (
+    <AccountSection titleOutside title={title} id={part && proposalAnchor(part)} action={action}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, minWidth: 0 }}>
+        {description && (
+          <Typography variant="body2" color="textSecondary">
+            {description}
+          </Typography>
+        )}
+        {children}
+      </Box>
+    </AccountSection>
+  )
+}

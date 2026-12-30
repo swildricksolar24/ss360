@@ -14,13 +14,7 @@ import { accountPath } from '../../lib/paths'
 import type { Role } from '../auth/sampleAccounts'
 import { useRole } from '../auth/signedInUser'
 import { recordSite, siteDetail, siteNeedsYou, siteOnScreen } from './accountSites'
-import {
-  accountTableTabs,
-  tabFor,
-  tableAnchor,
-  type AccountMenuSection,
-  type AccountTab,
-} from './accountTabs'
+import { accountTableTabs, tabFor, tableAnchor, type AccountTab } from './accountTabs'
 import {
   detailSectionAnchor,
   detailSections,
@@ -42,8 +36,8 @@ export interface AccountMenuItem {
   id: string
   label: string
   icon: SvgIconComponent
-  /** Site: about the site on screen. Account: the whole account's. */
-  section: AccountMenuSection
+  /** Which part of the menu it's in. Site: about the site on screen. Account: the whole account's. */
+  section: string
   /** Where it goes from another page: the single page at this part, or List. */
   to: string
   /** Its part of the single page, which the menu scrolls to there. List has none: it is a page. */
@@ -61,6 +55,8 @@ export interface AccountMenuItem {
   warning?: string
   /** The page it opens is the one on screen (List, Activity Log, or a proposal or order). */
   current: boolean
+  /** Does something on the page instead of going anywhere. */
+  onSelect?: () => void
   /** A line after it, setting it apart from the items below. */
   dividerAfter?: boolean
 }
@@ -200,20 +196,18 @@ export function accountSiteSwitch(
 }
 
 /**
- * The menu for the account in the address, on its own pages and its proposals' and orders'. Undefined
- * on every other page, the proposal form included, and for an account that can't be loaded. Asks for
+ * The menu for the account in the address, on its own pages and its orders'. Undefined on every other
+ * page, a proposal's included (it has its own, useProposalMenu), and for an account that can't be loaded. Asks for
  * the same data as the page, so it's only loaded once.
  */
 export function useAccountMenu(): AccountMenuData | undefined {
   const page = useMatch('/accounts/:accountNumber/:tab')
   const order = useMatch('/accounts/:accountNumber/orders/:proposalNumber/*')
-  const opened = useMatch('/accounts/:accountNumber/proposals/:proposalNumber')
-  const proposal = opened?.params.proposalNumber === 'new' ? null : opened
-  const record = order ?? proposal
+  const record = order
   const [params] = useSearchParams()
   const role = useRole()
   const accountNumber = (record ?? page)?.params.accountNumber ?? ''
-  const tab = order ? 'orders' : proposal ? 'proposals' : tabFor(page?.params.tab)
+  const tab = order ? 'orders' : tabFor(page?.params.tab)
   const { data, isError } = useAccount(accountNumber)
   const site = record ? data && recordSite(data, record.params.proposalNumber ?? '') : params.get('site')
   const shownSite = data?.sites.find((s) => s.siteNumber === siteOnScreen(data, site))

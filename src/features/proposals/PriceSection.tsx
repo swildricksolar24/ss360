@@ -6,11 +6,20 @@ import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
 import type { ProposalCatalog } from '../../api/types'
-import { FieldGrid, FormSection, SelectField, TextField } from '../../components/form'
+import { FieldGrid, SelectField, TextField } from '../../components/form'
+import { ListRow, RowList } from '../../components/data'
 import { formatCurrency } from '../../lib/format'
 import { parseNumber } from '../../lib/parseNumber'
-import { nextId, type AllowanceRow, type Amount, type ProposalErrors, type ProposalForm } from './newProposal'
+import {
+  allowanceMax,
+  nextId,
+  type AllowanceRow,
+  type Amount,
+  type ProposalErrors,
+  type ProposalForm,
+} from './newProposal'
 import type { ProposalTotals } from './proposalTotals'
+import { ProposalSection } from './ProposalSection'
 
 export type PriceGroup = 'commission' | 'allowances' | 'payment'
 
@@ -58,11 +67,19 @@ export function PriceSection(props: PriceSectionProps) {
     const typed = parseNumber(form[field])
     return amount(field, label, typed && watts ? `${formatCurrency(typed / watts)} per watt` : undefined)
   }
+  const upTo = (type: string) => {
+    const max = allowanceMax(type, catalog)
+    return max === undefined ? undefined : `Up to ${formatCurrency(max)}`
+  }
   const setAllowance = (id: number, update: Partial<AllowanceRow>) =>
     onChange({ allowances: allowances.map((a) => (a.id === id ? { ...a, ...update } : a)) })
 
   return (
-    <FormSection title={props.only ? onlyTitles[props.only] : 'Price'} headingLevel={props.only ? 3 : 2}>
+    <ProposalSection
+      part="price"
+      title={props.only ? onlyTitles[props.only] : 'Price'}
+      headingLevel={props.only ? 3 : 2}
+    >
       {has('commission') && (
         <Group title={props.only ? undefined : 'Commission'}>
           {commissionShown ? (
@@ -113,7 +130,7 @@ export function PriceSection(props: PriceSectionProps) {
                   <SelectField
                     label="Allowance"
                     required
-                    options={catalog.allowances.map((a) => ({ value: a, label: a }))}
+                    options={catalog.allowances.map(({ type }) => ({ value: type, label: type }))}
                     value={row.type}
                     onChange={(type) => setAllowance(row.id, { type })}
                     error={errors.allowances?.[row.id]?.type}
@@ -124,6 +141,7 @@ export function PriceSection(props: PriceSectionProps) {
                     value={row.amount}
                     onChange={(event) => setAllowance(row.id, { amount: event.target.value })}
                     error={errors.allowances?.[row.id]?.amount}
+                    helperText={upTo(row.type)}
                     slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 12 } }}
                   />
                 </FieldGrid>
@@ -182,7 +200,22 @@ export function PriceSection(props: PriceSectionProps) {
           </Button>
         </Group>
       )}
-    </FormSection>
+
+      {!props.only && (
+        <Group title="Extra">
+          <RowList label="Extra">
+            {catalog.fees.map((fee) => (
+              <ListRow
+                key={fee.name}
+                compact
+                detail={fee.name}
+                end={props.hideCosts ? '*****' : formatCurrency(fee.amount)}
+              />
+            ))}
+          </RowList>
+        </Group>
+      )}
+    </ProposalSection>
   )
 }
 

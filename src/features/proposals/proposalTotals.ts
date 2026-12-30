@@ -1,6 +1,7 @@
 import type { ProposalCatalog } from '../../api/types'
 import { parseNumber } from '../../lib/parseNumber'
 import { itemLists, pickedItems, type ArrayRow, type ProposalForm } from './newProposal'
+import { lossFactor } from './systemLoss'
 
 // The prototype's own estimates, so the numbers move as the form is filled in. When the real API is
 // connected, use the portal's figures: it works them out with rules this doesn't know.
@@ -19,7 +20,9 @@ export function arrayTotals(row: ArrayRow, panelModel: string, catalog: Proposal
   return {
     qty,
     kw,
-    kwh: Math.round(kw * catalog.kwhPerKw * sunShare(typed(row.azimuth), typed(row.pitch))),
+    kwh: Math.round(
+      kw * catalog.kwhPerKw * sunShare(typed(row.azimuth), typed(row.pitch)) * lossFactor(row.losses),
+    ),
     cost: qty * (catalog.assemblyPrice[row.assembly] ?? 0),
   }
 }
@@ -57,6 +60,10 @@ export function recommendedPanels(
   const each = ((catalog.panelWatts[form.panelModel] ?? 0) / 1000) * catalog.kwhPerKw
   return each && usageKwh ? Math.ceil((usageKwh * offset) / 100 / each) : null
 }
+
+/** How big the inverter is, for its breaker. Small ones on each panel add up to about the panels less 30%. */
+export const inverterSize = (model: string, catalog: ProposalCatalog, kw: number) =>
+  kw ? (catalog.inverterKw[model] ?? kw / 1.3) : null
 
 /** The inverter in use: the one picked, or the smallest that is big enough for the panels. */
 export function inverterFor(form: ProposalForm, models: string[], catalog: ProposalCatalog, kw: number) {

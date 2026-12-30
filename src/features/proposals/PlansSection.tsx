@@ -10,11 +10,12 @@ import TableHead from '@mui/material/TableHead'
 import TableRow from '@mui/material/TableRow'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
-import type { ProposalPlan } from '../../api/types'
+import type { PlanChoice, ProposalPlan, SystemChoices } from '../../api/types'
 import { ActionsMenu, ListRow, RowList, StatusChip } from '../../components/data'
-import { FormSection } from '../../components/form'
+import { SelectField } from '../../components/form'
 import { formatCurrency, formatNumber } from '../../lib/format'
-import { layout, radius, textStyle } from '../../theme'
+import { layout, radius, size, textStyle } from '../../theme'
+import { ProposalSection } from './ProposalSection'
 
 type Row = [label: string, value: (plan: ProposalPlan) => string]
 const percent = (n: number | null) => (n === null ? '--' : `${n}%`)
@@ -79,6 +80,61 @@ const outlinedColumns = {
   },
 } as const
 
+const toOptions = (names: string[]) => names.map((name) => ({ value: name, label: name }))
+const withCurrent = (names: string[], current: string) =>
+  names.includes(current) ? names : [current, ...names]
+
+/** The lender and its plan, right in the plan's column. Another lender starts on its first plan. */
+function PlanPicker(props: {
+  plan: ProposalPlan
+  choices: SystemChoices['plans']
+  disabled: boolean
+  onPick: (choice: PlanChoice) => void
+}) {
+  const { plan, choices, disabled, onPick } = props
+  const { company, name } = plan
+  return (
+    <Box
+      role="group"
+      aria-label={`Company and plan for Plan ${plan.letter}`}
+      sx={{
+        width: '100%',
+        maxWidth: layout.planPickerWidth,
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 1fr)',
+        gap: 1,
+        // The columns are narrow, so a long name wraps instead of being cut off.
+        '& .MuiInputBase-root': { height: 'auto', minHeight: size.input },
+        '& .MuiSelect-select.MuiInputBase-input': {
+          typography: 'body2',
+          whiteSpace: 'normal',
+          height: 'auto',
+          pl: 1,
+          pr: 3.5,
+          py: 1,
+        },
+        '& .MuiSelect-icon': { right: 4 },
+      }}
+    >
+      <SelectField
+        label="Company"
+        // One that is no longer on offer stays until another is picked.
+        options={toOptions(withCurrent(Object.keys(choices), company))}
+        value={company}
+        onChange={(next) => onPick({ company: next, name: choices[next][0] })}
+        disabled={disabled}
+      />
+      <SelectField
+        label="Plan"
+        options={toOptions(withCurrent(choices[company] ?? [], name))}
+        value={name}
+        onChange={(next) => onPick({ company, name: next })}
+        disabled={disabled}
+      />
+    </Box>
+  )
+}
+
 export interface PlansSectionProps {
   plans: ProposalPlan[]
   /** What can be done with a plan. None once the proposal is closed. */
@@ -90,6 +146,12 @@ export interface PlansSectionProps {
     onAdd: (letter: string) => void
     onRemove: (plan: ProposalPlan) => void
     onGenerate: () => void
+    /** The companies and their plans. Left out until they are loaded. */
+    choices?: SystemChoices['plans']
+    /** Puts another plan in a column, and works out its figures again. */
+    onPick: (letter: string, choice: PlanChoice) => void
+    /** One is being worked out. */
+    busy: boolean
   }
   /** Commission starts hidden, in case the customer is looking on. */
   commissionShown: boolean
@@ -126,12 +188,22 @@ export function PlansSection({
         <Typography variant="h3" component="p" color="textPrimary">
           Plan {plan.letter}
         </Typography>
-        <Typography variant="body2" color="textSecondary">
-          {plan.company}
-          <br />
-          {plan.name}
-        </Typography>
+        {!editing?.choices && (
+          <Typography variant="body2" color="textSecondary">
+            {plan.company}
+            <br />
+            {plan.name}
+          </Typography>
+        )}
       </Box>
+      {editing?.choices && (
+        <PlanPicker
+          plan={plan}
+          choices={editing.choices}
+          disabled={editing.busy}
+          onPick={(choice) => editing.onPick(plan.letter, choice)}
+        />
+      )}
       <StatusChip label={plan.status} tone={plan.status === 'Not Sent' ? 'neutral' : undefined} />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {onView && (
@@ -168,7 +240,7 @@ export function PlansSection({
   )
 
   return (
-    <FormSection
+    <ProposalSection
       title={accepted ? 'Accepted plan' : 'Plans'}
       description={
         accepted
@@ -294,6 +366,6 @@ export function PlansSection({
           {commissionShown ? 'Hide Commission' : 'Show Commission'}
         </Button>
       </Box>
-    </FormSection>
+    </ProposalSection>
   )
 }

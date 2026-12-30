@@ -1,13 +1,14 @@
 import { Navigate, useParams, useSearchParams } from 'react-router'
 import { useAccount } from '../../api/accounts'
-import { useAddProposal, useProposalSetup } from '../../api/proposals'
+import { useAddProposal, useGeneratePlans, useProposalSetup } from '../../api/proposals'
 import type { AccountDetail, Site } from '../../api/types'
 import { QueryState } from '../../components/data'
 import { accountPath } from '../../lib/paths'
 import { siteToOpen } from '../accounts/accountSites'
 import { NewProposalView } from './NewProposalView'
+import { kindNamed } from './proposalKinds'
 
-/** /accounts/:accountNumber/proposals/new?site=:siteNumber. Picks a site the way the account page does. */
+/** /accounts/:accountNumber/proposals/new?site=:siteNumber&type=:type. Picks a site the way the account page does. The type comes from the Add Proposal window; without one it's Solar. */
 export function NewProposalPage() {
   const { accountNumber = '' } = useParams()
   const [params] = useSearchParams()
@@ -28,6 +29,8 @@ export function NewProposalPage() {
 
 function SiteProposal({ account: { account, sites }, site }: { account: AccountDetail; site: Site }) {
   const add = useAddProposal(account.accountNumber, site.siteNumber)
+  const generate = useGeneratePlans()
+  const [params] = useSearchParams()
   return (
     <QueryState query={useProposalSetup(account.accountNumber, site.siteNumber)} label="the proposal form">
       {(setup) => (
@@ -35,12 +38,14 @@ function SiteProposal({ account: { account, sites }, site }: { account: AccountD
           customer={account.name}
           site={site}
           setup={setup}
+          startKind={kindNamed(params.get('type'))?.value}
           backTo={accountPath(
             account.accountNumber,
             'proposals',
             sites.length > 1 ? site.siteNumber : undefined,
           )}
           onSave={add.mutateAsync}
+          onGenerate={generate.mutateAsync}
         />
       )}
     </QueryState>

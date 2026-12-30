@@ -19,7 +19,8 @@ import type {
 } from '../../api/types'
 import { ConfirmDialog, fillPageAttribute, fillPageSx, useNotYetBuilt } from '../../components/data'
 import { visuallyHiddenSx } from '../../components/form/fieldLayout'
-import { accountPath } from '../../lib/paths'
+import { accountPath, newProposalPath } from '../../lib/paths'
+import { ProposalTypeDialog } from '../proposals/ProposalTypeDialog'
 import { DesignRequestDialog } from '../requests/DesignRequestDialog'
 import { SurveyRequestDialog } from '../requests/SurveyRequestDialog'
 import { AddSiteDialog } from '../sites/AddSiteDialog'
@@ -36,7 +37,8 @@ import { AccountRequestsProvider } from './accountRequests'
 import { leadStatusHistory, siteDetail, siteNeedsYou } from './accountSites'
 import { accountTableTabs, tableAnchor, type AccountTab } from './accountTabs'
 import { detailSectionAnchor, detailSections, isDetailSection } from './detailSections'
-import { belowHeader, headerSpaceVar, stickyHeaderAttribute } from './stickyHeader'
+import { belowHeader } from './stickyHeader'
+import { StickyCard } from './StickyCard'
 import { goToSection } from './useSectionOnScreen'
 import { SitePicker } from './SitePicker'
 import { addSiteRequest, deleteSiteRequest } from './SiteSwitch'
@@ -166,27 +168,13 @@ export function AccountView({
   }, [askedToDelete, here, navigate])
   const stopDeleting = () => setDeleting(null)
   const top = useRef<HTMLDivElement>(null)
-  const stickyHeader = useRef<HTMLDivElement>(null)
-  // How much room the card takes while it stays put, for where scrolled-to parts stop.
-  useEffect(() => {
-    const header = stickyHeader.current
-    const root = top.current
-    if (!header || !root || typeof ResizeObserver === 'undefined') return
-    const measure = () => {
-      const stays = getComputedStyle(header).position === 'sticky'
-      if (stays) root.style.setProperty(headerSpaceVar, `${header.offsetHeight}px`)
-      else root.style.removeProperty(headerSpaceVar)
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(header)
-    return () => observer.disconnect()
-  }, [])
   const content = useRef<HTMLDivElement>(null)
 
   // Shown once: reloading the page shouldn't bring the message back.
   useEffect(() => {
-    if (handedOver || askedToAdd) void navigate(location.pathname + location.search, { replace: true })
-  }, [handedOver, askedToAdd, navigate, location.pathname, location.search])
+    if (handedOver || askedToAdd)
+      void navigate(location.pathname + location.search + location.hash, { replace: true })
+  }, [handedOver, askedToAdd, navigate, location.pathname, location.search, location.hash])
 
   // The page starts at the part the address names: a table, a Details card (…#details-utility, or
   // …&edit=utility from before), or the top, breadcrumb and all. The Details cards load on their own and
@@ -253,28 +241,7 @@ export function AccountView({
       })}
     >
       {card ?? (
-        <Box
-          ref={stickyHeader}
-          {...stickyHeaderAttribute}
-          sx={(theme) => ({
-            // On wider screens the card stays at the top, so its buttons and whose account it is are
-            // always in view. The page's color above and below it (as deep as the gaps around it) hides
-            // what scrolls under it. Phones and small tablets have too little room for it to stay.
-            [theme.breakpoints.up('md')]: {
-              position: 'sticky',
-              // Up through the page's top padding, to the very top of the window.
-              top: theme.spacing(-3),
-              zIndex: theme.zIndex.appBar,
-              bgcolor: 'st.page',
-              // The breadcrumb's gap above it, and the page's gap under it.
-              pt: 2,
-              mt: -2,
-              pb: 2,
-              mb: -2,
-            },
-            [theme.breakpoints.up('lg')]: { pb: 3, mb: -3 },
-          })}
-        >
+        <StickyCard>
           <AccountHeader
             account={account}
             site={sites[0]}
@@ -303,7 +270,7 @@ export function AccountView({
             canAddSite={!forDrm}
             surveyComplete={onSurveyComplete !== undefined}
           />
-        </Box>
+        </StickyCard>
       )}
       <ActionBarSlotProvider value={barSlot}>
         <Box
@@ -363,6 +330,7 @@ export function AccountView({
                     detail={detail}
                     siteLabel={several ? siteAddress : undefined}
                     onAdd={setAdding}
+                    onAddProposal={() => setRequesting('proposal')}
                     canAddReferral={!forDrm}
                     records={onRecord}
                     sites={whole.sites}
@@ -393,6 +361,13 @@ export function AccountView({
         </Box>
       )}
       {notice}
+      {requesting === 'proposal' && sites[0] && (
+        <ProposalTypeDialog
+          description={`${account.name} · ${sites[0].address}`}
+          onPick={(kind) => void navigate(newProposalPath(account.accountNumber, sites[0].siteNumber, kind))}
+          onClose={() => setRequesting(null)}
+        />
+      )}
       {requesting === 'design' && sites[0] && (
         <DesignRequestDialog
           customer={account.name}

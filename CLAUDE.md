@@ -9,7 +9,8 @@ React 19 + TypeScript + Vite, MUI themed from ST tokens, React Router, TanStack 
 ## Commands
 
 - `npm run dev`: app at http://localhost:5173 (fake API on)
-- `npm run check`: format check, lint, typecheck, unit tests, build. Run before every commit.
+- `npm run check:quick`: format check, lint, typecheck, and the unit tests that depend on files changed since `origin/main`. Run before every push. GitHub runs every suite after it.
+- `npm run check`: format check, lint, typecheck, all unit tests, build. For large or risky changes.
 - `npm test` / `npm run test:stories` / `npm run e2e`: unit tests / every story in Chromium / Playwright click-through
 - `npm run storybook`: component review at http://localhost:6006
 - `npm run format`: Prettier
@@ -35,7 +36,7 @@ React 19 + TypeScript + Vite, MUI themed from ST tokens, React Router, TanStack 
 - **Made-up data only.** The live portal holds real customer names, addresses, phones and emails. Sample data copies the shapes and formats, never the values. Never commit real customer or staff data, screenshots containing it, or credentials.
 - **The live portal is read-only for Claude.** When mapping it, only read pages: no form submits, saves, deletes or settings changes. The user signs in; Claude never types passwords.
 - **Accessible by default.** Use semantic MUI components, real labels, one `h1` per page, and visible focus. The Storybook a11y addon flags problems.
-- **Branches and PRs.** Work on a branch, run `npm run check`, open a PR against `main`.
+- **Branches and PRs.** Work on a branch, run `npm run check:quick` (plus the stories and Playwright tests of what changed), open a PR against `main`.
 
 ## Design sources
 

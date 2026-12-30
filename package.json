@@ -17,6 +17,7 @@
     "e2e": "playwright test",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
+    "check:quick": "npm run format:check && npm run lint && npm run typecheck && vitest run --project unit --changed origin/main --passWithNoTests",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {

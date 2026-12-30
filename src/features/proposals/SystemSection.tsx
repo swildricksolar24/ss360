@@ -4,8 +4,9 @@ import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Typography from '@mui/material/Typography'
+import { useState } from 'react'
 import type { ProposalCatalog, SystemChoices } from '../../api/types'
-import { FieldGrid, FormSection, SelectField, TextField } from '../../components/form'
+import { FieldGrid, SelectField, TextField } from '../../components/form'
 import { formatCurrency, formatNumber } from '../../lib/format'
 import { radius } from '../../theme'
 import { installTypes } from '../sites/installTypes'
@@ -20,6 +21,9 @@ import {
   type RowErrors,
 } from './newProposal'
 import { arrayTotals } from './proposalTotals'
+import { ProposalSection } from './ProposalSection'
+import { formatLoss } from './systemLoss'
+import { SystemLossDialog } from './SystemLossDialog'
 
 const toOptions = (names: readonly string[] = []) => names.map((name) => ({ value: name, label: name }))
 
@@ -56,6 +60,9 @@ export function SystemSection({
   headingLevel,
 }: SystemSectionProps) {
   const { arrays } = form
+  /** The array whose losses are open. */
+  const [losing, setLosing] = useState<number | null>(null)
+  const losingAt = arrays.findIndex((r) => r.id === losing)
   const assemblies = assembliesFor(choices, form)
   const set = (update: Partial<ProposalForm>) => onChange({ ...form, ...update })
 
@@ -63,7 +70,7 @@ export function SystemSection({
     onChange(withNewArray(form, choices, { assembly: startAssembly, installType: startInstallType }))
 
   return (
-    <FormSection title="System" description={recommendation} headingLevel={headingLevel}>
+    <ProposalSection part="system" title="System" description={recommendation} headingLevel={headingLevel}>
       <FieldGrid columns={2}>
         <SelectField
           label="Panel Manufacturer"
@@ -123,6 +130,7 @@ export function SystemSection({
           onChange={(update) =>
             set({ arrays: arrays.map((r) => (r.id === row.id ? { ...r, ...update } : r)) })
           }
+          onLoss={() => setLosing(row.id)}
           onCopy={() => onChange(withArrayCopy(form, i))}
           onRemove={() => set({ arrays: arrays.filter((r) => r.id !== row.id) })}
         />
@@ -135,7 +143,21 @@ export function SystemSection({
       <Button variant="outlined" startIcon={<AddIcon />} onClick={addArray} sx={{ alignSelf: 'flex-start' }}>
         Add Array
       </Button>
-    </FormSection>
+      {losingAt >= 0 && (
+        // Its Save is not the page's: React would pass it on to the form this section is in.
+        <Box onSubmit={(event) => event.stopPropagation()}>
+          <SystemLossDialog
+            array={`Array ${losingAt + 1}`}
+            losses={arrays[losingAt].losses}
+            onSave={(losses) => {
+              set({ arrays: arrays.map((r) => (r.id === losing ? { ...r, losses } : r)) })
+              setLosing(null)
+            }}
+            onClose={() => setLosing(null)}
+          />
+        </Box>
+      )}
+    </ProposalSection>
   )
 }
 
@@ -147,6 +169,7 @@ function ArrayFields(props: {
   totals: ReturnType<typeof arrayTotals>
   hideCosts: boolean
   onChange: (update: Partial<ArrayRow>) => void
+  onLoss: () => void
   onCopy: () => void
   onRemove: () => void
 }) {
@@ -171,7 +194,15 @@ function ArrayFields(props: {
         <Typography variant="h3" sx={{ flex: 1, whiteSpace: 'nowrap' }}>
           {name}
         </Typography>
-        <Box sx={{ display: 'flex', gap: 1 }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          <Button
+            size="small"
+            variant="outlined"
+            onClick={props.onLoss}
+            aria-label={`System Loss for ${name}`}
+          >
+            System Loss
+          </Button>
           <Button size="small" variant="outlined" onClick={props.onCopy} aria-label={`Copy ${name}`}>
             Copy
           </Button>
@@ -203,7 +234,8 @@ function ArrayFields(props: {
         {number('pitch', 'Pitch (°)', 2)}
       </FieldGrid>
       <Typography variant="body2" sx={{ mt: 1.5 }}>
-        <b>{formatNumber(totals.kw)}</b> kW DC · <b>{formatNumber(totals.kwh)}</b> kWh a year
+        <b>{formatNumber(totals.kw)}</b> kW DC · <b>{formatNumber(totals.kwh)}</b> kWh a year ·{' '}
+        <b>{formatLoss(row.losses)}</b> system loss
         {!props.hideCosts && (
           <>
             {' '}

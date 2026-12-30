@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, screen, userEvent } from 'storybook/test'
+import { expect, screen, userEvent, waitFor } from 'storybook/test'
 import { utilitiesFor } from '../../mocks/data/utilities'
 import { AddSiteDialog } from './AddSiteDialog'
 
@@ -25,14 +25,17 @@ export const Commercial: Story = {
     await userEvent.click(await screen.findByRole('radio', { name: 'Commercial' }))
   },
 }
-/** The utility comes from the address, and usage is estimated from the bill. */
+/** The utility comes from the address, and Auto Calculate works out the usage from the bill. */
 export const UtilityFromAddress: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole('combobox', { name: /^State/ }))
     await userEvent.click(await screen.findByRole('option', { name: 'Arizona' }))
     await userEvent.type(screen.getByRole('textbox', { name: /^Zip/ }), '85282')
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: /^Utility/ })).toHaveTextContent('Salt River Project'),
+    )
     await userEvent.type(screen.getByRole('textbox', { name: /^Energy Bill/ }), '130')
-    await expect(await screen.findByText(/Estimated from the bill/)).toBeInTheDocument()
+    await expect(screen.getByRole('textbox', { name: /^Usage/ })).toHaveValue('1000')
   },
 }
 export const WithErrors: Story = {

@@ -29,6 +29,7 @@ const meta = {
     setup,
     backTo: '/',
     onSave: async () => proposals[0],
+    onGenerate: async () => {},
   },
   decorators: [withLeaveRouter],
 } satisfies Meta<typeof NewProposalView>
@@ -41,6 +42,9 @@ export const WithPanels: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add Array' }))
     await userEvent.type(screen.getByRole('textbox', { name: /^Qty/ }), '20')
+    // The build is a card in the page here, and folded on small screens.
+    const expand = screen.queryByRole('button', { name: 'Expand Your Build' })
+    if (expand) await userEvent.click(expand)
     await expect(screen.getByText('8.2 kW')).toBeInTheDocument()
   },
 }
@@ -53,7 +57,9 @@ export const Catalog: Story = {
 }
 export const Errors: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('radio', { name: /^Service/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Change Type' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Service' }))
+    await screen.findByRole('radio', { name: /^Existing/ })
     await userEvent.click(screen.getByRole('button', { name: 'Add Array' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save Proposal' }))
     await expect(await screen.findByText('Enter how many panels')).toBeInTheDocument()

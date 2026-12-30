@@ -263,6 +263,8 @@ export const layout = {
   sideNavCollapsedWidth: 72,
   /** Not in Round 12: an account's own menu, beside its page. Wide enough for "Install Agreement" on one line. */
   accountMenuWidth: 224,
+  /** Not in Round 12: a proposal's right side panel, with Design Studio and the build. */
+  buildPanelWidth: 300,
   /** Not in Round 12: the Install Agreement and Utility Packet info notes, wide enough to read easily. */
   signeeNoteWidth: 400,
   /** Not in Round 12: the bar that shows with unsaved changes, as tall as the side menus' bottom bar. */
@@ -278,6 +280,8 @@ export const layout = {
   proposalTileMinWidth: 200,
   /** From this window width the plans fit side by side. Below it each is a card. */
   planColumns: 1000,
+  /** Not in Round 12: the widest a plan's Company and Plan lists get, on a phone's wide card. */
+  planPickerWidth: 320,
   /** Not in Round 12: a phase on an order's page. Four fit side by side on a wide screen. */
   phaseMinWidth: 260,
   /** Not in Round 12: how wide the office's checklist has to be for its three columns. */

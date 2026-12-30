@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, screen, userEvent } from 'storybook/test'
+import { expect, screen, userEvent, within } from 'storybook/test'
 import type { Proposal, SavedProposal } from '../../api/types'
 import { accountDetail, proposals } from '../../mocks/data/dealer'
 import { detailsFromSite } from '../../mocks/data/projectDetails'
@@ -31,7 +31,7 @@ const setup = {
 }
 
 /**
- * A saved proposal, which opens inside its account (live: /manageSalesProposal/…/proposal/:id). The card at the top says what to
+ * A saved proposal, on a page of its own (live: /manageSalesProposal/…/proposal/:id). The card at the top says what to
  * do next. Prices, rates and plans are made up.
  */
 const meta = {
@@ -42,6 +42,7 @@ const meta = {
     ...created,
     repPhone: '(602) 555-0100',
     loadSetup: async () => setup,
+    planChoices: systemChoices.plans,
     actions: {
       saveContent: unchanged,
       addNote: unchanged,
@@ -68,10 +69,11 @@ type Story = StoryObj<typeof meta>
 export const OrderToSubmit: Story = {
   args: { ...sample((p) => p.orderStatus === 'Pending Submission'), asOrder: true },
 }
-/** As it is on the page: under the account's own card. */
+/** The order inside its account, under the account's own card. */
 export const InsideItsAccount: Story = {
+  ...OrderToSubmit,
   render: (args) => (
-    <InsideAccount {...args.saved.proposal} tab="proposals">
+    <InsideAccount {...args.saved.proposal} tab="orders">
       <SavedProposalView {...args} />
     </InsideAccount>
   ),
@@ -108,12 +110,12 @@ export const EditingACard: Story = {
     await expect(await screen.findByRole('dialog', { name: 'System' })).toBeInTheDocument()
   },
 }
-/** Another lender's plan in place of one. */
+/** Another company or plan is picked right in the plan's column. */
 export const ChangingAPlan: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Plan B' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Change Plan' }))
-    await expect(await screen.findByRole('dialog', { name: 'Change Plan B' })).toBeInTheDocument()
+    const planB = within(await screen.findByRole('group', { name: 'Company and plan for Plan B' }))
+    await userEvent.click(planB.getByRole('combobox', { name: /^Company/ }))
+    await expect(await screen.findByRole('option', { name: 'EnFin' })).toBeInTheDocument()
   },
 }
 export const Upload: Story = {

@@ -299,7 +299,7 @@ describe('Account page', () => {
     ).toEqual(['Rep', 'Lead Status', 'AHJ', 'Utility', 'Last Modified'])
 
     const add = screen.getByRole('group', { name: 'Add to the account' })
-    expect(within(add).getByRole('link', { name: 'Add Proposal' })).toBeInTheDocument()
+    expect(within(add).getByRole('button', { name: 'Add Proposal' })).toBeInTheDocument()
     expect(within(add).getByRole('button', { name: 'Add Site' })).toBeInTheDocument()
     // The requests sit in one menu, each with what it does.
     const requests = await openRequests()

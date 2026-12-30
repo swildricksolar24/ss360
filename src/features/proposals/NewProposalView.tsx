@@ -5,23 +5,22 @@ import Typography from '@mui/material/Typography'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { NewProposal, Proposal, ProposalPart, SavedProposal, Site, WarrantyType } from '../../api/types'
-import { ListRow, RowList, useNotYetBuilt } from '../../components/data'
+import { ConfirmDialog, useNotYetBuilt } from '../../components/data'
 import {
   CheckboxGroup,
   ConditionalField,
   FieldGrid,
   FormActions,
   FormPage,
-  FormSection,
   RadioCards,
   SelectField,
   TextField,
   useFormSending,
   useUnsavedChanges,
 } from '../../components/form'
-import { formatCurrency, formatNumber } from '../../lib/format'
 import { proposalPath } from '../../lib/paths'
 import { proposalParts } from '../settings/proposalParts'
+import { goToFirstError } from '../../components/form/firstError'
 import { CatalogDialog } from './CatalogDialog'
 import { ItemsSection } from './ItemsSection'
 import {
@@ -39,14 +38,19 @@ import {
 } from './newProposal'
 import { PriceSection } from './PriceSection'
 import { proposalFigures, type ProposalSetup } from './proposalFigures'
-import { ProposalSummary } from './ProposalSummary'
+import { BackfeedDialog } from './BackfeedDialog'
+import { BuildPanel } from './BuildPanel'
+import { EquipmentWarrantyFields } from './EquipmentWarrantyFields'
+import { OrderLater, PlansLater } from './LaterSections'
+import { PowerOutput } from './PowerOutput'
+import { buildFromForm, hasEquipment } from './proposalBuild'
+import { ProposalHeader } from './ProposalHeader'
+import { proposalKinds, type ProposalKind } from './proposalKinds'
+import { proposalAnchor, useShowInProposalMenu } from './proposalMenu'
+import { ProposalSection } from './ProposalSection'
+import { ProposalTypeDialog } from './ProposalTypeDialog'
 import { SystemSection } from './SystemSection'
 
-const kinds = [
-  { value: 'solar', label: 'Solar', description: 'A new solar system' },
-  { value: 'addOn', label: 'Add-On', description: 'Battery only, or changes to an existing system' },
-  { value: 'service', label: 'Service', description: 'Work on an existing system' },
-]
 const customers = [
   { value: 'existing', label: 'Existing Solar Topps Customer' },
   { value: 'new', label: 'New Customer', description: "Solar Topps didn't install their system" },
@@ -56,19 +60,33 @@ export interface NewProposalViewProps {
   customer: string
   site: Site
   setup: ProposalSetup
+  /** The type picked for a new proposal. */
+  startKind?: ProposalKind
   /** The proposal being changed. Left out for a new one. */
   editing?: SavedProposal
   /** Where Cancel goes. Save opens the proposal's page. */
   backTo: string
   /** Saves the proposal and returns it. The page stays open with an error if this fails. */
   onSave: (proposal: NewProposal) => Promise<Proposal>
+  /** Generates a saved proposal's plans. */
+  onGenerate: (proposalNumber: string) => Promise<unknown>
 }
 
 /**
- * The form for a new proposal for one site, or for changing one. The same 13 parts as the live portal's builder, as one page on the form
- * standard with the totals in view. Nothing changes until Save. Leaving with unsaved edits asks first.
+ * The form for a new proposal for one site, or for changing one. The same 13 parts as the live portal's builder, laid out like the
+ * account page: its card at the top, a menu of its parts on the left, and on the right the entire build
+ * as it stands, with Design Studio and Generate Plans. Nothing changes until Save or Generate Plans. Leaving with unsaved edits asks first.
  */
-export function NewProposalView({ customer, site, setup, editing, backTo, onSave }: NewProposalViewProps) {
+export function NewProposalView({
+  customer,
+  site,
+  setup,
+  startKind = 'solar',
+  editing,
+  backTo,
+  onSave,
+  onGenerate,
+}: NewProposalViewProps) {
   const { catalog, system, dealer, details } = setup
   const { choices } = system
   const kind = site.type === 'Commercial' ? 'commercial' : 'residential'
@@ -78,13 +96,17 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
   const [start] = useState(() =>
     editing
       ? formFromProposal(editing.content)
-      : startingForm(defaults, catalog, dealer.showInProposal[kind]),
+      : { ...startingForm(defaults, catalog, dealer.showInProposal[kind]), kind: startKind },
   )
   const [form, setForm] = useState(start)
   const [tried, setTried] = useState(false)
   const [picking, setPicking] = useState<ItemList | null>(null)
   const [costsHidden, setCostsHidden] = useState(false)
   const [commissionShown, setCommissionShown] = useState(false)
+  const [checkingPanel, setCheckingPanel] = useState(false)
+  const [pickingType, setPickingType] = useState(false)
+  const [generating, setGenerating] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   const { state: sending, send } = useFormSending()
   const { show, notice } = useNotYetBuilt()
   const navigate = useNavigate()
@@ -99,14 +121,14 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
   }, [])
 
   const set = (update: Partial<ProposalForm>) => setForm((f) => ({ ...f, ...update }))
-  const errors = tried ? proposalErrors(form) : {}
-  const { totals, inverter, recommendation } = proposalFigures(form, setup, site)
+  const errors = tried ? proposalErrors(form, catalog) : {}
+  const { totals, inverter, backfeed, recommendation } = proposalFigures(form, setup, site)
   // Settings → System can hide costs for good. Otherwise it's a switch on this page.
   const hideCosts = defaults.hideCosts || costsHidden
 
   /** Checks and saves. Answers whether it was saved. */
   async function save() {
-    const found = proposalErrors(form)
+    const found = proposalErrors(form, catalog)
     setTried(true)
     // A problem can't be fixed while it's out of sight.
     if (found.perWatt || found.lumpSum) setCommissionShown(true)
@@ -116,15 +138,52 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
     })
   }
 
+  function openSaved(proposal: Proposal, notice: string, part = '') {
+    unsaved.allowLeaving()
+    void navigate(proposalPath(proposal) + part, { replace: Boolean(editing), state: { notice } })
+  }
+
   async function submit() {
     if (!(await save())) return
-    const proposal = saved.current!
-    unsaved.allowLeaving()
-    void navigate(proposalPath(proposal), {
-      replace: Boolean(editing),
-      state: { notice: `Proposal ${proposal.proposalNumber} saved.` },
-    })
+    openSaved(saved.current!, `Proposal ${saved.current!.proposalNumber} saved.`)
   }
+
+  /** Like the live portal's button: saves the proposal and makes its plans in one go. */
+  async function generate() {
+    setGenerating(true)
+    const isSaved = await save()
+    if (!isSaved) {
+      setGenerating(false)
+      // Once the errors are drawn.
+      setTimeout(() => goToFirstError(root.current!.querySelector('form')!))
+      return
+    }
+    const proposal = saved.current!
+    try {
+      await onGenerate(proposal.proposalNumber)
+      openSaved(proposal, 'Proposal saved and plans generated.', `#${proposalAnchor('plans')}`)
+    } catch {
+      openSaved(proposal, "Proposal saved, but its plans couldn't be generated. Try again from here.")
+    }
+  }
+
+  const type = proposalKinds.find((k) => k.value === form.kind)!
+  const typeLocked = Boolean(editing?.plans.length)
+  const build = buildFromForm(form, totals, inverter, catalog, site)
+  useShowInProposalMenu({
+    entries: [
+      { id: 'overview' },
+      { id: 'system', fill: totals.panels ? 'full' : 'empty' },
+      ...itemLists.map((id) => ({ id, count: build.items[id].length })),
+      { id: 'price' },
+      { id: 'warranty' },
+      { id: 'display' },
+      { id: 'notes' },
+      { id: 'plans', count: editing?.plans.length ?? 0 },
+      { id: 'documents' },
+      { id: 'checklist' },
+    ],
+  })
 
   const warranty = (label: string, field: 'roofWarranty' | 'workmanshipWarranty', years: number) => (
     <SelectField
@@ -135,29 +194,48 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
       helperText={`${years} years`}
     />
   )
-  const equipmentWarranties: [string, number][] = [
-    ...(form.arrays.length
-      ? ([
-          ['Panel', warrantyYears.panel],
-          ['Inverter', warrantyYears.inverter],
-        ] as [string, number][])
-      : []),
-    ...(Object.keys(form.batteries).length
-      ? ([['Battery', warrantyYears.battery]] as [string, number][])
-      : []),
-  ]
-
   return (
-    <Box ref={root}>
-      <FormPage
-        overline={editing ? `Proposal ${editing.proposal.proposalNumber}` : `Site ${site.siteNumber}`}
+    <Box
+      ref={root}
+      sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0, flexGrow: 1 }}
+    >
+      <ProposalHeader
         title={editing ? 'Edit Proposal' : 'Add Proposal'}
-        description={`${customer} · ${site.type} · ${site.address}`}
+        status={editing?.proposal.status}
+        detail={`${customer} · ${site.type} · ${site.address}`}
+        facts={[
+          ['Proposal #', editing?.proposal.proposalNumber ?? 'Not saved yet'],
+          ['Type', type.label],
+          ['Site #', site.siteNumber],
+          ['Utility', site.utility || '--'],
+        ]}
+        actions={
+          !defaults.hideCosts && (
+            <Button variant="outlined" onClick={() => setCostsHidden(!costsHidden)}>
+              {costsHidden ? 'Show Costs' : 'Hide Costs'}
+            </Button>
+          )
+        }
+      />
+      <BuildPanel
+        build={build}
+        designStatus={editing?.proposal.designStatus}
+        generate={{
+          onGenerate: () => (typeLocked ? setConfirming(true) : void generate()),
+          busy: generating,
+          disabledReason: hasEquipment(build) ? undefined : 'Add equipment first.',
+          note: 'Saves the proposal first.',
+        }}
+      />
+      <FormPage
+        fullWidth
+        showTitle={false}
+        title={editing ? 'Edit Proposal' : 'Add Proposal'}
         onSubmit={() => void submit()}
         actions={
           <FormActions
             primaryLabel={sending === 'failed' ? 'Try Again' : 'Save Proposal'}
-            busy={sending === 'sending'}
+            busy={sending === 'sending' || generating}
             error={
               sending === 'failed'
                 ? "Couldn't save the proposal. Check your connection and try again."
@@ -174,20 +252,7 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
             match. Generate them again after.
           </Alert>
         )}
-        <ProposalSummary
-          figures={[
-            ['Usage', `${formatNumber(site.usageKwh)} kWh`],
-            ['Panels', formatNumber(totals.panels)],
-            ['System size', `${formatNumber(totals.kw)} kW`],
-            ['Production', `${formatNumber(totals.kwh)} kWh`],
-            ['Offset', site.usageKwh ? `${Math.round((totals.kwh / site.usageKwh) * 100)}%` : '--'],
-            ...(hideCosts
-              ? []
-              : ([['Equipment cost', formatCurrency(totals.baseCost)]] as [string, string][])),
-          ]}
-        />
-
-        <FormSection title="Proposal">
+        <ProposalSection part="overview" title="Overview">
           <FieldGrid columns={2}>
             <TextField
               label="Proposal Name"
@@ -196,38 +261,37 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
               onChange={(event) => set({ proposalName: event.target.value })}
               slotProps={{ htmlInput: { maxLength: proposalLimits.proposalName } }}
             />
-            <RadioCards
-              label="Proposal Type"
-              name="kind"
-              required
-              options={kinds}
-              value={form.kind}
-              onChange={(value) => set({ kind: value as ProposalForm['kind'] })}
-              helperText="This can't be changed back once plans are generated."
-            />
-            <ConditionalField value={form.kind} showWhen="service">
-              <RadioCards
-                label="Who is the service for?"
-                name="customer"
-                required
-                options={customers}
-                value={form.customer}
-                onChange={(value) => set({ customer: value as ProposalForm['customer'] })}
-                error={errors.customer}
-              />
-            </ConditionalField>
           </FieldGrid>
-          {!defaults.hideCosts && (
-            <Button
-              size="small"
-              variant="outlined"
-              onClick={() => setCostsHidden(!costsHidden)}
-              sx={{ alignSelf: 'flex-start' }}
-            >
-              {costsHidden ? 'Show Costs' : 'Hide Costs'}
-            </Button>
-          )}
-        </FormSection>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+            <Box sx={{ flex: '1 1 240px', minWidth: 0 }}>
+              <Typography variant="subtitle2" component="p">
+                Proposal Type
+              </Typography>
+              <Typography>{type.label}</Typography>
+              <Typography variant="body2" color="textSecondary">
+                {typeLocked
+                  ? "The type can't be changed once plans are generated."
+                  : 'You can change this until you generate plans.'}
+              </Typography>
+            </Box>
+            {!typeLocked && (
+              <Button variant="outlined" onClick={() => setPickingType(true)}>
+                Change Type
+              </Button>
+            )}
+          </Box>
+          <ConditionalField value={form.kind} showWhen="service">
+            <RadioCards
+              label="Who is the service for?"
+              name="customer"
+              required
+              options={customers}
+              value={form.customer}
+              onChange={(value) => set({ customer: value as ProposalForm['customer'] })}
+              error={errors.customer}
+            />
+          </ConditionalField>
+        </ProposalSection>
 
         <SystemSection
           form={form}
@@ -245,6 +309,7 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
         {itemLists.map((list) => (
           <ItemsSection
             key={list}
+            list={list}
             title={listTitles[list]}
             items={catalog[list]}
             picked={form[list]}
@@ -252,7 +317,15 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
             onPick={() => setPicking(list)}
             errors={errors.items}
             hideCosts={hideCosts}
-          />
+          >
+            {list === 'mainService' && (
+              <PowerOutput
+                output={backfeed.output}
+                max={backfeed.max}
+                onCheck={() => setCheckingPanel(true)}
+              />
+            )}
+          </ItemsSection>
         ))}
 
         <PriceSection
@@ -267,28 +340,10 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
           onPriceAdjustment={() => show('Request Price Adjustment')}
         />
 
-        <FormSection title="Display in Proposal">
-          <CheckboxGroup
-            label="What the customer sees"
-            options={proposalParts.map((p) => ({ value: p.id, label: p.label }))}
-            value={form.show}
-            onChange={(parts) => set({ show: parts as ProposalPart[] })}
-            helperText="Starts from your choices in Settings."
-          />
-        </FormSection>
-
-        <FormSection title="Warranty">
-          {equipmentWarranties.length ? (
-            <RowList label="Equipment Warranty" showLabel>
-              {equipmentWarranties.map(([part, years]) => (
-                <ListRow key={part} dense detail={part} end={`Manufacturer Warranty, ${years} years`} />
-              ))}
-            </RowList>
-          ) : (
-            <Typography color="textSecondary">
-              Equipment warranties show here once there is equipment.
-            </Typography>
-          )}
+        <ProposalSection part="warranty" title="Warranty">
+          <Typography variant="h3">Equipment Warranty</Typography>
+          <EquipmentWarrantyFields form={form} onChange={set} catalog={catalog} />
+          <Typography variant="h3">Installer Warranty</Typography>
           <FieldGrid>
             {warranty('Roof Penetration', 'roofWarranty', warrantyYears.roof)}
             {warranty('Workmanship', 'workmanshipWarranty', warrantyYears.workmanship)}
@@ -301,9 +356,19 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
               helperText={`${warrantyYears.racking} years`}
             />
           </FieldGrid>
-        </FormSection>
+        </ProposalSection>
 
-        <FormSection title="Notes">
+        <ProposalSection part="display" title="Display in Proposal">
+          <CheckboxGroup
+            label="What the customer sees"
+            options={proposalParts.map((p) => ({ value: p.id, label: p.label }))}
+            value={form.show}
+            onChange={(parts) => set({ show: parts as ProposalPart[] })}
+            helperText="Starts from your choices in Settings."
+          />
+        </ProposalSection>
+
+        <ProposalSection part="notes" title="Notes">
           <TextField
             label="Internal Note"
             required={false}
@@ -314,7 +379,14 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
             helperText="The customer doesn't see this."
             slotProps={{ htmlInput: { maxLength: proposalLimits.note } }}
           />
-        </FormSection>
+        </ProposalSection>
+
+        <PlansLater>
+          {editing?.plans.length
+            ? "This proposal's plans are on its page. They stay as they are unless its figures change."
+            : `No plans yet. ${hasEquipment(build) ? 'Generate them' : 'Add equipment, then generate them'} to compare the ways to pay, with a company and plan of your choice in each.`}
+        </PlansLater>
+        <OrderLater />
       </FormPage>
       {/* Outside the form: a form inside another would send both. */}
       {picking && (
@@ -329,6 +401,43 @@ export function NewProposalView({ customer, site, setup, editing, backTo, onSave
           }}
           onClose={() => setPicking(null)}
         />
+      )}
+      {checkingPanel && (
+        <BackfeedDialog
+          panel={backfeed.panel}
+          work={backfeed.work}
+          powerOutput={backfeed.output}
+          onSave={(mainServicePanel) => {
+            set({ mainServicePanel })
+            setCheckingPanel(false)
+          }}
+          onClose={() => setCheckingPanel(false)}
+        />
+      )}
+      {pickingType && (
+        <ProposalTypeDialog
+          title="Change Type"
+          current={form.kind}
+          onPick={(kind) => {
+            set({ kind })
+            setPickingType(false)
+          }}
+          onClose={() => setPickingType(false)}
+        />
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title="Generate the plans again?"
+          confirmLabel="Generate Plans"
+          failedMessage="Couldn't generate the plans. Check your connection and try again."
+          // The window closes at once: a field that needs fixing is behind it.
+          onConfirm={async () => void generate()}
+          onClose={() => setConfirming(false)}
+        >
+          <Typography>
+            This saves the proposal and replaces its current plans with your default ones.
+          </Typography>
+        </ConfirmDialog>
       )}
       {unsaved.dialog}
       {notice}

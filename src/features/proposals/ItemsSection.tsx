@@ -3,14 +3,16 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import Typography from '@mui/material/Typography'
+import type { ReactNode } from 'react'
 import type { CatalogItem } from '../../api/types'
-import { ListRow, RowList } from '../../components/data'
-import { FormSection } from '../../components/form'
+import { InfoTip, ListRow, RowList } from '../../components/data'
 import { formatCurrency } from '../../lib/format'
-import { pickedItems, type Quantities } from './newProposal'
+import { pickedItems, type ItemList, type Quantities } from './newProposal'
 import { QuantityField } from './QuantityField'
+import { ProposalSection } from './ProposalSection'
 
 export interface ItemsSectionProps {
+  list: ItemList
   title: string
   items: CatalogItem[]
   picked: Quantities
@@ -19,10 +21,13 @@ export interface ItemsSectionProps {
   onPick: () => void
   errors?: Record<string, string>
   hideCosts: boolean
+  /** Above the items. */
+  children?: ReactNode
 }
 
 /** What was picked from one catalog: Battery, Adders or Main Service. */
 export function ItemsSection({
+  list,
   title,
   items,
   picked,
@@ -30,6 +35,7 @@ export function ItemsSection({
   onPick,
   errors,
   hideCosts,
+  children,
 }: ItemsSectionProps) {
   const rows = pickedItems(items, picked)
   const total = rows.reduce((sum, { item, qty }) => sum + item.price * qty, 0)
@@ -40,13 +46,18 @@ export function ItemsSection({
   }
 
   return (
-    <FormSection title={title}>
+    <ProposalSection part={list} title={title}>
+      {children}
       {rows.length > 0 ? (
         <RowList label={title}>
           {rows.map(({ item, qty }) => (
             <ListRow
               key={item.id}
-              title={item.name}
+              title={
+                <>
+                  {item.name} {item.info && <InfoTip label={`About ${item.name}`}>{item.info}</InfoTip>}
+                </>
+              }
               detail={hideCosts ? item.detail : `${item.detail} · ${formatCurrency(item.price)}`}
               end={
                 <>
@@ -78,7 +89,7 @@ export function ItemsSection({
           </Typography>
         )}
       </Box>
-    </FormSection>
+    </ProposalSection>
   )
 }
 

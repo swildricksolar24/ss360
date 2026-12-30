@@ -132,7 +132,7 @@ describe('the Add Account window', () => {
     await waitFor(() => expect(siteSwitch()).toHaveAccessibleName(/410 Palo Verde Ln/))
     // With a site, Add Proposal is the main button.
     const adds = within(screen.getByRole('group', { name: 'Add to the account' }))
-    expect(adds.getByRole('link', { name: 'Add Proposal' })).toHaveClass('MuiButton-contained')
+    expect(adds.getByRole('button', { name: 'Add Proposal' })).toHaveClass('MuiButton-contained')
     expect(adds.getByRole('button', { name: 'Add Site' })).toHaveClass('MuiButton-outlined')
   })
 
@@ -148,9 +148,9 @@ describe('the Add Account window', () => {
     // With no site, the header's Add Site is the main button, and the Address card's is not.
     const adds = within(screen.getByRole('group', { name: 'Add to the account' }))
     expect(adds.getByRole('button', { name: 'Add Site' })).toHaveClass('MuiButton-contained')
-    expect(adds.getByRole('link', { name: 'Add Proposal' })).toHaveClass('MuiButton-outlined')
+    expect(adds.getByRole('button', { name: 'Add Proposal' })).toHaveClass('MuiButton-outlined')
     // What needs a site says so, on hover and in the More menu. STF Credit Check doesn't need one.
-    await userEvent.hover(adds.getByRole('link', { name: 'Add Proposal' }).parentElement!)
+    await userEvent.hover(adds.getByRole('button', { name: 'Add Proposal' }).parentElement!)
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Add a site first.')
     const requests = await openRequests()
     expect(requests.getByRole('menuitem', { name: 'Design Request' })).toHaveAttribute(

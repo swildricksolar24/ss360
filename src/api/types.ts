@@ -888,6 +888,10 @@ export interface CatalogItem {
   price: number
   /** Items are listed by group. Empty when there are none. */
   group: string
+  /** A line about it: what it covers or when it applies. */
+  info?: string
+  /** Main service work only: the most the main panel can take once it's done, in amps. */
+  maxBackfeed?: number
 }
 
 /** The equipment and extras on offer in a proposal, with their prices. */
@@ -905,8 +909,25 @@ export interface ProposalCatalog {
   /** Ids of the adders every new proposal starts with. */
   startingAdders: string[]
   mainService: CatalogItem[]
-  allowances: string[]
+  /** What a proposal can allow money for, and the most for each, in dollars. */
+  allowances: { type: string; max: number }[]
+  /** Extra costs on every proposal. */
+  fees: { name: string; amount: number }[]
   rebates: { code: string; amount: number }[]
+}
+
+/** What an array loses to each cause, in percent. */
+export interface SystemLosses {
+  soiling: number
+  shading: number
+  snow: number
+  mismatch: number
+  wiring: number
+  connections: number
+  lightDegradation: number
+  nameplate: number
+  age: number
+  availability: number
 }
 
 export type WarrantyType = 'Standard' | 'Extended'
@@ -927,10 +948,20 @@ export interface NewProposal {
   inverterModel: string
   /** The inverter follows the size of the system. */
   autoInverter: boolean
-  arrays: { assembly: string; installType: string; azimuth: number; pitch: number; qty: number }[]
+  arrays: {
+    assembly: string
+    installType: string
+    azimuth: number
+    pitch: number
+    qty: number
+    /** Left out for the standard ones. */
+    losses?: SystemLosses
+  }[]
   batteries: ItemQuantity[]
   adders: ItemQuantity[]
   mainService: ItemQuantity[]
+  /** The main panel's ratings for this proposal. Left out for the site's own. */
+  mainServicePanel?: MainService | null
   commissionPerWatt: number | null
   commissionLumpSum: number | null
   allowances: { type: string; amount: number }[]
@@ -940,6 +971,8 @@ export interface NewProposal {
   rebateCode: string | null
   /** The optional parts the customer sees. */
   show: ProposalPart[]
+  /** The batteries, by id, with Extended Parts & Labor in place of the manufacturer's warranty. */
+  extendedBatteries: string[]
   roofWarranty: WarrantyType
   workmanshipWarranty: WarrantyType
   /** Internal. The customer doesn't see it. */
@@ -1003,10 +1036,15 @@ export interface ProposalItem {
   detail: string
   qty: number
   price: number
+  info?: string
+  /** Main service work only: see CatalogItem. */
+  maxBackfeed?: number
 }
 
 export interface ProposalWarranty {
   covers: string
+  /** For a battery, which one. Each has its own warranty. */
+  itemId?: string
   type: string
   years: number
   /** null when it isn't priced yet. */
@@ -1019,6 +1057,8 @@ export interface ProposalBreakdown {
   batteries: ProposalItem[]
   adders: ProposalItem[]
   mainService: ProposalItem[]
+  /** The breaker the inverter needs, in amps. Null without panels. */
+  powerOutput: number | null
   baseCost: number
   commission: number
   /** Per watt, or null without panels. */

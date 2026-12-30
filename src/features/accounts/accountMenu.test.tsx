@@ -51,8 +51,12 @@ describe('Account menu', () => {
     expect(accountLink('Files')).toHaveAttribute('href', '#account-files')
     const proposal = proposals.find((p) => p.accountNumber === single.accountNumber)!
     await router.navigate(`/accounts/${single.accountNumber}/proposals/${proposal.proposalNumber}`)
-    await screen.findByRole('heading', { level: 2, name: proposal.proposalName })
-    expect(accountLink('Files')).toHaveAttribute('href', `/accounts/${single.accountNumber}/files`)
+    await screen.findByRole('heading', { level: 1, name: proposal.proposalName })
+    // The proposal's menu goes back the same way.
+    expect(screen.getByRole('link', { name: 'Back to Account' })).toHaveAttribute(
+      'href',
+      `/accounts/${single.accountNumber}/proposals`,
+    )
   })
 
   it('shows how filled in each Details card is, and counts the contacts', async () => {
@@ -80,9 +84,9 @@ describe('Account menu', () => {
     const [proposal] = proposals
     const page = `/accounts/${proposal.accountNumber}/proposals`
     await router.navigate(`${page}/${proposal.proposalNumber}`)
-    await screen.findByRole('heading', { level: 2, name: proposal.proposalName })
-    expect(accountLink('Proposals')).toHaveAttribute('aria-current', 'page')
-    // The proposal form has the page to itself.
+    await screen.findByRole('heading', { level: 1, name: proposal.proposalName })
+    // A proposal has a menu of its own, and so does its form.
+    expect(menu()).not.toBeInTheDocument()
     await router.navigate(`${page}/new?site=${proposal.siteNumber}`)
     // Loads four things first, which can take a while on a busy computer.
     await screen.findByRole('heading', { level: 1, name: 'Add Proposal' }, { timeout: 5000 })
