@@ -6,6 +6,7 @@ import { CatalogDialog } from './CatalogDialog'
 import { CommissionDialog } from './CommissionDialog'
 import {
   formFromProposal,
+  hasSystem,
   itemLists,
   listTitles,
   nextId,
@@ -137,6 +138,7 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
       <CommissionDialog
         value={start}
         totals={totals}
+        hasSystem={hasSystem(start.kind)}
         costs={defaults.hideCosts ? undefined : props.costs}
         note={plansGo}
         // Not `send`: the window says itself how the saving goes.

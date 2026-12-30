@@ -53,7 +53,7 @@ import { PlansLater } from './LaterSections'
 import { buildFromSaved } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
 import { proposalAnchor, useShowInProposalMenu, type ProposalMenuState } from './proposalMenu'
-import { formFromProposal, itemLists } from './newProposal'
+import { formFromProposal, hasSystem, itemLists } from './newProposal'
 import { CommissionDialog } from './CommissionDialog'
 import { belowHeader } from '../accounts/stickyHeader'
 import { goToSection } from '../accounts/useSectionOnScreen'
@@ -165,7 +165,14 @@ export function SavedProposalView({
       }
     : {
         entries: [
-          { id: 'system', fill: saved.breakdown.arrays.length ? 'full' : 'empty' },
+          ...(hasSystem(saved.content.kind)
+            ? [
+                {
+                  id: 'system' as const,
+                  fill: saved.breakdown.arrays.length ? ('full' as const) : ('empty' as const),
+                },
+              ]
+            : []),
           ...itemLists.map((id) => ({ id, count: saved.breakdown[id].length })),
           { id: 'warranty' },
           { id: 'price' },
@@ -228,11 +235,12 @@ export function SavedProposalView({
   const startGenerating = () => (form.current ? form.current.generatePlans() : void generate())
 
   const stepButton = (action: NonNullable<ProposalStep['action']>) => {
+    const first = hasSystem(saved.content.kind) ? 'system' : 'batteries'
     if (action === 'edit')
       return (
         <Button
           variant="contained"
-          onClick={() => (workspace ? editing?.onEdit('system') : goToSection(proposalAnchor('system')))}
+          onClick={() => (workspace ? editing?.onEdit(first) : goToSection(proposalAnchor(first)))}
         >
           Add Equipment
         </Button>
@@ -811,6 +819,7 @@ export function SavedProposalView({
             extraCost: saved.breakdown.fees.reduce((sum, fee) => sum + fee.amount, 0),
             kw: saved.breakdown.arrays.reduce((sum, a) => sum + a.kw, 0),
           }}
+          hasSystem={hasSystem(saved.content.kind)}
           costs={{ shown: costsShown, onShow: setCostsShown }}
           onClose={close}
         />

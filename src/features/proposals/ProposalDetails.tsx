@@ -13,7 +13,15 @@ import { belowHeader } from '../accounts/stickyHeader'
 import { FactGrid } from '../orders/FactGrid'
 import { proposalParts } from '../settings/proposalParts'
 import { maxBackfeed } from './backfeed'
-import { itemLists, listTitles, type ItemList, priceTitle, systemTitle, listDetail } from './newProposal'
+import {
+  hasSystem,
+  itemLists,
+  listTitles,
+  type ItemList,
+  priceTitle,
+  systemTitle,
+  listDetail,
+} from './newProposal'
 import type { EditPart } from './ProposalPartDialog'
 import { PowerOutputLine } from './PowerOutput'
 import { ProposalSection } from './ProposalSection'
@@ -54,57 +62,59 @@ export function ProposalDetails({ saved, site, hideCosts, notes, commission }: P
 
   return (
     <>
-      <ProposalSection part="system" title={systemTitle}>
-        {arrays.length > 0 && (
-          <FactGrid
-            label={systemTitle}
-            facts={[
-              ['Panel Mfr.', content.panelMaker],
-              ['Panel Model', nameOf('Panel')],
-              ['Inverter Mfr.', content.inverterMaker],
-              ['Inverter Model', nameOf('Inverter')],
+      {hasSystem(content.kind) && (
+        <ProposalSection part="system" title={systemTitle}>
+          {arrays.length > 0 && (
+            <FactGrid
+              label={systemTitle}
+              facts={[
+                ['Panel Mfr.', content.panelMaker],
+                ['Panel Model', nameOf('Panel')],
+                ['Inverter Mfr.', content.inverterMaker],
+                ['Inverter Model', nameOf('Inverter')],
+              ]}
+            />
+          )}
+          <PlainTable
+            label="Arrays"
+            rows={arrays.map((a, i) => ({ ...a, number: i + 1 }))}
+            getRowId={(a) => String(a.number)}
+            emptyText="No arrays."
+            columns={[
+              { label: 'Array', render: (a) => a.number },
+              { label: 'Assembly Description', render: (a) => a.assembly, total: 'Subtotal' },
+              { label: 'Install Type', render: (a) => a.installType },
+              { label: 'Azimuth', align: 'right', render: (a) => `${a.azimuth}°` },
+              { label: 'Pitch', align: 'right', render: (a) => `${a.pitch}°` },
+              { label: 'Qty', align: 'right', render: (a) => a.qty, total: sum(arrays, (a) => a.qty) },
+              {
+                label: 'kW (DC)',
+                align: 'right',
+                render: (a) => a.kw.toFixed(2),
+                total: sum(arrays, (a) => a.kw).toFixed(2),
+              },
+              {
+                label: 'kWh',
+                align: 'right',
+                render: (a) => formatNumber(a.kwh),
+                total: formatNumber(sum(arrays, (a) => a.kwh)),
+              },
+              { label: 'Orientation', render: (a) => a.orientation ?? 'Portrait' },
+              {
+                label: 'System Loss',
+                align: 'right',
+                render: (a) => formatLoss(a.losses),
+              },
+              {
+                label: 'Net Cost',
+                align: 'right',
+                render: (a) => money(a.cost),
+                total: money(sum(arrays, (a) => a.cost)),
+              },
             ]}
           />
-        )}
-        <PlainTable
-          label="Arrays"
-          rows={arrays.map((a, i) => ({ ...a, number: i + 1 }))}
-          getRowId={(a) => String(a.number)}
-          emptyText="No arrays."
-          columns={[
-            { label: 'Array', render: (a) => a.number },
-            { label: 'Assembly Description', render: (a) => a.assembly, total: 'Subtotal' },
-            { label: 'Install Type', render: (a) => a.installType },
-            { label: 'Azimuth', align: 'right', render: (a) => `${a.azimuth}°` },
-            { label: 'Pitch', align: 'right', render: (a) => `${a.pitch}°` },
-            { label: 'Qty', align: 'right', render: (a) => a.qty, total: sum(arrays, (a) => a.qty) },
-            {
-              label: 'kW (DC)',
-              align: 'right',
-              render: (a) => a.kw.toFixed(2),
-              total: sum(arrays, (a) => a.kw).toFixed(2),
-            },
-            {
-              label: 'kWh',
-              align: 'right',
-              render: (a) => formatNumber(a.kwh),
-              total: formatNumber(sum(arrays, (a) => a.kwh)),
-            },
-            { label: 'Orientation', render: (a) => a.orientation ?? 'Portrait' },
-            {
-              label: 'System Loss',
-              align: 'right',
-              render: (a) => formatLoss(a.losses),
-            },
-            {
-              label: 'Net Cost',
-              align: 'right',
-              render: (a) => money(a.cost),
-              total: money(sum(arrays, (a) => a.cost)),
-            },
-          ]}
-        />
-      </ProposalSection>
+        </ProposalSection>
+      )}
 
       {itemLists.map((list) => (
         <ProposalSection key={list} part={list} title={listTitles[list]}>

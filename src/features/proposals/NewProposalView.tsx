@@ -34,6 +34,7 @@ import { CommissionDialog } from './CommissionDialog'
 import { ItemsSection } from './ItemsSection'
 import {
   formFromProposal,
+  formInUse,
   itemLists,
   proposalErrors,
   proposalFromForm,
@@ -142,7 +143,8 @@ export function NewProposalView({
       ? formFromProposal(editing.content)
       : { ...startingForm(defaults, catalog, dealer.showInProposal[kind]), kind: startKind },
   )
-  const [form, setForm] = useState(start)
+  const [entered, setForm] = useState(start)
+  const form = formInUse(entered)
   const [tried, setTried] = useState(false)
   const [picking, setPicking] = useState<ItemList | null>(null)
   const [settingCommission, setSettingCommission] = useState(false)
@@ -259,7 +261,9 @@ export function NewProposalView({
   const build = buildFromForm(form, totals, inverter, catalog, site)
   useShowInProposalMenu({
     entries: [
-      { id: 'system', fill: totals.panels ? 'full' : 'empty' },
+      ...(build.hasSystem
+        ? [{ id: 'system' as const, fill: totals.panels ? ('full' as const) : ('empty' as const) }]
+        : []),
       ...itemLists.map((id) => ({ id, count: build.items[id].length })),
       { id: 'warranty' },
       { id: 'price' },
@@ -386,18 +390,20 @@ export function NewProposalView({
           </ProposalSection>
         )}
 
-        <SystemSection
-          form={form}
-          onChange={setForm}
-          errors={errors}
-          choices={choices}
-          catalog={catalog}
-          inverter={inverter}
-          startAssembly={defaults.useForNew ? defaults.assembly : ''}
-          startInstallType={details.installType}
-          recommendation={recommendation}
-          hideCosts={hideCosts}
-        />
+        {build.hasSystem && (
+          <SystemSection
+            form={form}
+            onChange={setForm}
+            errors={errors}
+            choices={choices}
+            catalog={catalog}
+            inverter={inverter}
+            startAssembly={defaults.useForNew ? defaults.assembly : ''}
+            startInstallType={details.installType}
+            recommendation={recommendation}
+            hideCosts={hideCosts}
+          />
+        )}
 
         {itemLists.map((list) => (
           <ItemsSection
@@ -467,6 +473,7 @@ export function NewProposalView({
         <CommissionDialog
           value={form}
           totals={totals}
+          hasSystem={build.hasSystem}
           costs={defaults.hideCosts ? undefined : { shown: costsShown, onShow: setCostsShown }}
           onSave={(commission) => {
             set(commission)

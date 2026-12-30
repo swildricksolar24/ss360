@@ -81,9 +81,9 @@ export function ItemsSection({
           size="small"
           startIcon={rows.length ? undefined : <AddIcon />}
           onClick={onPick}
-          aria-label={rows.length ? `Add or Change: ${title}` : undefined}
+          aria-label={rows.length ? `Modify: ${title}` : undefined}
         >
-          {rows.length ? 'Add or Change' : listAdd[list]}
+          {rows.length ? 'Modify' : listAdd[list]}
         </Button>
         <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
           {tools}

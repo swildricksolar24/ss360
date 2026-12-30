@@ -11,6 +11,7 @@ const meta = {
   component: BuildPanel,
   args: {
     build: {
+      hasSystem: true,
       panels: { name: 'Hyundai 410 W (sample)', qty: 20 },
       inverter: 'Tesla 7.6 kW (sample)',
       arrays: [
@@ -46,6 +47,7 @@ export const CostsHidden: Story = { args: { costsShown: false } }
 export const Empty: Story = {
   args: {
     build: {
+      hasSystem: true,
       panels: null,
       inverter: null,
       arrays: [],

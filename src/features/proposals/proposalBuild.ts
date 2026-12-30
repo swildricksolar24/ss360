@@ -1,10 +1,12 @@
 import type { ProposalCatalog, ProposalItem, SavedProposal, Site } from '../../api/types'
 import { drawnArrays, type DrawnArray } from './designPicture'
-import { itemLists, pickedItems, type ItemList, type ProposalForm } from './newProposal'
+import { hasSystem, itemLists, pickedItems, type ItemList, type ProposalForm } from './newProposal'
 import type { ProposalTotals } from './proposalTotals'
 
 /** Everything the proposal is made of, for the build panel. */
 export interface ProposalBuild {
+  /** Whether it can have panels and an inverter. An add-on can't. */
+  hasSystem: boolean
   panels: { name: string; qty: number } | null
   inverter: string | null
   /** For the drawing. */
@@ -33,6 +35,7 @@ export function buildFromForm(
   const cost = (list: ItemList) =>
     pickedItems(catalog[list], form[list]).reduce((sum, { item, qty }) => sum + item.price * qty, 0)
   return {
+    hasSystem: hasSystem(form.kind),
     panels: totals.panels ? { name: form.panelModel || 'Panels', qty: totals.panels } : null,
     inverter: form.arrays.length ? inverter || null : null,
     arrays: drawnArrays(form.arrays),
@@ -54,13 +57,14 @@ export function buildFromForm(
 const costOf = (items: ProposalItem[]) => items.reduce((sum, { price, qty }) => sum + price * qty, 0)
 
 export function buildFromSaved(
-  { breakdown, equipment, productionKwh }: SavedProposal,
+  { content, breakdown, equipment, productionKwh }: SavedProposal,
   site: Site,
 ): ProposalBuild {
   const part = (name: string) => equipment.find((e) => e.part === name)
   const panel = part('Panel')
   const warranties = [...breakdown.equipmentWarranty, ...breakdown.installerWarranty]
   return {
+    hasSystem: hasSystem(content.kind),
     panels: panel ? { name: panel.name, qty: panel.qty } : null,
     inverter: part('Inverter')?.name ?? null,
     arrays: drawnArrays(breakdown.arrays),

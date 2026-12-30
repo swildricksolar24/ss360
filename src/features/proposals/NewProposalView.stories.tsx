@@ -40,6 +40,8 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Default: Story = {}
+/** For a system that is already there: no panels or inverter. */
+export const AddOn: Story = { args: { startKind: 'addOn' } }
 export const WithPanels: Story = {
   play: async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Add Array' }))
@@ -55,14 +57,14 @@ export const WithPanels: Story = {
 /** Ticking items and how many of each. */
 export const Catalog: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Modify: Adders' }))
     await expect(await screen.findByRole('dialog', { name: 'Adders' })).toBeInTheDocument()
   },
 }
 /** The same picker as a table, on one group. */
 export const CatalogTable: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Modify: Adders' }))
     const picker = within(await screen.findByRole('dialog', { name: 'Adders' }))
     await userEvent.click(picker.getByRole('button', { name: /^Control/ }))
     await userEvent.click(picker.getByRole('button', { name: 'Table' }))
@@ -74,7 +76,7 @@ export const CatalogTable: Story = {
 /** With a starred item, and only the favorites showing. */
 export const CatalogFavorites: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Modify: Adders' }))
     const picker = within(await screen.findByRole('dialog', { name: 'Adders' }))
     await userEvent.click(picker.getByRole('button', { name: 'Favorite: Critter guard (sample)' }))
     await userEvent.click(picker.getByRole('button', { name: /^Favorites/ }))
@@ -86,7 +88,7 @@ export const CatalogFavorites: Story = {
 /** The whole catalog in one table. */
 export const CatalogUngrouped: Story = {
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Add or Change: Adders' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Modify: Adders' }))
     const picker = within(await screen.findByRole('dialog', { name: 'Adders' }))
     await userEvent.click(picker.getByRole('switch', { name: 'By Group' }))
     await userEvent.click(picker.getByRole('button', { name: 'Table' }))

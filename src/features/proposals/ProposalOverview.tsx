@@ -14,6 +14,7 @@ import { layout, textStyle } from '../../theme'
 import { drawnArrays } from './designPicture'
 import { DesignDrawing } from './DesignDrawing'
 import { EditButton } from './EditButton'
+import { hasSystem } from './newProposal'
 
 export interface ProposalOverviewProps {
   saved: SavedProposal
@@ -123,8 +124,12 @@ export function ProposalOverview({
         <Facts
           label="Equipment"
           facts={[
-            ['Panel', named('Panel')],
-            ['Inverter', named('Inverter')],
+            ...(hasSystem(saved.content.kind)
+              ? ([
+                  ['Panel', named('Panel')],
+                  ['Inverter', named('Inverter')],
+                ] satisfies [string, string][])
+              : []),
             ['Battery', named('Battery')],
             ['Adders', named('Adder')],
           ]}

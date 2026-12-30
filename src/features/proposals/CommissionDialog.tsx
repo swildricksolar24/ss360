@@ -1,14 +1,27 @@
+import CloseIcon from '@mui/icons-material/Close'
+import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
-import DialogTitle from '@mui/material/DialogTitle'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import IconButton from '@mui/material/IconButton'
+import InputAdornment from '@mui/material/InputAdornment'
 import Switch from '@mui/material/Switch'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
+import type { Theme } from '@mui/material/styles'
+import Typography from '@mui/material/Typography'
+import useMediaQuery from '@mui/material/useMediaQuery'
 import { useId, useState, type ReactNode } from 'react'
-import { ListRow, RowList } from '../../components/data'
+import { InfoTip } from '../../components/data'
 import { FieldGrid, FormDialog, FormSection, TextField, useFormSending } from '../../components/form'
-import { formatCurrency } from '../../lib/format'
+import { formatCurrency, formatNumber } from '../../lib/format'
 import { parseNumber } from '../../lib/parseNumber'
+import { radius, size, textStyle } from '../../theme'
 import { amountError, type ProposalForm } from './newProposal'
 import type { ProposalTotals } from './proposalTotals'
 
@@ -18,7 +31,12 @@ export interface CommissionDialogProps {
   /** Only one of the two is kept: the one that was typed. The other is worked out from it. */
   value: Commission
   totals: Pick<ProposalTotals, 'baseCost' | 'extraCost' | 'kw'>
-  /** Whether costs show, here, on the page and in Your Build. Left out when the dealer always hides them. */
+  /** An add-on has no panels, so nothing in it goes per watt. */
+  hasSystem: boolean
+  /**
+   * Whether costs show on the page and in Your Build. In here they always do, unless the dealer hides them
+   * for good: then this is left out.
+   */
   costs?: { shown: boolean; onShow: (shown: boolean) => void }
   /** Above the fields, e.g. what a change does to the plans. */
   note?: ReactNode
@@ -27,6 +45,8 @@ export interface CommissionDialogProps {
   onClose: () => void
 }
 
+const title = 'Commission'
+const description = 'Only you can see this.'
 const plain = (n: number, digits: number) => String(Number(n.toFixed(digits)))
 
 /** What was typed, as one amount. A proposal from before could have both, which were added up. */
@@ -40,19 +60,18 @@ function startWith({ perWatt, lumpSum }: Commission, watts: number) {
 }
 
 /**
- * The commission and what it's worked out from, off the page so a customer looking on doesn't see it.
+ * The commission and what it does to the price, off the page so a customer looking on doesn't see it.
  * Opens from the dollar sign at the top of Your Build. As on live, typing the commission per watt works
  * out the lump sum, and the other way around.
  */
-export function CommissionDialog({ value, totals, costs, note, onSave, onClose }: CommissionDialogProps) {
-  const { baseCost, extraCost } = totals
+export function CommissionDialog(props: CommissionDialogProps) {
+  const { value, totals, hasSystem, costs, note, onSave, onClose } = props
   const watts = totals.kw * 1000
-  const titleId = useId()
-  const switchId = useId()
   const [start] = useState(() => startWith(value, watts))
   const [typed, setTyped] = useState(start)
   const [tried, setTried] = useState(false)
   const { state, send } = useFormSending()
+  const phone = usePhone()
 
   const amount = parseNumber(typed.text) || 0
   const commission = typed.field === 'perWatt' ? amount * watts : amount
@@ -70,56 +89,31 @@ export function CommissionDialog({ value, totals, costs, note, onSave, onClose }
       onChange={(event) => setTyped({ field: name, text: event.target.value })}
       error={typed.field === name ? error : undefined}
       disabled={name === 'perWatt' && !watts}
-      helperText={name === 'perWatt' && !watts ? 'Needs panels' : undefined}
-      slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 12 } }}
+      helperText={name === 'perWatt' && !watts ? 'Add panels first' : undefined}
+      slotProps={{
+        htmlInput: { inputMode: 'decimal', maxLength: 12 },
+        input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
+      }}
     />
   )
-  const perWatt = (n: number) => (watts ? formatCurrency(n / watts) : '--')
-  const cost = baseCost + extraCost
-
-  const figures = (
-    <RowList label="Commission and costs">
-      {onSave ? null : (
-        <ListRow compact detail="Per Watt" end={commission && watts ? perWatt(commission) : '--'} />
-      )}
-      <ListRow compact detail="Commission" end={<b>{formatCurrency(commission)}</b>} />
-      {costs?.shown && (
-        <>
-          <ListRow compact detail="Base Cost" end={formatCurrency(baseCost)} />
-          <ListRow compact detail="Extra Cost (fees)" end={formatCurrency(extraCost)} />
-          <ListRow compact detail="Base PPW" end={perWatt(cost)} />
-          <ListRow compact detail="System PPW (with commission)" end={perWatt(cost + commission)} />
-        </>
-      )}
-      {costs && (
-        <ListRow
-          compact
-          detail={<label htmlFor={switchId}>Show costs here, on the page and in Your Build</label>}
-          end={
-            <Switch id={switchId} size="small" checked={costs.shown} onChange={(_, on) => costs.onShow(on)} />
-          }
-        />
-      )}
-    </RowList>
-  )
+  const breakdown = <Breakdown totals={totals} hasSystem={hasSystem} commission={commission} />
 
   if (!onSave)
     return (
-      <Dialog open onClose={onClose} aria-labelledby={titleId} fullWidth maxWidth="xs">
-        <DialogTitle id={titleId}>Commission</DialogTitle>
-        <DialogContent>{figures}</DialogContent>
-        <DialogActions>
-          <Button variant="contained" onClick={onClose}>
-            Done
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ReadWindow costs={costs} onClose={onClose}>
+        {costs ? (
+          breakdown
+        ) : (
+          <Breakdown totals={totals} hasSystem={hasSystem} commission={commission} only="commission" />
+        )}
+      </ReadWindow>
     )
 
   return (
     <FormDialog
-      title="Commission"
-      description="Only for you. The customer doesn't see it."
+      title={title}
+      description={description}
+      actions={!phone && <HideCosts costs={costs} />}
       size="sm"
       submitLabel="Save"
       dirty={typed.text !== start.text || (typed.field !== start.field && typed.text !== '')}
@@ -134,18 +128,213 @@ export function CommissionDialog({ value, totals, costs, note, onSave, onClose }
         })
       }}
     >
+      {phone && <HideCosts costs={costs} />}
       {note}
       <FormSection
-        title="Per watt or lump sum"
-        description="Type either one. The other is worked out from it."
+        title="Your Commission"
+        description={hasSystem ? 'Enter either one. The other fills in by itself.' : undefined}
         headingLevel={3}
       >
         <FieldGrid columns={2}>
-          {field('perWatt', 'Per Watt ($)')}
-          {field('lumpSum', 'Lump Sum ($)')}
+          {hasSystem && field('perWatt', 'Per Watt')}
+          {field('lumpSum', 'Lump Sum')}
         </FieldGrid>
-        {figures}
       </FormSection>
+      {costs && (
+        <FormSection title="Price Breakdown" description={sizeText(totals.kw, hasSystem)} headingLevel={3}>
+          {breakdown}
+        </FormSection>
+      )}
     </FormDialog>
+  )
+}
+
+const sizeText = (kw: number, hasSystem: boolean) =>
+  hasSystem
+    ? kw
+      ? `System Size: ${formatNumber(Math.round(kw * 100) / 100)} kW`
+      : 'Add panels to see the price per watt (PPW).'
+    : undefined
+
+/** There, the switch has no room beside the title, so it goes under it. */
+const usePhone = () => useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'))
+
+/** A switch, so it says whether costs are hidden now. */
+function HideCosts({ costs }: Pick<CommissionDialogProps, 'costs'>) {
+  if (!costs) return null
+  return (
+    // As tall as the close button, to line up with it.
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0, height: size.menuIcon }}>
+      <FormControlLabel
+        label="Hide Costs"
+        labelPlacement="start"
+        sx={{ m: 0, gap: 0.5, '& .MuiFormControlLabel-label': textStyle.label }}
+        control={
+          <Switch
+            size="small"
+            color="secondary"
+            checked={!costs.shown}
+            onChange={(_, hide) => costs.onShow(!hide)}
+          />
+        }
+      />
+      <InfoTip label="About Hide Costs">
+        Hides every cost on the proposal and in Your Build. The Price Breakdown in here always shows.
+      </InfoTip>
+    </Box>
+  )
+}
+
+interface Line {
+  label: string
+  info?: string
+  /** What the line does to the ones above it. */
+  sign?: '+' | '='
+  amount: number
+  /** The two results stand out, the last one most. */
+  result?: 'base' | 'system'
+}
+
+/**
+ * How the price comes about, to read from the top down: the costs make the base price, and the
+ * commission on top of it the system's. Each line is in dollars and, for a system with panels, per watt.
+ */
+function Breakdown({
+  totals: { baseCost, extraCost, kw },
+  hasSystem,
+  commission,
+  only,
+}: Pick<CommissionDialogProps, 'totals' | 'hasSystem'> & { commission: number; only?: 'commission' }) {
+  const watts = kw * 1000
+  const cost = baseCost + extraCost
+  const added: Line = {
+    label: 'Commission',
+    info: 'What you earn. It is added on top of the cost.',
+    sign: only ? undefined : '+',
+    amount: commission,
+  }
+  const lines: Line[] = only
+    ? [added]
+    : [
+        {
+          label: 'Base Cost',
+          info: hasSystem
+            ? 'Panels, inverter, battery, adders, main service and extended warranties.'
+            : 'Battery, adders, main service and extended warranties.',
+          amount: baseCost,
+        },
+        {
+          label: 'Extra Cost',
+          info: 'Fees set by the office, such as permit and design fees.',
+          sign: '+',
+          amount: extraCost,
+        },
+        {
+          label: hasSystem ? 'Base PPW' : 'Total Cost',
+          info: hasSystem
+            ? 'Price per watt before commission: Base Cost plus Extra Cost, divided by the watts in the system.'
+            : 'Base Cost plus Extra Cost, before commission.',
+          sign: '=',
+          amount: cost,
+          result: 'base',
+        },
+        added,
+        {
+          label: hasSystem ? 'System PPW' : 'Total With Commission',
+          info: hasSystem
+            ? 'Price per watt with commission: Base PPW plus your commission per watt.'
+            : 'Total Cost plus your commission.',
+          sign: '=',
+          amount: cost + commission,
+          result: 'system',
+        },
+      ]
+  return (
+    <Box sx={{ border: 1, borderColor: 'divider', borderRadius: `${radius.control}px`, overflow: 'hidden' }}>
+      <Table
+        size="small"
+        aria-label="Price Breakdown"
+        sx={{
+          '& th, & td': { px: { xs: 1, sm: 1.5 }, py: 1.25 },
+          '& thead th': { whiteSpace: 'nowrap' },
+          '& tbody tr:last-child > *': { borderBottom: 0 },
+          '& tbody th': { ...textStyle.small, color: 'text.primary' },
+          '& .base > *': { bgcolor: 'st.toolStrip', fontWeight: 'fontWeightBold' },
+          '& .system > *': {
+            bgcolor: 'st.accentBg',
+            color: 'st.accent',
+            ...textStyle.itemTitle,
+          },
+        }}
+      >
+        <TableHead>
+          <TableRow>
+            <TableCell>Description</TableCell>
+            <TableCell align="right">Amount</TableCell>
+            {hasSystem && <TableCell align="right">Per Watt</TableCell>}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {lines.map(({ label, info, sign, amount, result }) => (
+            <TableRow key={label} className={result}>
+              <TableCell component="th" scope="row">
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                  {!only && (
+                    <Box
+                      component="span"
+                      aria-hidden
+                      sx={{ width: (theme) => theme.spacing(2), flexShrink: 0, color: 'text.secondary' }}
+                    >
+                      {sign}
+                    </Box>
+                  )}
+                  {label}
+                  {info && <InfoTip label={`About ${label}`}>{info}</InfoTip>}
+                </Box>
+              </TableCell>
+              <TableCell align="right">{formatCurrency(amount)}</TableCell>
+              {hasSystem && (
+                <TableCell align="right">{watts ? formatCurrency(amount / watts) : '--'}</TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Box>
+  )
+}
+
+/** The same window once a plan is accepted: nothing to fill in. */
+function ReadWindow({
+  costs,
+  onClose,
+  children,
+}: Pick<CommissionDialogProps, 'costs' | 'onClose'> & { children: ReactNode }) {
+  const titleId = useId()
+  const phone = usePhone()
+  return (
+    <Dialog open onClose={onClose} aria-labelledby={titleId} fullWidth maxWidth="sm">
+      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2, px: { xs: 2, sm: 3 }, py: 2 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography id={titleId} variant="h1" component="h2">
+            {title}
+          </Typography>
+          <Typography color="textSecondary">{description}</Typography>
+        </Box>
+        {!phone && <HideCosts costs={costs} />}
+        <IconButton aria-label="Close" onClick={onClose} edge="end">
+          <CloseIcon />
+        </IconButton>
+      </Box>
+      <DialogContent sx={{ px: { xs: 2, sm: 3 }, pt: 0 }}>
+        {phone && <HideCosts costs={costs} />}
+        {children}
+      </DialogContent>
+      <DialogActions>
+        <Button variant="contained" onClick={onClose}>
+          Done
+        </Button>
+      </DialogActions>
+    </Dialog>
   )
 }

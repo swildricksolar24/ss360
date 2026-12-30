@@ -555,13 +555,16 @@ test('a proposal opens with its own menu and build panel', async ({ page }) => {
 })
 
 test('a saved proposal is open to change, and its design downloads', async ({ page }) => {
-  await page.goto('/accounts/C1000106/proposals/106-0006-01-01')
+  await page.goto('/accounts/C1000107/proposals/107-0007-01-01')
   await page.getByRole('button', { name: 'Add Array' }).click()
-  await page.getByRole('textbox', { name: /^Qty/ }).fill('12')
+  await page.getByRole('textbox', { name: /^Qty/ }).last().fill('12')
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download Design' }).click()
-  expect((await download).suggestedFilename()).toBe('106-0006-01-01-design.png')
-  await page.getByRole('combobox', { name: /^Install Type/ }).click()
+  expect((await download).suggestedFilename()).toBe('107-0007-01-01-design.png')
+  await page
+    .getByRole('combobox', { name: /^Install Type/ })
+    .last()
+    .click()
   await page.getByRole('option', { name: 'Concrete Tile' }).click()
   await page.getByRole('button', { name: 'Save Changes' }).click()
   await expect(page.getByText('Saved. Generate the plans again for new prices.')).toBeVisible()

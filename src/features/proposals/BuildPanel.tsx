@@ -224,11 +224,13 @@ export function BuildPanel({
         ))}
       </Box>
 
-      <Part id="system" title={systemTitle} cost={cost('system')}>
-        {build.panels && <Line name={build.panels.name} qty={build.panels.qty} />}
-        {build.inverter && <Line name={build.inverter} qty={1} />}
-        {build.kw > 0 && <Line name="System Size" end={`${formatNumber(build.kw)} kW`} />}
-      </Part>
+      {build.hasSystem && (
+        <Part id="system" title={systemTitle} cost={cost('system')}>
+          {build.panels && <Line name={build.panels.name} qty={build.panels.qty} />}
+          {build.inverter && <Line name={build.inverter} qty={1} />}
+          {build.kw > 0 && <Line name="System Size" end={`${formatNumber(build.kw)} kW`} />}
+        </Part>
+      )}
       {itemLists.map((list) => (
         <Part key={list} id={list} title={listTitles[list]} cost={cost(list)}>
           {build.items[list].map((item) => (

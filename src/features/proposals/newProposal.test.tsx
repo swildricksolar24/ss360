@@ -215,9 +215,42 @@ describe('Add Proposal', () => {
     expect(saved).toHaveLength(0)
   })
 
+  it('has no panels or inverter on an add-on, and keeps them for when the type goes back', async () => {
+    const saved = watchSaves()
+    await open()
+    await addArray('20')
+    const type = async (from: string, to: string) => {
+      await userEvent.click(button(`Type: ${from}. Change it`))
+      await userEvent.click(await screen.findByRole('button', { name: to }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+    const menu = within(screen.getByRole('navigation', { name: 'Proposal' }))
+    const build = within(screen.getByRole('complementary', { name: 'Your Build' }))
+    await type('Solar', 'Add-On')
+    expect(screen.queryByRole('region', { name: 'Panels + Inverters' })).not.toBeInTheDocument()
+    expect(menu.queryByRole('link', { name: /^Panels \+ Inverters/ })).not.toBeInTheDocument()
+    expect(build.queryByRole('link', { name: 'Panels + Inverters' })).not.toBeInTheDocument()
+    expect(figure('Production (kWh)')).toHaveTextContent('--')
+    // So its commission is one amount, and its price has nothing per watt.
+    await userEvent.click(button('Commission'))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Commission' }))
+    expect(dialog.queryByText(/Per Watt|PPW/)).not.toBeInTheDocument()
+    await fill(dialog.getByRole('textbox', { name: /^Lump Sum/ }), '600')
+    expect(dialog.getByRole('row', { name: /^Total With Commission/ })).toHaveTextContent('$1,000.00')
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await type('Add-On', 'Solar')
+    expect(box(/^Qty/)).toHaveValue('20')
+    expect(menu.getByRole('link', { name: /^Panels \+ Inverters/ })).toBeInTheDocument()
+    await type('Solar', 'Add-On')
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({ kind: 'addOn', arrays: [] })
+  })
+
   it('picks adders from the catalog', async () => {
     await open()
-    await userEvent.click(button('Add or Change: Adders'))
+    await userEvent.click(button('Modify: Adders'))
     const catalogWindow = await screen.findByRole('dialog', { name: 'Adders' })
     const inWindow = within(catalogWindow)
     await userEvent.click(inWindow.getByRole('textbox', { name: 'Search Adders' }))
@@ -231,7 +264,7 @@ describe('Add Proposal', () => {
     await fill(quantity, '2')
     await userEvent.click(inWindow.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(catalogWindow).not.toBeInTheDocument())
-    expect(button('Add or Change: Adders')).toHaveFocus()
+    expect(button('Modify: Adders')).toHaveFocus()
     expect(box(/^Quantity of Critter guard/)).toHaveValue('2')
     await userEvent.click(button('Remove Critter guard (sample)'))
     expect(screen.queryByText('Critter guard (sample)')).not.toBeInTheDocument()
@@ -366,7 +399,9 @@ describe('Add Proposal', () => {
     const showCosts = async () => {
       await userEvent.click(build.getByRole('button', { name: 'Commission' }))
       const window_ = within(await screen.findByRole('dialog', { name: 'Commission' }))
-      await userEvent.click(window_.getByRole('switch', { name: /^Show costs/ }))
+      await userEvent.click(window_.getByRole('switch', { name: 'Hide Costs' }))
+      // Only you can see this window, so its own figures stay.
+      expect(window_.getByRole('row', { name: /^Base Cost/ })).toHaveTextContent('$12,900.00')
       await userEvent.click(window_.getByRole('button', { name: 'Cancel' }))
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     }
@@ -406,6 +441,18 @@ describe('Add Proposal', () => {
     expect(perWatt()).toHaveValue('0.1')
     await fill(perWatt(), '0.5')
     expect(lumpSum()).toHaveValue('4100')
+    // The costs make the base price, and the commission on top of it the system's.
+    const line = (label: string) =>
+      within(dialog.getByRole('row', { name: new RegExp(`^${label}`) }))
+        .getAllByRole('cell')
+        .map((c) => c.textContent)
+    expect(line('Base Cost')).toEqual(['$12,900.00', '$1.57'])
+    expect(line('Extra Cost')).toEqual(['$0.00', '$0.00'])
+    expect(line('Base PPW')).toEqual(['$12,900.00', '$1.57'])
+    expect(line('Commission')).toEqual(['$4,100.00', '$0.50'])
+    expect(line('System PPW')).toEqual(['$17,000.00', '$2.07'])
+    await userEvent.click(dialog.getByRole('button', { name: 'About Base PPW' }))
+    expect(await screen.findByRole('tooltip', { name: /before commission/ })).toBeInTheDocument()
     await save(dialog)
     await userEvent.click(button('Save Proposal'))
     await waitFor(() => expect(saved).toHaveLength(1))
@@ -474,7 +521,7 @@ describe('Add Proposal', () => {
 
   const openAdders = async () => {
     await open()
-    await userEvent.click(button('Add or Change: Adders'))
+    await userEvent.click(button('Modify: Adders'))
     return within(await screen.findByRole('dialog', { name: 'Adders' }))
   }
   const itemBoxes = (inside: ReturnType<typeof within>) =>

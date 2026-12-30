@@ -70,6 +70,25 @@ describe('Saved proposal', () => {
     expect(await screen.findByRole('table', { name: 'Proposals' })).toBeInTheDocument()
   })
 
+  it('has no panels or inverter on an add-on', async () => {
+    // One to change, and one to read.
+    for (const status of ['Created', 'Accepted']) {
+      const { unmount } = await open(sample((p) => p.status === status && p.type === 'Add On'))
+      expect(screen.getByRole('region', { name: 'Battery' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Panels + Inverters' })).not.toBeInTheDocument()
+      const menu = within(screen.getByRole('navigation', { name: 'Proposal' }))
+      expect(menu.queryByRole('link', { name: /^Panels \+ Inverters/ })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('switch', { name: 'New Layout' }))
+      if (status === 'Created') {
+        const tiles = await screen.findByRole('list', { name: 'Proposal parts' })
+        expect(tiles).not.toHaveTextContent('Panels + Inverters')
+        expect(screen.getByRole('region', { name: 'System summary' })).not.toHaveTextContent('Inverters')
+      }
+      unmount()
+      localStorage.clear()
+    }
+  })
+
   it('compares the plans, with commission hidden until asked for', async () => {
     await open(created)
     expect(step().getByRole('heading', { name: 'Share a plan with the customer' })).toBeInTheDocument()
@@ -134,8 +153,12 @@ describe('Saved proposal', () => {
     const commission = within(await screen.findByRole('dialog', { name: 'Commission' }))
     expect(commission.queryByRole('textbox')).not.toBeInTheDocument()
     expect(commission.getByText('Base Cost')).toBeInTheDocument()
-    await userEvent.click(commission.getByRole('switch', { name: /^Show costs/ }))
-    expect(commission.queryByText('Base Cost')).not.toBeInTheDocument()
+    const hide = commission.getByRole('switch', { name: 'Hide Costs' })
+    expect(hide).not.toBeChecked()
+    await userEvent.click(hide)
+    expect(hide).toBeChecked()
+    expect(commission.getByText('Base Cost')).toBeInTheDocument()
+    expect(commission.getByRole('row', { name: /^Commission/ })).toHaveTextContent('$1,500.00')
     await userEvent.click(commission.getByRole('button', { name: 'Done' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(build().queryByText(/\$/)).not.toBeInTheDocument()
@@ -547,6 +570,8 @@ describe('The rules', () => {
     }
     expect(proposalStep(draft).action).toBe('generate')
     expect(proposalStep({ ...draft, equipment: [] }).action).toBe('edit')
+    const addOn = { ...draft, equipment: [], content: { ...draft.content, kind: 'addOn' as const } }
+    expect(proposalStep(addOn).text).not.toContain('panels')
   })
 })
 

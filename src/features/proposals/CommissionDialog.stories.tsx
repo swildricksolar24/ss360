@@ -8,7 +8,8 @@ const meta = {
   component: CommissionDialog,
   args: {
     value: { perWatt: '0.5', lumpSum: '' },
-    totals: { baseCost: 15550, extraCost: 0, kw: 8.2 },
+    totals: { baseCost: 15550, extraCost: 450, kw: 8.2 },
+    hasSystem: true,
     costs: { shown: true, onShow: fn() },
     onSave: fn(),
     onClose: fn(),
@@ -22,6 +23,15 @@ export const Default: Story = {}
 export const NoPanelsYet: Story = {
   args: { value: { perWatt: '', lumpSum: '' }, totals: { baseCost: 350, extraCost: 0, kw: 0 } },
 }
+/** Nothing goes per watt: it has no panels. */
+export const AddOn: Story = {
+  args: {
+    value: { perWatt: '', lumpSum: '1500' },
+    totals: { baseCost: 6600, extraCost: 0, kw: 0 },
+    hasSystem: false,
+  },
+}
+export const CostsHidden: Story = { args: { costs: { shown: false, onShow: fn() } } }
 /** Settings → System → "Hide All Equipment Costs from User" is on. */
 export const DealerHidesCosts: Story = { args: { costs: undefined } }
 /** Once a plan is accepted. */

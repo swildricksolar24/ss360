@@ -76,6 +76,12 @@ export interface ProposalForm extends Record<ItemList, Quantities>, Record<Amoun
   designLocation: DesignLocation | null
 }
 
+/** An add-on goes with a system that is already there, so it has no panels or inverter of its own. */
+export const hasSystem = (kind: ProposalForm['kind']) => kind !== 'addOn'
+/** The form without what its type doesn't have. The arrays come back if the type is changed back. */
+export const formInUse = (form: ProposalForm): ProposalForm =>
+  hasSystem(form.kind) || !form.arrays.length ? form : { ...form, arrays: [] }
+
 export const proposalLimits = { proposalName: 250 }
 
 export function startingForm(

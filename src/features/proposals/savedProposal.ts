@@ -2,6 +2,7 @@ import type { Proposal, SavedProposal } from '../../api/types'
 import { formatDate } from '../../lib/format'
 import { officeStops } from '../orders/officeStops'
 import { isComplete } from './checklistQuestions'
+import { hasSystem } from './newProposal'
 
 /** Can still be edited, sent and accepted. */
 export const isOpen = ({ status }: Proposal) => status !== 'Accepted' && status !== 'Canceled'
@@ -33,7 +34,7 @@ export interface ProposalStep {
 
 /** The one thing to do about this proposal right now, for the top of its page. */
 export function proposalStep(saved: SavedProposal): ProposalStep {
-  const { proposal, equipment, submittedOn } = saved
+  const { proposal, content, equipment, submittedOn } = saved
   if (proposal.status === 'Canceled')
     return {
       tone: 'done',
@@ -54,7 +55,7 @@ export function proposalStep(saved: SavedProposal): ProposalStep {
           tone: 'need',
           kind: 'Next step',
           title: 'Add equipment',
-          text: 'Plans can be generated once the proposal has panels, a battery or another item.',
+          text: `Plans can be generated once the proposal has ${hasSystem(content.kind) ? 'panels, ' : ''}a battery or another item.`,
           action: 'edit',
         }
   if (proposal.status === 'Created')

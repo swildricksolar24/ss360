@@ -16,7 +16,7 @@ import { formatCurrency, formatNumber } from '../../lib/format'
 import { designStudioUrl } from '../../lib/paths'
 import { layout, radius, size, textStyle } from '../../theme'
 import { MapPreview } from '../sites/MapPreview'
-import { systemTitle } from './newProposal'
+import { hasSystem, systemTitle } from './newProposal'
 import type { ProposalEditing } from './ProposalDetails'
 import type { EditPart } from './ProposalPartDialog'
 
@@ -167,11 +167,15 @@ function tilesFor({ content, breakdown, equipment }: SavedProposal) {
     (content.consultantDiscount || content.dealerDiscount) && 'Discounts',
   ].filter(Boolean)
   const tiles: { title: string; part: EditPart; summary: string }[] = [
-    {
-      title: systemTitle,
-      part: panels ? 'system' : 'addArray',
-      summary: panels ? `${panels} panels · ${formatNumber(Math.round(kw * 100) / 100)} kW` : '',
-    },
+    ...(hasSystem(content.kind)
+      ? [
+          {
+            title: systemTitle,
+            part: panels ? ('system' as const) : ('addArray' as const),
+            summary: panels ? `${panels} panels · ${formatNumber(Math.round(kw * 100) / 100)} kW` : '',
+          },
+        ]
+      : []),
     { title: 'Battery', part: 'batteries', summary: names('Battery') },
     { title: 'Adders', part: 'adders', summary: names('Adder') },
     { title: 'Main Service', part: 'mainService', summary: names('Main Service') },
@@ -269,8 +273,12 @@ function SystemSummary({ saved, site }: { saved: SavedProposal; site: Site }) {
   ]
   const kw = breakdown.arrays.reduce((n, a) => n + a.kw, 0)
   const rows: [string, string, string | null][] = [
-    ['Panels', 'Panel', kw ? `${formatNumber(Math.round(kw * 100) / 100)} kW` : null],
-    ['Inverters', 'Inverter', null],
+    ...(hasSystem(saved.content.kind)
+      ? ([
+          ['Panels', 'Panel', kw ? `${formatNumber(Math.round(kw * 100) / 100)} kW` : null],
+          ['Inverters', 'Inverter', null],
+        ] satisfies [string, string, string | null][])
+      : []),
     ['Battery', 'Battery', null],
     ['Adders', 'Adder', null],
   ]
