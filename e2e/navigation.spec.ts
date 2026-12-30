@@ -149,7 +149,7 @@ test('opens an account from the list and moves around with its own menu', async 
   await expect(page.getByRole('table', { name: 'Files' })).toBeInViewport()
   await page.goBack()
   await expect(page).toHaveURL(/\/details$/)
-  await page.getByRole('button', { name: 'Requests' }).click()
+  await page.getByRole('button', { name: 'More for this account' }).click()
   await page.getByRole('menuitem', { name: 'STF Credit Check' }).click()
   await expect(page.getByText(/"STF Credit Check" is being rebuilt/)).toBeVisible()
 })
@@ -277,7 +277,7 @@ test('an account has its own menu beside the main one, and the two take turns', 
   // The account's menu is open, 8px from the main one, which is folded.
   await expect(menu.getByRole('link', { name: 'Orders (1), needs changes' })).toBeVisible()
   await expect(inMain).toHaveCount(0)
-  await expect.poll(width(menu)).toBe(216)
+  await expect.poll(width(menu)).toBe(224)
   await expect.poll(width(main)).toBe(72)
   const gap = (await menu.boundingBox())!.x - ((await main.boundingBox())!.x + 72)
   expect(gap).toBe(8)
@@ -289,7 +289,7 @@ test('an account has its own menu beside the main one, and the two take turns', 
   await expect(menu.getByText('Activity Log', { exact: true })).toBeHidden()
   await page.locator('main').click({ position: { x: 4, y: 4 } })
   await page.keyboard.press(']')
-  await expect.poll(width(menu)).toBe(216)
+  await expect.poll(width(menu)).toBe(224)
   await expect.poll(width(main)).toBe(72)
 
   // Small tablets: icons under Accounts, named on focus.
@@ -321,7 +321,7 @@ test('a link to one part of an account lands on it on a phone', async ({ page })
 
 test('a dealer can send a design request from an account', async ({ page }) => {
   await page.goto('/accounts/C1000130/details')
-  await page.getByRole('button', { name: 'Requests' }).click()
+  await page.getByRole('button', { name: 'More for this account' }).click()
   await page.getByRole('menuitem', { name: 'Design Request' }).click()
   const form = page.getByRole('dialog', { name: 'Design Request' })
   await form.getByText('Battery Only', { exact: true }).click()
@@ -334,7 +334,7 @@ test('a dealer can send a design request from an account', async ({ page }) => {
 
 test('a dealer can ask for a site survey from an account', async ({ page }) => {
   await page.goto('/accounts/C1000130/details')
-  await page.getByRole('button', { name: 'Requests' }).click()
+  await page.getByRole('button', { name: 'More for this account' }).click()
   await page.getByRole('menuitem', { name: 'Survey Request' }).click()
   const form = page.getByRole('dialog', { name: 'Site Survey Request' })
   await form.getByRole('textbox', { name: /^Note/ }).fill('Call before visiting')

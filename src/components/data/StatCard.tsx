@@ -15,7 +15,7 @@ export interface StatCardProps {
 }
 
 /**
- * Round 12 count card: the label above a big Montserrat number. A card with work waiting gets an
+ * Round 12 count card: the label above a big number. A card with work waiting gets an
  * orange number and top edge; zero reads muted. The selected card gets a green ring.
  */
 export function StatCard({ value, label, note, selected = false, tone = 'default', onClick }: StatCardProps) {
@@ -58,7 +58,6 @@ export function StatCard({ value, label, note, selected = false, tone = 'default
         component="span"
         sx={{
           ...textStyle.number,
-          fontVariantNumeric: 'tabular-nums',
           color: warning ? 'warning.main' : empty ? 'text.secondary' : 'text.primary',
         }}
       >

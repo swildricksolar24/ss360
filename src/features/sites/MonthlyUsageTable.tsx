@@ -23,7 +23,7 @@ import {
   type UsageColumn,
 } from './monthlyUsage'
 
-const numeric = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const
+const numeric = { textAlign: 'right' } as const
 /** The month names stay in view while the table scrolls sideways on small screens. */
 const pinned = { position: 'sticky', left: 0, zIndex: 1, bgcolor: 'background.paper' } as const
 

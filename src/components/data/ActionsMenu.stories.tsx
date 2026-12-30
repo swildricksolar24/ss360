@@ -28,10 +28,11 @@ export const Open: Story = {
   },
 }
 
-/** Items with an icon and a line under the label, as in an account's Requests menu. One is switched off and says why. */
+/** Items with an icon and a line under the label, as in an account's More menu. One is switched off and says why. */
 export const WithIconsAndDescriptions: Story = {
   args: {
-    label: 'Requests',
+    label: 'More',
+    fullLabel: 'More for this account',
     size: 'small',
     actions: [
       {
@@ -50,7 +51,7 @@ export const WithIconsAndDescriptions: Story = {
     ],
   },
   play: async () => {
-    await userEvent.click(screen.getByRole('button', { name: 'Requests' }))
+    await userEvent.click(screen.getByRole('button', { name: 'More for this account' }))
     await expect(
       await screen.findByRole('menuitem', { name: 'STF Credit Check' }),
     ).toHaveAccessibleDescription("Check the customer's credit.")

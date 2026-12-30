@@ -50,7 +50,7 @@ export function PlainTable<T>({ label, columns, rows, getRowId, emptyText }: Pla
           '& th:first-of-type, & td:first-of-type': { pl: 0 },
           '& th:last-of-type, & td:last-of-type': { pr: 0 },
           [`& ${hasTotals ? 'tfoot' : 'tbody'} tr:last-child td`]: { borderBottom: 0 },
-          '& tfoot td': { typography: 'body1', fontWeight: 700, color: 'text.primary' },
+          '& tfoot td': { typography: 'subtitle2', color: 'text.primary' },
         }}
       >
         <TableHead>
@@ -66,11 +66,7 @@ export function PlainTable<T>({ label, columns, rows, getRowId, emptyText }: Pla
           {rows.map((row, i) => (
             <TableRow key={getRowId(row, i)}>
               {columns.map((c, cell) => (
-                <TableCell
-                  key={cell}
-                  align={c.align}
-                  sx={{ whiteSpace: c.noWrap ? 'nowrap' : undefined, fontVariantNumeric: 'tabular-nums' }}
-                >
+                <TableCell key={cell} align={c.align} sx={{ whiteSpace: c.noWrap ? 'nowrap' : undefined }}>
                   {c.render(row)}
                 </TableCell>
               ))}
@@ -81,7 +77,7 @@ export function PlainTable<T>({ label, columns, rows, getRowId, emptyText }: Pla
           <TableFooter>
             <TableRow>
               {columns.map((c, i) => (
-                <TableCell key={i} align={c.align} sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                <TableCell key={i} align={c.align}>
                   {c.total}
                 </TableCell>
               ))}

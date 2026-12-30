@@ -32,7 +32,7 @@ export function ProposalSummary({ figures }: { figures: [label: string, value: s
           <Box component="dt" sx={{ ...textStyle.tiny, color: 'text.secondary' }}>
             {label}
           </Box>
-          <Box component="dd" sx={{ m: 0, typography: 'h3', fontVariantNumeric: 'tabular-nums' }}>
+          <Box component="dd" sx={{ m: 0, typography: 'h3' }}>
             {value}
           </Box>
         </div>

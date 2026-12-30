@@ -34,7 +34,7 @@ const siteCards = (site: Site, answers?: Partial<ProjectDetails>) => (
 /**
  * One account on one scrolling page (live: nine tabs, /accountSetup/:acct/site/:site/lead): the site's
  * Details cards, always open to edit, then its tables and the account's. The tab stories start the page
- * at that table. Every button and Requests item opens its form, except STF Credit Check, which says it is coming. Sample
+ * at that table. Every button and More item opens its form, except STF Credit Check, which says it is coming. Sample
  * data is made up.
  */
 const meta = {

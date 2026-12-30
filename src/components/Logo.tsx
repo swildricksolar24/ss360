@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box'
 import mark from '../assets/ss360-mark.svg'
-import { color, headingFontFamily, radius } from '../theme'
+import { color, fontFamily, fontWeight, radius } from '../theme'
 
 export interface LogoProps {
   /** Size of the green tile in px. The name scales with it. Default 34, as in the side menu. */
@@ -45,17 +45,17 @@ export function Logo({ size = 34, showName = true }: LogoProps) {
           component="span"
           aria-hidden="true"
           sx={{
-            fontFamily: headingFontFamily,
-            fontWeight: 700,
+            fontFamily,
+            fontWeight: fontWeight.semibold,
             fontSize: size / 2,
             lineHeight: 1,
-            letterSpacing: '-0.02em',
+            letterSpacing: '-0.03em',
             color: 'text.primary',
             whiteSpace: 'nowrap',
           }}
         >
           Solar Suite{' '}
-          <Box component="span" sx={{ fontWeight: 600, color: 'st.logo360' }}>
+          <Box component="span" sx={{ color: 'st.logo360' }}>
             360
           </Box>
         </Box>

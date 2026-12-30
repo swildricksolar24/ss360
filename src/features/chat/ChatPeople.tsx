@@ -199,7 +199,7 @@ function Group({ title, members, openId, onChange }: GroupProps) {
               </Badge>
               <Box sx={{ flex: 1, minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1 }}>
-                  <Typography noWrap sx={{ flex: 1, fontWeight: p.unread ? 700 : 600 }}>
+                  <Typography noWrap sx={{ flex: 1, fontWeight: p.unread ? 600 : 500 }}>
                     {p.name}
                   </Typography>
                   {p.lastMessage && (

@@ -90,7 +90,6 @@ function Money({ amount }: { amount: number }) {
         minWidth: { sm: 100 },
         textAlign: 'right',
         typography: 'subtitle2',
-        fontVariantNumeric: 'tabular-nums',
       }}
     >
       {formatCurrency(amount)}

@@ -149,7 +149,7 @@ describe('the Add Account window', () => {
     const adds = within(screen.getByRole('group', { name: 'Add to the account' }))
     expect(adds.getByRole('button', { name: 'Add Site' })).toHaveClass('MuiButton-contained')
     expect(adds.getByRole('link', { name: 'Add Proposal' })).toHaveClass('MuiButton-outlined')
-    // What needs a site says so, on hover and in the Requests menu. STF Credit Check doesn't need one.
+    // What needs a site says so, on hover and in the More menu. STF Credit Check doesn't need one.
     await userEvent.hover(adds.getByRole('link', { name: 'Add Proposal' }).parentElement!)
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Add a site first.')
     const requests = await openRequests()

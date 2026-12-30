@@ -24,7 +24,7 @@ export function CountBadge({ count, warning = false, small = false }: CountBadge
     <Box
       component="span"
       sx={{
-        ...(small ? textStyle.badgeSmall : textStyle.badge),
+        ...textStyle.badge,
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',

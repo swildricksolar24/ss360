@@ -12,7 +12,7 @@ export interface SectionTitleProps {
   id?: string
 }
 
-/** Round 12 section heading: Montserrat h2, a muted note beside it, help text under it. */
+/** Section heading: an h2, a muted note beside it, help text under it. */
 export function SectionTitle({ title, aside, help, id }: SectionTitleProps) {
   return (
     <Box>

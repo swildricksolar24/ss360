@@ -138,8 +138,8 @@ describe('Design Request', () => {
 
   it('returns to the button that opened it after discarding', async () => {
     renderRoute(`/accounts/${accounts[0].accountNumber}/details`)
-    // Focus goes back to the Requests button the form was opened from.
-    const opener = await screen.findByRole('button', { name: 'Requests' })
+    // Focus goes back to the More button the form was opened from.
+    const opener = await screen.findByRole('button', { name: 'More for this account' })
     await pickRequest('Design Request')
     await userEvent.click(screen.getByRole('radio', { name: 'Solar Only' }))
     await userEvent.keyboard('{Escape}')

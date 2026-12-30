@@ -290,7 +290,7 @@ describe("the DRM's other pages", () => {
     renderRoute(proposalPath(proposal))
     expect(await screen.findByRole('button', { name: 'Design Complete' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Design Request' })).not.toBeInTheDocument()
-    await press(/^More/)
+    await press(/^More actions$/)
     expect(await screen.findByRole('menuitem', { name: 'Request Site Survey' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Design Request Support' })).toBeInTheDocument()
     expect(screen.queryByRole('menuitem', { name: 'Design Complete' })).not.toBeInTheDocument()

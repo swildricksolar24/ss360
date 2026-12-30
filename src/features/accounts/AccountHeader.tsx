@@ -232,8 +232,9 @@ export function AccountHeader({
             </Button>
           </WhyOff>
         </Box>
-        {/* One menu in place of a row of request buttons, so more kinds can come without crowding. */}
-        <ActionsMenu label="Requests" size="small" actions={requests} />
+        {/* One menu in place of a row of buttons, so more can come without crowding. Its full name tells it
+            apart from the "More" of a proposal or order further down the page. */}
+        <ActionsMenu label="More" fullLabel="More for this account" size="small" actions={requests} />
       </Box>
     </Box>
   )

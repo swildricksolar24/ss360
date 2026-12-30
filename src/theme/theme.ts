@@ -2,7 +2,8 @@ import { createTheme, type Theme } from '@mui/material/styles'
 import {
   color,
   fontFamily,
-  headingFontFamily,
+  fontSize,
+  fontWeight,
   motion,
   radius,
   size,
@@ -50,6 +51,7 @@ export const theme = createTheme({
   shape: { borderRadius: radius.control },
   typography: {
     fontFamily,
+    fontWeightBold: fontWeight.semibold,
     h1: textStyle.pageTitle,
     h2: textStyle.sectionTitle,
     h3: textStyle.itemTitle,
@@ -64,7 +66,13 @@ export const theme = createTheme({
   },
   components: {
     MuiCssBaseline: {
-      styleOverrides: { 'h1, h2': { fontFamily: headingFontFamily } },
+      styleOverrides: {
+        // Digits all have the same width, so numbers, dates and money line up from row to row.
+        body: { fontVariantNumeric: 'tabular-nums' },
+        // Browsers don't pass the font or that on to these by themselves.
+        'button, input, select, textarea': { fontFamily: 'inherit', fontVariantNumeric: 'inherit' },
+        'b, strong': { fontWeight: fontWeight.semibold },
+      },
     },
     MuiButtonBase: {
       styleOverrides: {
@@ -81,7 +89,11 @@ export const theme = createTheme({
           padding: '0 16px',
           borderRadius: radius.control,
           whiteSpace: 'nowrap',
-          '&.MuiButton-sizeSmall': { minHeight: size.controlSmall, padding: '0 12px', fontSize: 14 },
+          '&.MuiButton-sizeSmall': {
+            minHeight: size.controlSmall,
+            padding: '0 12px',
+            fontSize: fontSize.small,
+          },
           '&.MuiButton-containedPrimary': { fontWeight: 600 },
           // The button green is too dark to read as text on a dark card.
           '&.MuiButton-textPrimary': { color: st(theme).accent },
@@ -118,7 +130,7 @@ export const theme = createTheme({
         }),
         input: {
           padding: '12px',
-          fontSize: 16,
+          fontSize: fontSize.body,
           '&.MuiInputBase-inputSizeSmall': { paddingTop: 8.5, paddingBottom: 8.5 },
         },
       },
@@ -136,7 +148,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme }) => ({ borderBottomColor: st(theme).line }),
         head: ({ theme }) => ({ ...textStyle.tiny, fontWeight: 600, color: st(theme).muted }),
-        body: { ...textStyle.small, fontSize: 15 },
+        body: textStyle.small,
       },
     },
     MuiTableRow: {
@@ -180,7 +192,6 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme }) => ({
           ...textStyle.label,
-          fontSize: 14.5,
           minHeight: size.control,
           textTransform: 'none',
           color: st(theme).soft,

@@ -132,63 +132,58 @@ export const color: {
   brand: { green: '#015030', orange: '#f89839', cream: '#f7f3ea' },
 }
 
-/** Body text, buttons and inputs. */
-export const fontFamily = '"Inter", "Segoe UI", system-ui, sans-serif'
-/** Page titles, section titles and big numbers. */
-export const headingFontFamily = '"Montserrat", "Inter", system-ui, sans-serif'
+/** Everything in the app, the logo's lettering too. Round 12 has Inter and Montserrat; Geist replaced both on 2026-12-30. */
+export const fontFamily = '"Geist", "Segoe UI", system-ui, sans-serif'
 
-/** Round 12 text styles. Line heights are unitless multipliers unless given in px. */
+/** The three weights in use. Nothing is bolder than semibold. */
+export const fontWeight = { regular: 400, medium: 500, semibold: 600 } as const
+
+/** The sizes in use: pick one of these, never one in between. */
+export const fontSize = { badge: 11, caption: 12, small: 14, body: 16, section: 18, title: 28 } as const
+
+const { regular, medium, semibold } = fontWeight
+
+/** Text styles, all in Geist. Line heights are unitless multipliers unless given in px. */
 export const textStyle = {
   /** Page title: "Good afternoon", "Accounts". */
-  pageTitle: {
-    fontFamily: headingFontFamily,
-    fontSize: 28,
-    fontWeight: 600,
-    lineHeight: '36px',
-    letterSpacing: '-0.02em',
-  },
+  pageTitle: { fontSize: fontSize.title, fontWeight: semibold, lineHeight: '36px', letterSpacing: '-0.03em' },
   /** Section title: "Needs you", "Proposal". */
-  sectionTitle: { fontFamily: headingFontFamily, fontSize: 18, fontWeight: 700, lineHeight: '24px' },
-  /** Big number on a count card. */
-  number: {
-    fontFamily: headingFontFamily,
-    fontSize: 28,
-    fontWeight: 600,
-    lineHeight: '36px',
-    letterSpacing: '-0.02em',
+  sectionTitle: {
+    fontSize: fontSize.section,
+    fontWeight: semibold,
+    lineHeight: '24px',
+    letterSpacing: '-0.015em',
   },
+  /** Big number on a count card. */
+  number: { fontSize: fontSize.title, fontWeight: semibold, lineHeight: '36px', letterSpacing: '-0.03em' },
   /** Card and row title. */
-  itemTitle: { fontSize: 16, fontWeight: 600, lineHeight: '21px' },
-  body: { fontSize: 16, fontWeight: 400, lineHeight: 1.45 },
-  bodyStrong: { fontSize: 16, fontWeight: 600, lineHeight: 1.45 },
-  /** Card details and meta lines. */
-  small: { fontSize: 14, fontWeight: 400, lineHeight: '20px' },
+  itemTitle: { fontSize: fontSize.body, fontWeight: semibold, lineHeight: '21px' },
+  body: { fontSize: fontSize.body, fontWeight: regular, lineHeight: 1.45 },
+  bodyStrong: { fontSize: fontSize.body, fontWeight: semibold, lineHeight: 1.45 },
+  /** Card details, meta lines and table cells. */
+  small: { fontSize: fontSize.small, fontWeight: regular, lineHeight: '20px' },
   /** Field labels and count-card labels. */
-  label: { fontSize: 14, fontWeight: 600, lineHeight: '20px' },
-  /** Menu group labels and dl terms. */
-  tiny: { fontSize: 13, fontWeight: 500, lineHeight: '17px' },
+  label: { fontSize: fontSize.small, fontWeight: semibold, lineHeight: '20px' },
+  /** Table headings, dl terms and the profile card's second line. */
+  tiny: { fontSize: fontSize.caption, fontWeight: medium, lineHeight: '16px' },
   /**
-   * Not in Round 12: tables with too many columns for normal text. Grows with the table, from 9px
-   * when it's 735px wide to 10.5px at 990px and 12px on big screens.
+   * Not in Round 12, and the one exception to the sizes above: tables with too many columns for
+   * normal text. Grows with the table, from 9px when it's 735px wide to 10.5px at 990px and 12px on
+   * big screens.
    */
   fitTable: { fontSize: 'clamp(9px, calc(0.586cqi + 4.69px), 12px)', lineHeight: 1.4 },
   /** The same tables on tablets and phones, where they scroll sideways instead. */
-  fitTableNarrow: { fontSize: 12 },
-  chip: { fontSize: 12.5, fontWeight: 600, lineHeight: '20px' },
+  fitTableNarrow: { fontSize: fontSize.caption },
+  chip: { fontSize: fontSize.caption, fontWeight: semibold, lineHeight: '20px' },
   /** Not in Round 12: the number in a notification badge. */
-  badge: { fontSize: 11.5, fontWeight: 700, lineHeight: 1 },
-  /** Not in Round 12: the same, in the corner of an icon. */
-  badgeSmall: { fontSize: 10, fontWeight: 700, lineHeight: 1 },
+  badge: { fontSize: fontSize.badge, fontWeight: semibold, lineHeight: 1 },
   /**
    * Not in Round 12: a group heading in the side menus ("Customer"), from House Cue. The same size and
    * title case as the menu's items, as the user asked; bolder and grey to mark it as a heading.
    */
-  menuHeading: { fontSize: 14.5, fontWeight: 600, lineHeight: 1.2 },
-  /** Not in Round 12: the second line on the left menu's profile card (the person's role). */
-  menuCardDetail: { fontSize: 12.5, fontWeight: 500, lineHeight: '16px' },
-  button: { fontSize: 14.5, fontWeight: 500, lineHeight: 1.2 },
-  /** Not in Round 12: an item in an account's own menu, a little smaller so each name fits on one line. */
-  accountMenuItem: { fontSize: 13, fontWeight: 500, lineHeight: 1.2 },
+  menuHeading: { fontSize: fontSize.small, fontWeight: semibold, lineHeight: 1.2 },
+  /** Buttons, tabs and side menu items. */
+  button: { fontSize: fontSize.small, fontWeight: medium, lineHeight: 1.2 },
 } as const
 
 /** Corners: cards and panels 10, buttons, inputs and menu items 8, chips round. */
@@ -258,7 +253,7 @@ export const layout = {
   sideNavWidth: 240,
   sideNavCollapsedWidth: 72,
   /** Not in Round 12: an account's own menu, beside its page. Wide enough for "Install Agreement" on one line. */
-  accountMenuWidth: 216,
+  accountMenuWidth: 224,
   /** Not in Round 12: the Install Agreement and Utility Packet info notes, wide enough to read easily. */
   signeeNoteWidth: 400,
   /** Not in Round 12: the bar that shows with unsaved changes, as tall as the side menus' bottom bar. */

@@ -20,7 +20,7 @@ export function TableButton({ onClick, opensRow = false, quiet = false, children
       underline="hover"
       onClick={onClick}
       data-opens-row={opensRow || undefined}
-      sx={{ typography: 'body1', fontWeight: quiet ? 400 : 600, textAlign: 'left' }}
+      sx={{ typography: 'body2', fontWeight: quiet ? 400 : 600, textAlign: 'left' }}
     >
       {children}
     </Link>

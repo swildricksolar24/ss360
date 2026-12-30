@@ -116,9 +116,7 @@ export function AccountMenu({
           sx={{
             ...navItemSx,
             minHeight: size.control,
-            ...(icons
-              ? { justifyContent: 'center', position: 'relative' }
-              : { ...textStyle.accountMenuItem, gap: 1, px: 1 }),
+            ...(icons ? { justifyContent: 'center', position: 'relative' } : { gap: 1, px: 1 }),
           }}
         >
           <Icon fontSize="small" />

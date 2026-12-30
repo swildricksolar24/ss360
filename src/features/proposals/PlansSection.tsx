@@ -189,8 +189,7 @@ export function PlansSection({
                   <Box
                     component="span"
                     sx={{
-                      fontWeight: main.includes(row[0]) ? 700 : undefined,
-                      fontVariantNumeric: 'tabular-nums',
+                      fontWeight: main.includes(row[0]) ? 600 : undefined,
                     }}
                   >
                     {value(row, plans[0])}
@@ -234,8 +233,7 @@ export function PlansSection({
                     component="dd"
                     sx={{
                       m: 0,
-                      fontWeight: main.includes(row[0]) ? 700 : undefined,
-                      fontVariantNumeric: 'tabular-nums',
+                      fontWeight: main.includes(row[0]) ? 600 : undefined,
                     }}
                   >
                     {value(row, plan)}
@@ -265,7 +263,7 @@ export function PlansSection({
                   key={row[0]}
                   sx={
                     main.includes(row[0])
-                      ? { '& > *': { fontWeight: 700 }, bgcolor: 'st.selected' }
+                      ? { '& > *': { fontWeight: 600 }, bgcolor: 'st.selected' }
                       : undefined
                   }
                 >
@@ -273,9 +271,7 @@ export function PlansSection({
                     {row[0]}
                   </TableCell>
                   {plans.map((plan) => (
-                    <TableCell key={plan.letter} sx={{ fontVariantNumeric: 'tabular-nums' }}>
-                      {value(row, plan)}
-                    </TableCell>
+                    <TableCell key={plan.letter}>{value(row, plan)}</TableCell>
                   ))}
                 </TableRow>
               ))}

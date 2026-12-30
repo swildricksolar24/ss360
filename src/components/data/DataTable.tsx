@@ -860,7 +860,7 @@ export function DataTable<T>({
                       <TableCell
                         key={c.id}
                         align={c.align}
-                        sx={{ typography: 'body1', bgcolor: 'inherit', ...frozenSx(i) }}
+                        sx={{ typography: 'body2', bgcolor: 'inherit', ...frozenSx(i) }}
                       >
                         {c.render(row)}
                       </TableCell>
@@ -898,7 +898,7 @@ export function DataTable<T>({
                       key={c.id}
                       align={c.align}
                       sx={{
-                        typography: 'body1',
+                        typography: 'body2',
                         fontWeight: 600,
                         color: 'text.primary',
                         bgcolor: 'inherit',

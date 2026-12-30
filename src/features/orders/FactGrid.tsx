@@ -30,7 +30,7 @@ export function FactGrid({ label, facts }: FactGridProps) {
           <Box component="dt" sx={{ ...textStyle.tiny, color: 'text.secondary', mb: 0.25 }}>
             {term}
           </Box>
-          <Box component="dd" sx={{ m: 0, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <Box component="dd" sx={{ m: 0, fontWeight: 600 }}>
             {value}
           </Box>
         </Box>

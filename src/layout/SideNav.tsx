@@ -211,7 +211,7 @@ export function SideNav({ underAccounts, sectioned = false }: SideNavProps) {
           width: '100%',
           border: 0,
           bgcolor: 'transparent',
-          font: 'inherit',
+          fontFamily: 'inherit',
           cursor: 'pointer',
           textAlign: 'left',
         }}

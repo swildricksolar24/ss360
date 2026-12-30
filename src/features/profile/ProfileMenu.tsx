@@ -155,7 +155,7 @@ export function ProfileMenu({ user, onSupport, collapsed = false }: ProfileMenuP
                 <Typography
                   component="span"
                   sx={{
-                    ...textStyle.menuCardDetail,
+                    ...textStyle.tiny,
                     display: 'block',
                     color: 'text.secondary',
                     overflow: 'hidden',

@@ -292,7 +292,7 @@ function SystemSummary({ saved, site }: { saved: SavedProposal; site: Site }) {
               {term}
             </Box>
             <Box component="dd" sx={{ m: 0, display: 'flex', alignItems: 'baseline', gap: 0.5 }}>
-              <Box component="span" sx={{ typography: 'h3', fontVariantNumeric: 'tabular-nums' }}>
+              <Box component="span" sx={{ typography: 'h3' }}>
                 {value}
               </Box>
               <Box component="span" sx={{ ...textStyle.tiny, color: 'text.secondary' }}>
@@ -364,7 +364,7 @@ function CostBar({
       <Box component="dt" sx={{ ...textStyle.tiny, color: 'text.secondary' }}>
         {label}
       </Box>
-      <Box component="dd" sx={{ m: 0, typography: 'h3', fontVariantNumeric: 'tabular-nums' }}>
+      <Box component="dd" sx={{ m: 0, typography: 'h3' }}>
         {value}
       </Box>
     </Box>
