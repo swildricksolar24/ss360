@@ -597,7 +597,7 @@ describe('Add Proposal', () => {
     expect(row(/^Battery: Home battery, 10 kWh \(/)).toHaveTextContent(/10 years\$0\.00$/)
     await pick(/^Type of Battery: Home battery, 10 kWh \(/, 'Extended Parts & Labor')
     expect(row(/^Battery: Home battery, 10 kWh \(/)).toHaveTextContent('$1,900.00')
-    expect(warranty.getByText('Total $1,900.00')).toBeInTheDocument()
+    expect(warranty.getByText('Total Net Cost $1,900.00')).toBeInTheDocument()
     await userEvent.click(button('Save Proposal'))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0].extendedWarranties).toEqual({ b3: 25 })
@@ -623,7 +623,11 @@ describe('Add Proposal', () => {
       'Roof Penetration20 years',
     )
     await userEvent.click(warranty.getByRole('button', { name: 'Cards' }))
-    expect(warranty.getByRole('list', { name: 'Installer Warranty' })).toHaveTextContent('$738.00')
+    const cards = within(warranty.getByRole('list', { name: 'Installer Warranty' })).getAllByRole('listitem')
+    expect(cards[0]).toHaveTextContent('Net Cost$738.00')
+    // A standard one is free.
+    expect(cards[1]).toHaveTextContent('Net Cost$0.00')
+    expect(warranty.getByText('Total Net Cost $738.00')).toBeInTheDocument()
     await userEvent.click(button('Save Proposal'))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0].extendedWarranties).toEqual({ roof: 20 })

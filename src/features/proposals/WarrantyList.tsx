@@ -90,7 +90,7 @@ export function WarrantyList({ only, warranties, kw, form, onChange, hideCosts }
         <Typography variant="caption" component="div" color="textSecondary">
           {kw
             ? `${formatCurrency(w.perKw)} × ${formatNumber(Math.round(kw * 100) / 100)} kW`
-            : 'Needs panels'}
+            : `${formatCurrency(w.perKw)} per kW, once there are panels`}
         </Typography>
       )}
     </>
@@ -166,23 +166,39 @@ export function WarrantyList({ only, warranties, kw, form, onChange, hideCosts }
                   p: 1.5,
                   display: 'grid',
                   gridTemplateColumns: 'minmax(0, 1fr)',
-                  alignContent: 'start',
+                  gridTemplateRows: 'auto auto auto 1fr',
                   gap: 1.5,
                 }}
               >
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
-                  <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                    <Box sx={textStyle.label}>{w.covers}</Box>
-                    {w.itemName && (
-                      <Typography variant="body2" color="textSecondary">
-                        {w.itemName}
-                      </Typography>
-                    )}
-                  </Box>
-                  {!hideCosts && <Box sx={{ ...textStyle.label, textAlign: 'right' }}>{cost(w)}</Box>}
+                <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <Box sx={textStyle.label}>{w.covers}</Box>
+                  {w.itemName && (
+                    <Typography variant="body2" color="textSecondary">
+                      {w.itemName}
+                    </Typography>
+                  )}
                 </Box>
                 <Box sx={{ typography: 'body2' }}>{type(w)}</Box>
                 <Box sx={{ typography: 'body2' }}>{years(w)}</Box>
+                {!hideCosts && (
+                  <Box
+                    sx={{
+                      // Level with the cards beside it, whatever they have above it.
+                      alignSelf: 'end',
+                      borderTop: 1,
+                      borderColor: 'divider',
+                      pt: 1.5,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 1,
+                    }}
+                  >
+                    <Typography variant="body2" color="textSecondary">
+                      Net Cost
+                    </Typography>
+                    <Box sx={{ ...textStyle.label, textAlign: 'right' }}>{cost(w)}</Box>
+                  </Box>
+                )}
               </Box>
             ))}
           </Box>
@@ -196,7 +212,7 @@ export function WarrantyList({ only, warranties, kw, form, onChange, hideCosts }
       {groups}
       {!hideCosts && shown.length > 0 && (
         <Typography variant="subtitle2" sx={{ textAlign: 'right' }}>
-          Total {total}
+          Total Net Cost {total}
         </Typography>
       )}
     </>
