@@ -262,8 +262,8 @@ export function NewProposalView({
       { id: 'system', fill: totals.panels ? 'full' : 'empty' },
       ...itemLists.map((id) => ({ id, count: build.items[id].length })),
       { id: 'warranty' },
-      { id: 'display' },
       { id: 'price' },
+      { id: 'display' },
       ...(notes ? [{ id: 'notes' as const }] : []),
       { id: 'plans', count: editing?.plans.length ?? 0 },
     ],
@@ -422,17 +422,7 @@ export function NewProposalView({
         ))}
 
         <ProposalSection part="warranty" title="Warranty">
-          <WarrantyList
-            warranties={totals.warranties}
-            kw={totals.kw}
-            form={form}
-            onChange={set}
-            hideCosts={hideCosts}
-          />
-        </ProposalSection>
-
-        <ProposalSection part="display" title="Display in Proposal">
-          <DisplayCards value={form.show} onChange={(show) => set({ show })} />
+          <WarrantyList warranties={totals.warranties} form={form} onChange={set} hideCosts={hideCosts} />
         </ProposalSection>
 
         <PriceSection
@@ -444,6 +434,10 @@ export function NewProposalView({
           totals={totals}
           hideCosts={hideCosts}
         />
+
+        <ProposalSection part="display" title="Display in Proposal">
+          <DisplayCards value={form.show} onChange={(show) => set({ show })} />
+        </ProposalSection>
 
         {notes}
 

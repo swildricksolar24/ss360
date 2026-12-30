@@ -94,8 +94,8 @@ describe('Saved proposal', () => {
       'Adders',
       'Main Service',
       'Warranty',
+      'Allowances + Rebates',
       'Display in Proposal',
-      'Price',
       'Internal Notes',
     ]
     const { unmount } = await open(created)
@@ -157,10 +157,10 @@ describe('Saved proposal', () => {
   it('switches the price and warranty tabs', async () => {
     await open(accepted)
     const pick = (name: string, tab: string) => userEvent.click(card(name).getByRole('tab', { name: tab }))
-    await pick('Price', 'Extra')
-    expect(card('Price').getByRole('row', { name: /^Permit Fees/ })).toBeInTheDocument()
-    await pick('Price', 'Allowances')
-    expect(card('Price').getByText('No allowances.')).toBeInTheDocument()
+    await pick('Allowances + Rebates', 'Extra')
+    expect(card('Allowances + Rebates').getByRole('row', { name: /^Permit Fees/ })).toBeInTheDocument()
+    await pick('Allowances + Rebates', 'Allowances')
+    expect(card('Allowances + Rebates').getByText('No allowances.')).toBeInTheDocument()
     expect(card('Display in Proposal').getByRole('list')).toHaveTextContent('Proposal Name: shown')
     expect(card('Warranty').getByRole('row', { name: /^Panel/ })).toHaveTextContent('25')
     await pick('Warranty', 'Installer Warranty')

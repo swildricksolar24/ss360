@@ -168,8 +168,8 @@ export function SavedProposalView({
           { id: 'system', fill: saved.breakdown.arrays.length ? 'full' : 'empty' },
           ...itemLists.map((id) => ({ id, count: saved.breakdown[id].length })),
           { id: 'warranty' },
-          { id: 'display' },
           { id: 'price' },
+          { id: 'display' },
           ...(notes ? [{ id: 'notes' as const }] : []),
           { id: 'plans', count: plans.length },
           // An order starts once a plan is accepted.

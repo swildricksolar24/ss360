@@ -21,6 +21,7 @@ import {
   type Amount,
   type ProposalErrors,
   type ProposalForm,
+  priceTitle,
 } from './newProposal'
 import type { ProposalTotals } from './proposalTotals'
 import { ProposalSection } from './ProposalSection'
@@ -208,7 +209,7 @@ export function PriceSection({
   return (
     <ProposalSection
       part="price"
-      title={only === 'allowances' ? 'Types and amounts' : only ? 'Amounts' : 'Price'}
+      title={only === 'allowances' ? 'Types and amounts' : only ? 'Amounts' : priceTitle}
       headingLevel={only ? 3 : 2}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
@@ -237,7 +238,7 @@ export function PriceSection({
         )}
         {rows.length > 0 && !only && (
           <Box sx={{ ml: 'auto' }}>
-            <ViewSwitch label="Show Price as" value={view} onChange={setView} />
+            <ViewSwitch label={`Show ${priceTitle} as`} value={view} onChange={setView} />
           </Box>
         )}
       </Box>
@@ -279,7 +280,7 @@ function PriceTable({ rows }: { rows: PriceRow[] }) {
   )
   return (
     <PlainTable
-      label="Price"
+      label={priceTitle}
       rows={rows}
       getRowId={(row) => row.id}
       emptyText=""

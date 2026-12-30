@@ -3,7 +3,7 @@ import MenuItem from '@mui/material/MenuItem'
 import MuiTextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { PlainTable } from '../../components/data'
-import { formatCurrency, formatNumber } from '../../lib/format'
+import { formatCurrency } from '../../lib/format'
 import { layout, radius, size, textStyle } from '../../theme'
 import type { ProposalForm } from './newProposal'
 import { useCardsOrTable, ViewSwitch } from './ViewSwitch'
@@ -15,7 +15,6 @@ export interface WarrantyListProps {
   /** Shows only one of the two lists, in a window. */
   only?: Warranty['group']
   warranties: Warranty[]
-  kw: number
   form: ProposalForm
   onChange: (update: Partial<ProposalForm>) => void
   hideCosts: boolean
@@ -25,7 +24,7 @@ export interface WarrantyListProps {
  * The warranty on each part, to change: a card for each, or a table with one line for each. Anything but the
  * standard one asks for how many years, which sets its cost.
  */
-export function WarrantyList({ only, warranties, kw, form, onChange, hideCosts }: WarrantyListProps) {
+export function WarrantyList({ only, warranties, form, onChange, hideCosts }: WarrantyListProps) {
   const [view, setView] = useCardsOrTable('warranty', 'table')
   // A window is too narrow for the table.
   const asTable = view === 'table' && !only
@@ -83,18 +82,7 @@ export function WarrantyList({ only, warranties, kw, form, onChange, hideCosts }
           (picked) => setYears(w.id, Number(picked)),
         )
       : `${w.years} years`
-  const cost = (w: Warranty) => (
-    <>
-      {formatCurrency(w.cost)}
-      {w.perKw !== undefined && (
-        <Typography variant="caption" component="div" color="textSecondary">
-          {kw
-            ? `${formatCurrency(w.perKw)} × ${formatNumber(Math.round(kw * 100) / 100)} kW`
-            : `${formatCurrency(w.perKw)} per kW, once there are panels`}
-        </Typography>
-      )}
-    </>
-  )
+  const cost = (w: Warranty) => formatCurrency(w.cost)
 
   const groups = (only ? [only] : (['equipment', 'installer'] as const)).map((group) => {
     const rows = shown.filter((w) => w.group === group)

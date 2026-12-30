@@ -13,7 +13,7 @@ import { belowHeader } from '../accounts/stickyHeader'
 import { FactGrid } from '../orders/FactGrid'
 import { proposalParts } from '../settings/proposalParts'
 import { maxBackfeed } from './backfeed'
-import { itemLists, listTitles, type ItemList, systemTitle, listDetail } from './newProposal'
+import { itemLists, listTitles, type ItemList, priceTitle, systemTitle, listDetail } from './newProposal'
 import type { EditPart } from './ProposalPartDialog'
 import { PowerOutputLine } from './PowerOutput'
 import { ProposalSection } from './ProposalSection'
@@ -125,10 +125,10 @@ export function ProposalDetails({ saved, site, hideCosts, notes, commission }: P
       ))}
 
       <WarrantyCard saved={saved} money={money} />
+      <PriceCard saved={saved} money={money} commission={commission} />
       <ProposalSection part="display" title="Display in Proposal">
         <ShownList parts={content.show} />
       </ProposalSection>
-      <PriceCard saved={saved} money={money} commission={commission} />
       {notes}
     </>
   )
@@ -238,7 +238,7 @@ function PriceCard({
   return (
     <TabbedCard
       part="price"
-      label="Price"
+      label={priceTitle}
       tabs={[
         ...(commission
           ? [

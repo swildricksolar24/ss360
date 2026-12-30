@@ -12,7 +12,7 @@ import ViewColumnOutlined from '@mui/icons-material/ViewColumnOutlined'
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined'
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { SectionFill } from '../accounts/detailSections'
-import { systemTitle } from './newProposal'
+import { priceTitle, systemTitle } from './newProposal'
 
 /** The proposal menu's two parts: the site it's for, then one plain list. Their names are for screen readers. */
 export const proposalMenuSections = [
@@ -27,8 +27,8 @@ export const proposalSections = [
   { id: 'adders', label: 'Adders', icon: ExtensionOutlined },
   { id: 'mainService', label: 'Main Service', icon: ElectricalServicesOutlined },
   { id: 'warranty', label: 'Warranty', icon: VerifiedUserOutlined },
+  { id: 'price', label: priceTitle, icon: PaymentsOutlined },
   { id: 'display', label: 'Display in Proposal', icon: VisibilityOutlined },
-  { id: 'price', label: 'Price', icon: PaymentsOutlined },
   { id: 'notes', label: 'Internal Notes', icon: StickyNote2Outlined },
   { id: 'plans', label: 'Plans', icon: ViewColumnOutlined },
   { id: 'documents', label: 'Documents', icon: DescriptionOutlined },

@@ -145,7 +145,7 @@ describe('Add Proposal', () => {
     await fill(box(/^Amount of Down Payment/), '900')
     expect(button('Save Proposal')).toBeInTheDocument()
     await userEvent.click(button('Cancel'))
-    expect(screen.queryByRole('table', { name: 'Price' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Allowances + Rebates' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
   })
 
@@ -420,11 +420,13 @@ describe('Add Proposal', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Dealer Discount' }))
     await waitFor(() => expect(box(/^Amount of Dealer Discount/)).toHaveFocus())
     await fill(box(/^Amount of Dealer Discount/), '820')
-    const table = within(screen.getByRole('table', { name: 'Price' }))
+    const table = within(screen.getByRole('table', { name: 'Allowances + Rebates' }))
     expect(table.getByRole('row', { name: /^Discount Dealer/ })).toHaveTextContent('$0.10 per watt')
     await userEvent.click(button('Add Down Payment'))
     await userEvent.click(
-      within(screen.getByRole('group', { name: 'Show Price as' })).getByRole('button', { name: 'Cards' }),
+      within(screen.getByRole('group', { name: 'Show Allowances + Rebates as' })).getByRole('button', {
+        name: 'Cards',
+      }),
     )
     const card = within(screen.getByRole('group', { name: 'Dealer Discount' }))
     expect(card.getByRole('textbox', { name: /^Amount/ })).toHaveValue('820')
@@ -615,9 +617,7 @@ describe('Add Proposal', () => {
     expect(list(/^Years of Roof Penetration/)).toHaveTextContent('10 years')
     await pick(/^Years of Roof Penetration/, '20 years')
     // $90 for each of the 8.2 kW.
-    expect(warranty.getByRole('row', { name: /^Roof Penetration/ })).toHaveTextContent(
-      '$738.00$90.00 × 8.2 kW',
-    )
+    expect(warranty.getByRole('row', { name: /^Roof Penetration/ })).toHaveTextContent(/\$738\.00$/)
     const build = within(screen.getByRole('complementary', { name: 'Your Build' }))
     expect(build.getByRole('list', { name: 'Extended Warranty in this build' })).toHaveTextContent(
       'Roof Penetration20 years',

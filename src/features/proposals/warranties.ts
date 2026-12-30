@@ -14,8 +14,6 @@ export interface Warranty {
   extended: boolean
   years: number
   cost: number
-  /** For one that goes by the system's size: dollars for each kW. */
-  perKw?: number
 }
 
 const groups = {
@@ -48,7 +46,6 @@ export function warrantiesOf(form: ProposalForm, catalog: ProposalCatalog, kw: n
       years: picked?.years ?? terms.standardYears,
       // The live portal prices the installer's by the system's size, to the dollar.
       cost: group === 'installer' ? Math.round(price * kw) : price,
-      perKw: group === 'installer' && picked ? price : undefined,
     }
   }
   const hasPanels = form.arrays.length > 0

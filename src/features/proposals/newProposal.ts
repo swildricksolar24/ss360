@@ -19,6 +19,8 @@ export const itemLists = ['batteries', 'adders', 'mainService'] as const
 export type ItemList = (typeof itemLists)[number]
 /** The first part of a proposal: panels, inverter and arrays. */
 export const systemTitle = 'Panels + Inverters'
+/** What the menu and pages call the allowances, down payment, discounts and rebate. */
+export const priceTitle = 'Allowances + Rebates'
 export const listTitles: Record<ItemList, string> = {
   batteries: 'Battery',
   adders: 'Adders',

@@ -205,7 +205,6 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
           <WarrantyList
             only="equipment"
             warranties={totals.warranties}
-            kw={totals.kw}
             form={form}
             onChange={set}
             hideCosts={hideCosts}
@@ -217,7 +216,6 @@ export function ProposalPartDialog(props: ProposalPartDialogProps) {
           <WarrantyList
             only="installer"
             warranties={totals.warranties}
-            kw={totals.kw}
             form={form}
             onChange={set}
             hideCosts={hideCosts}
