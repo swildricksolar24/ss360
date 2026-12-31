@@ -114,6 +114,11 @@ export function useProposalActions(proposalNumber: string) {
     /** Puts another lender's plan in place of one, or in a free letter. */
     changePlan: (plan: string, choice: PlanChoice) => act('plan', { plan, choice }),
     removePlan: (plan: string) => act('remove-plan', { plan }),
+    /** Puts a removed plan back as it was. */
+    restorePlan: (plan: string) => act('restore-plan', { plan }),
+    /** All but Plan A, and any the customer has. They are remembered too. */
+    hidePlans: () => act('hide-plans'),
+    showPlans: () => act('show-plans'),
     sendPlan: (plan: string) => act('send', { plan }),
     acceptPlan: (plan: string) => act('accept', { plan }),
     sendDocument: (document: ProposalDocument) => act('documents', { document }),

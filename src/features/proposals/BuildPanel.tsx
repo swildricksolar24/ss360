@@ -246,22 +246,6 @@ export function BuildPanel({
           ))}
         </Part>
       )}
-      {costsShown && (
-        <Box
-          sx={{
-            borderTop: 1,
-            borderColor: 'divider',
-            pt: 1.5,
-            display: 'flex',
-            justifyContent: 'space-between',
-            gap: 1.5,
-            ...textStyle.label,
-          }}
-        >
-          <span>Base Cost</span>
-          <span>{formatCurrency(Object.values(build.costs).reduce((sum, n) => sum + n, 0))}</span>
-        </Box>
-      )}
     </SidePanel>
   )
 }

@@ -40,15 +40,15 @@ export function PlanDialog({ letter, choices, onSave, onClose }: PlanDialogProps
       <FormSection title="Financing" headingLevel={3}>
         <FieldGrid columns={1}>
           <SelectField
-            label="Company"
+            label="Plan Type"
             required
             options={toOptions(Object.keys(choices))}
             value={choice.company}
             onChange={(company) => setChoice({ company, name: choices[company]?.[0] ?? '' })}
-            error={tried && !choice.company ? 'Pick a company' : undefined}
+            error={tried && !choice.company ? 'Pick a plan type' : undefined}
           />
           <SelectField
-            label="Plan"
+            label="Plan Name"
             required
             options={toOptions(choices[choice.company])}
             value={choice.name}

@@ -80,7 +80,7 @@ export interface SavedOnForm {
   proposal: SavedProposal
   /** At the top right of the page's card. */
   actions: ReactNode
-  /** Above the form's cards: what to do next. */
+  /** Above the form's cards: what to do next. Off for now. */
   nextStep: ReactNode
   /** In place of the note that there are none yet. */
   plans: ReactNode
@@ -267,7 +267,7 @@ export function NewProposalView({
     if (Object.keys(found).length) return { state: 'missing', note: 'Fill in the required fields first.' }
     if (!enough)
       return { state: 'off', note: form.kind === 'solar' ? 'Add panels first.' : 'Add equipment first.' }
-    if (typeLocked) return { state: 'ready', note: 'Replaces the current plans.' }
+    if (typeLocked) return { state: 'ready', note: 'Updates the current plans.' }
     return { state: 'ready', note: dirty || !page ? 'Saves the proposal first.' : undefined }
   }
   useShowInProposalMenu({
@@ -561,8 +561,9 @@ export function NewProposalView({
           onClose={() => setConfirming(false)}
         >
           <Typography>
-            {dirty ? 'This saves your changes and replaces' : 'This replaces'} the current plans with your
-            default ones.
+            {dirty ? 'This saves your changes and works' : 'This works'} out the plans again. Each keeps its
+            company and plan, and the ones you removed stay off.
+            {editing?.plans.some((p) => p.status === 'Sent') && ' Shared plans go back to Not Sent.'}
           </Typography>
         </ConfirmDialog>
       )}

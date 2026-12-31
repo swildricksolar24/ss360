@@ -394,7 +394,9 @@ describe('Add Proposal', () => {
     await open()
     await addArray('20')
     const build = within(screen.getByRole('complementary', { name: 'Your Build' }))
-    expect(build.getByText('Base Cost')).toBeInTheDocument()
+    // Each part's cost, but no total: that depends on the plan.
+    expect(build.getAllByText(/\$/).length).toBeGreaterThan(0)
+    expect(build.queryByText('Base Cost')).not.toBeInTheDocument()
     expect(build.queryByText(/azimuth/)).not.toBeInTheDocument()
     const showCosts = async () => {
       await userEvent.click(build.getByRole('button', { name: 'Commission' }))

@@ -1,4 +1,4 @@
-import type { Proposal, SavedProposal } from '../../api/types'
+import type { Proposal, ProposalPlan, SavedProposal } from '../../api/types'
 import { formatDate } from '../../lib/format'
 import { officeStops } from '../orders/officeStops'
 import { isComplete } from './checklistQuestions'
@@ -19,6 +19,16 @@ export const canGeneratePlans = ({
 }: Pick<SavedProposal, 'proposal' | 'content' | 'equipment'>) =>
   isOpen(proposal) &&
   (content.kind === 'solar' ? equipment.some((e) => e.part === 'Panel') : equipment.length > 0)
+
+export const planLetters = ['A', 'B', 'C', 'D']
+
+/** The one that has to be there first: plans are added back in order, as on live. */
+export const planBefore = (letter: string) => planLetters[planLetters.indexOf(letter) - 1]
+export const canAddPlan = (letter: string, plans: ProposalPlan[]) =>
+  letter === 'A' || plans.some((p) => p.letter === planBefore(letter))
+
+/** Plan A stays: it's the one with credit checks. So does one the customer already has. */
+export const canRemovePlan = ({ letter, status }: ProposalPlan) => letter !== 'A' && status === 'Not Sent'
 
 export const canSubmitOrder = ({
   proposal,

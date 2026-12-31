@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { expect, screen, userEvent, within } from 'storybook/test'
+import { expect, screen, userEvent } from 'storybook/test'
 import type { Proposal, SavedProposal } from '../../api/types'
 import { accountDetail, proposals } from '../../mocks/data/dealer'
 import { detailsFromSite } from '../../mocks/data/projectDetails'
@@ -47,6 +47,9 @@ const meta = {
       generatePlans: unchanged,
       changePlan: unchanged,
       removePlan: unchanged,
+      restorePlan: unchanged,
+      hidePlans: unchanged,
+      showPlans: unchanged,
       sendPlan: unchanged,
       acceptPlan: unchanged,
       sendDocument: unchanged,
@@ -108,12 +111,21 @@ export const Changed: Story = {
     await expect(await screen.findByRole('button', { name: 'Save Changes' })).toBeInTheDocument()
   },
 }
-/** Another company or plan is picked right in the plan's column. */
+/** Another plan type or name is picked right in the plan's column. */
 export const ChangingAPlan: Story = {
   play: async () => {
-    const planB = within(await screen.findByRole('group', { name: 'Company and plan for Plan B' }))
-    await userEvent.click(planB.getByRole('combobox', { name: /^Company/ }))
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Plan Type for Plan B' }))
     await expect(await screen.findByRole('option', { name: 'EnFin' })).toBeInTheDocument()
+  },
+}
+/** Removed plans keep their place, and come back as they were, in order. */
+export const PlansRemoved: Story = {
+  args: {
+    saved: {
+      ...created.saved,
+      plans: created.saved.plans.filter(({ letter }) => letter === 'A' || letter === 'B'),
+      removedPlans: created.saved.plans.filter(({ letter }) => letter === 'C' || letter === 'D'),
+    },
   },
 }
 export const Upload: Story = {

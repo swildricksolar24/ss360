@@ -10,7 +10,9 @@ import type {
 } from '../../api/types'
 // The same rules the page follows, so an old tab can't skip a step.
 import {
+  canAddPlan,
   canGeneratePlans,
+  canRemovePlan,
   canSubmitOrder,
   isOpen,
   orderWithDealer,
@@ -29,6 +31,7 @@ import {
   keepProposal,
   makePlans,
   newRecord,
+  regenerate,
   setHidden,
   withContent,
   type ProposalRecord,
@@ -55,9 +58,14 @@ const documentNames = { agreement: 'Installation agreement', utilityPacket: 'Uti
 const kindOf = (site: Site) => (site.type === 'Commercial' ? 'commercial' : 'residential')
 
 /** In order of their letters. A proposal is only "Sent" while one of its plans is. */
-const withPlans = (record: ProposalRecord, plans: ProposalPlan[]): ProposalRecord => ({
+const withPlans = (
+  record: ProposalRecord,
+  plans: ProposalPlan[],
+  removedPlans = record.removedPlans,
+): ProposalRecord => ({
   ...record,
   plans: plans.toSorted((a, b) => a.letter.localeCompare(b.letter)),
+  removedPlans,
   proposal: { ...record.proposal, status: plans.some((p) => p.status === 'Sent') ? 'Sent' : 'Created' },
 })
 
@@ -136,29 +144,66 @@ export const proposalHandlers = [
     return {
       record:
         isOpen(record.proposal) && record.plans.length && made
-          ? withPlans(record, [...record.plans.filter((p) => p.letter !== plan), made])
+          ? withPlans(
+              record,
+              [...record.plans.filter((p) => p.letter !== plan), made],
+              record.removedPlans.filter((p) => p.letter !== plan),
+            )
           : undefined,
       activity: `plan ${plan} changed`,
     }
   }),
-  action<{ plan: string }>('remove-plan', (record, { plan }) => ({
-    // Plan A stays: it's the one with credit checks.
-    record:
-      isOpen(record.proposal) && plan !== 'A'
-        ? withPlans(
-            record,
-            record.plans.filter((p) => p.letter !== plan),
-          )
-        : undefined,
-    activity: `plan ${plan} removed`,
+  action<{ plan: string }>('remove-plan', (record, { plan }) => {
+    const gone = record.plans.find((p) => p.letter === plan)
+    return {
+      record:
+        isOpen(record.proposal) && gone && canRemovePlan(gone)
+          ? withPlans(
+              record,
+              record.plans.filter((p) => p !== gone),
+              [...record.removedPlans, gone],
+            )
+          : undefined,
+      activity: `plan ${plan} removed`,
+    }
+  }),
+  action('hide-plans', (record) => ({
+    record: isOpen(record.proposal)
+      ? withPlans(
+          record,
+          record.plans.filter((p) => !canRemovePlan(p)),
+          [...record.removedPlans, ...record.plans.filter(canRemovePlan)],
+        )
+      : undefined,
+    activity: 'plans hidden',
   })),
+  action('show-plans', (record) => ({
+    record: isOpen(record.proposal)
+      ? withPlans(record, [...record.plans, ...record.removedPlans], [])
+      : undefined,
+    activity: 'plans shown',
+  })),
+  action<{ plan: string }>('restore-plan', (record, { plan }) => {
+    const back = record.removedPlans.find((p) => p.letter === plan)
+    return {
+      record:
+        isOpen(record.proposal) && back && canAddPlan(plan, record.plans)
+          ? withPlans(
+              record,
+              [...record.plans, back],
+              record.removedPlans.filter((p) => p !== back),
+            )
+          : undefined,
+      activity: `plan ${plan} added back`,
+    }
+  }),
   action('plans', (record) => {
-    const { proposal, content } = record
+    const { proposal } = record
     if (!canGeneratePlans(record)) return { activity: '' }
     const defaults = savedSystemSettings().own[kindOf(findSite(proposal.siteNumber)!)]
     const choices = proposal.type === 'Solar' ? defaults.solarPlans : defaults.addOnPlans
     return {
-      record: { ...record, plans: makePlans(content, choices), proposal: { ...proposal, status: 'Created' } },
+      record: { ...record, ...regenerate(record, choices), proposal: { ...proposal, status: 'Created' } },
       activity: 'plans generated',
     }
   }),
@@ -181,6 +226,7 @@ export const proposalHandlers = [
           ? {
               ...record,
               plans: [{ ...picked, status: 'Accepted' }],
+              removedPlans: [],
               proposal: {
                 ...record.proposal,
                 status: 'Accepted',

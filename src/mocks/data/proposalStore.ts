@@ -27,8 +27,17 @@ import { resetWork, workOf } from './orderWork'
 import { proposalCatalog as catalog } from './proposalCatalog'
 import { standardSystemSettings, systemChoices } from './settings'
 
+interface PlanPick {
+  letter: string
+  choice: PlanChoice
+  removed: boolean
+}
+
 /** What the fake API keeps about a proposal. Who signs its documents comes from the site. */
-export type ProposalRecord = Omit<SavedProposal, 'signers'>
+export type ProposalRecord = Omit<SavedProposal, 'signers'> & {
+  /** How the plans were set up when a new price cleared them, for the next ones. */
+  planPicks?: PlanPick[]
+}
 
 /** Proposals added or changed since the page loaded, by number. The sample data itself is never edited. */
 const records = new Map<string, ProposalRecord>()
@@ -230,6 +239,27 @@ export function makePlans(
     })
 }
 
+const picksOf = ({ plans, removedPlans, planPicks = [] }: ProposalRecord): PlanPick[] => {
+  const picks = (some: ProposalPlan[], removed: boolean) =>
+    some.map(({ letter, company, name }) => ({ letter, choice: { company, name }, removed }))
+  return plans.length ? [...picks(plans, false), ...picks(removedPlans, true)] : planPicks
+}
+
+/** Works out the plans again: the same companies and plans as before, removed ones too, or else the defaults. */
+export function regenerate(record: ProposalRecord, defaults: PlanChoice[]) {
+  const picks = picksOf(record)
+  if (!picks.length) return { plans: makePlans(record.content, defaults), removedPlans: [] }
+  const make = (removed: boolean) => {
+    const some = picks.filter((p) => p.removed === removed)
+    return makePlans(
+      record.content,
+      some.map((p) => p.choice),
+      some.map((p) => p.letter),
+    )
+  }
+  return { plans: make(false), removedPlans: make(true) }
+}
+
 /** Sample proposals only have what the lists show, so the rest is filled in to match. */
 function fromSample(proposal: Proposal): ProposalRecord {
   const defaults = standardSystemSettings.own.residential
@@ -289,6 +319,7 @@ function fromSample(proposal: Proposal): ProposalRecord {
     proposal,
     content,
     plans,
+    removedPlans: [],
     breakdown: {
       ...breakdown,
       arrays,
@@ -348,6 +379,9 @@ export function withContent(record: ProposalRecord, content: NewProposal): Propo
     content,
     ...worked,
     plans: [],
+    removedPlans: [],
+    // Another type has other default plans.
+    planPicks: content.kind === record.content.kind ? picksOf(record) : undefined,
     proposal: {
       ...record.proposal,
       ...columns,
@@ -390,6 +424,7 @@ export function newRecord(site: Site, content: NewProposal): ProposalRecord {
       proposal: blank,
       content,
       plans: [],
+      removedPlans: [],
       equipment: [],
       breakdown: breakdownOf(content),
       productionKwh: 0,

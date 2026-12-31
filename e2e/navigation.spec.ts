@@ -527,13 +527,13 @@ test('a dealer can add a proposal', async ({ page }) => {
 
   // Then its plans, then the customer's pick.
   await page
-    .getByRole('region', { name: 'Next step' })
+    .getByRole('complementary', { name: 'Your Build' })
     .getByRole('button', { name: 'Generate Plans' })
     .click()
   await page.getByRole('button', { name: 'Actions for Plan A' }).click()
   await page.getByRole('menuitem', { name: 'Accept Proposal' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Accept' }).click()
-  await expect(page.getByRole('heading', { name: 'Send the documents' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Accepted plan' })).toBeVisible()
 })
 
 test('a proposal opens with its own menu and build panel', async ({ page }) => {
@@ -549,7 +549,6 @@ test('a proposal opens with its own menu and build panel', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Internal Notes' })).toBeInViewport()
   // The build stays in view while the page scrolls.
   await expect(page.getByRole('complementary', { name: 'Your Build' })).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('region', { name: 'Next step' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { level: 1, name: 'Proposals' })).toBeVisible()
 })
@@ -571,10 +570,20 @@ test('a saved proposal is open to change, and its design downloads', async ({ pa
   await expect(page.getByRole('group', { name: 'Form actions' })).toHaveCount(0)
 })
 
-test('the next step jumps to the plans', async ({ page }) => {
+test('the menu jumps to the plans, whose names stay in view', async ({ page }) => {
   await page.goto('/accounts/C1000106/proposals/106-0006-01-01')
-  await page.getByRole('button', { name: 'See the plans' }).click()
+  const table = page.getByRole('table', { name: 'Plans' })
+  await expect(table).toBeAttached()
+  await page
+    .getByRole('navigation', { name: 'Proposal' })
+    .getByRole('link', { name: /^Plans/ })
+    .click()
   await expect(page.getByRole('heading', { level: 2, name: 'Plans' })).toBeInViewport({ ratio: 1 })
+  await table
+    .getByRole('rowheader', { name: 'Rebate' })
+    .evaluate((row) => row.scrollIntoView({ block: 'center' }))
+  await expect(table.getByRole('combobox').first()).not.toBeInViewport()
+  await expect(table.getByRole('columnheader', { name: 'Plan B' })).toBeInViewport({ ratio: 1 })
 })
 
 test('an order still to submit opens inside its account, with Orders selected', async ({ page }) => {
@@ -606,7 +615,7 @@ test('a dealer can finish the checklist and submit an order', async ({ page }) =
   await submit.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Submit Order' }).click()
   await expect(page.getByText('Order submitted.')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Nothing for you right now' })).toBeAttached()
+  await expect(submit).toHaveCount(0)
 })
 
 test('a dealer can add a file, note, contact and referral to an account', async ({ page }) => {

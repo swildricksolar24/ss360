@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { NewProposal, Order, Proposal, SavedProposal } from '../../api/types'
 import { proposals } from '../../mocks/data/dealer'
 import { proposalCatalog as catalog } from '../../mocks/data/proposalCatalog'
-import { findProposal, makePlans } from '../../mocks/data/proposalStore'
+import { findProposal, keepProposal, makePlans } from '../../mocks/data/proposalStore'
 import { systemSettings } from '../../mocks/data/settings'
 import { server } from '../../mocks/node'
 import { accountLink } from '../../test/accountMenu'
@@ -29,10 +29,13 @@ async function open(p: Proposal) {
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const card = (name: string) => within(screen.getByRole('region', { name }))
-const step = () => card('Next step')
 /** The tests' window is narrow, so the build panel starts folded. */
 const openBuild = () => userEvent.click(button('Expand Your Build'))
 const build = () => within(screen.getByRole('complementary', { name: 'Your Build' }))
+async function generatePlans() {
+  await openBuild()
+  await userEvent.click(build().getByRole('button', { name: 'Generate Plans' }))
+}
 /** The buttons in the top card. */
 const footer = () => within(screen.getByRole('group', { name: 'Proposal actions' }))
 const get = async <T,>(path: string) =>
@@ -91,12 +94,11 @@ describe('Saved proposal', () => {
 
   it('compares the plans, with commission hidden until asked for', async () => {
     await open(created)
-    expect(step().getByRole('heading', { name: 'Share a plan with the customer' })).toBeInTheDocument()
     const table = screen.getByRole('table', { name: 'Plans' })
     expect(within(table).getAllByRole('columnheader')).toHaveLength(4)
     const commission = within(table).getByRole('row', { name: /^Commission/ })
     expect(commission).toHaveTextContent('*****')
-    await userEvent.click(card('Plans').getByRole('button', { name: 'Show Commission' }))
+    await userEvent.click(card('Plans').getAllByRole('button', { name: 'Show Commission' })[0])
     expect(commission).toHaveTextContent('$1,500.00')
     // Plan D is bought outright.
     expect(within(table).getByRole('row', { name: /^Amount Financed/ })).toHaveTextContent(/--$/)
@@ -118,12 +120,11 @@ describe('Saved proposal', () => {
       'Internal Notes',
     ]
     const { unmount } = await open(created)
-    expect(names()).toEqual(['Next step', ...cards, 'Plans'])
+    expect(names()).toEqual([...cards, 'Plans'])
     expect(screen.queryByRole('link', { name: 'Order Checklist' })).not.toBeInTheDocument()
     unmount()
     await open(accepted)
     expect(names()).toEqual([
-      'Next step',
       ...cards,
       'Accepted plan',
       'Documents and order',
@@ -147,7 +148,8 @@ describe('Saved proposal', () => {
     const { equipment } = await savedNow(accepted)
     await openBuild()
     for (const { name } of equipment) expect(build().getByText(name)).toBeInTheDocument()
-    expect(build().getByText('Base Cost')).toBeInTheDocument()
+    expect(build().getAllByText(/\$/).length).toBeGreaterThan(0)
+    expect(build().queryByText('Base Cost')).not.toBeInTheDocument()
     // Its commission is only to read now.
     await userEvent.click(build().getByRole('button', { name: 'Commission' }))
     const commission = within(await screen.findByRole('dialog', { name: 'Commission' }))
@@ -181,7 +183,7 @@ describe('Saved proposal', () => {
     const qty = screen.getByRole('textbox', { name: /^Qty/ })
     await userEvent.clear(qty)
     await userEvent.type(qty, '30')
-    expect(build().getByText('Replaces the current plans.')).toBeInTheDocument()
+    expect(build().getByText('Updates the current plans.')).toBeInTheDocument()
     await userEvent.click(generate())
     expect(await screen.findByRole('dialog', { name: 'Generate the plans again?' })).toBeInTheDocument()
   })
@@ -201,14 +203,13 @@ describe('Saved proposal', () => {
 
   it('shares a plan, then accepts it, which starts the order', async () => {
     await open(created)
-    await choose('Actions for Plan A', 'Share Proposal')
-    await confirm('Share Plan A?', 'Share')
-    expect(await step().findByText('Waiting for the customer to accept')).toBeInTheDocument()
+    await choose('Actions for Plan A', 'Preview / Share / Print Proposal')
+    await confirm('Plan A Proposal', 'Share')
+    expect(await within(screen.getByRole('table', { name: 'Plans' })).findByText('Sent')).toBeInTheDocument()
 
     await choose('Actions for Plan B', 'Accept Proposal')
     await confirm('Accept Plan B?', 'Accept')
-    expect(await step().findByText('Send the documents')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Accepted plan' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Accepted plan' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
 
     const saved = await savedNow(created)
@@ -233,7 +234,6 @@ describe('Saved proposal', () => {
     await userEvent.click(button('Send: Utility Packet'))
     await confirm('Send the Utility Packet?', 'Send')
     expect(screen.getAllByText('Out for Signature')).toHaveLength(2)
-    expect(step().getByText('Finish the order checklist')).toBeInTheDocument()
 
     await answerAll()
     // Not until it's saved.
@@ -246,8 +246,7 @@ describe('Saved proposal', () => {
     // The documents are still out, which is allowed but worth knowing.
     expect(await screen.findByText(/Not signed yet: Installation Agreement and Utility Packet/)).toBeVisible()
     await confirm('Submit this order?', 'Submit Order')
-    expect(await step().findByText('Nothing for you right now')).toBeInTheDocument()
-    expect(screen.getAllByRole('radio')[0]).toBeDisabled()
+    await waitFor(() => expect(screen.getAllByRole('radio')[0]).toBeDisabled())
 
     // The account shows the same.
     await act(() => router.navigate('/accounts/C1000130/details?site=130-0030-02'))
@@ -268,7 +267,7 @@ describe('Saved proposal', () => {
 
   it('lets an order that needs changes be submitted again', async () => {
     await open(flagged)
-    expect(step().getByText('The order needs changes')).toBeInTheDocument()
+    expect(card('Documents and order').getByText('Attention Required')).toBeInTheDocument()
     await userEvent.click(footer().getByRole('button', { name: 'Submit Order' }))
     await confirm('Submit this order?', 'Submit Order')
     expect((await savedNow(flagged)).proposal.orderStatus).toBe('Under Review')
@@ -293,7 +292,7 @@ describe('Saved proposal', () => {
     await open(accepted)
     await choose('More actions', 'Cancel Proposal')
     await confirm('Cancel this proposal?', 'Cancel Proposal')
-    expect(await step().findByText('This proposal was canceled')).toBeInTheDocument()
+    expect((await screen.findAllByText('Canceled')).length).toBeGreaterThan(0)
     const orders = await get<Order[]>('/api/orders')
     expect(orders.some((o) => o.proposalNumber === accepted.proposalNumber)).toBe(false)
   })
@@ -399,7 +398,7 @@ describe("The cards' options", () => {
     expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
     expect(plans()).not.toBeInTheDocument()
 
-    await userEvent.click(step().getByRole('button', { name: 'Generate Plans' }))
+    await generatePlans()
     expect(await screen.findByRole('table', { name: 'Plans' })).toBeInTheDocument()
     expect((await savedNow(created)).proposal).toMatchObject({ status: 'Created', panelQty: 30 })
   })
@@ -486,39 +485,136 @@ describe("The cards' options", () => {
     expect((await savedNow(created)).proposal.status).toBe('Draft')
   })
 
-  it('removes, adds and changes plans, then starts them over', async () => {
+  it('keeps the place of a removed plan and brings it back as it was', async () => {
     await open(created)
+    const now = async () => {
+      const { plans, removedPlans } = await savedNow(created)
+      const letters = (some: typeof plans) => some.map((p) => p.letter).join('')
+      return [letters(plans), letters(removedPlans)]
+    }
     // The one with credit checks stays.
     expect(screen.queryByRole('button', { name: 'Remove Plan A' })).not.toBeInTheDocument()
-    await userEvent.click(button('Remove Plan C'))
-    await confirm('Remove Plan C?', 'Remove')
-    const letters = async () => (await savedNow(created)).plans.map((p) => p.letter).join('')
-    expect(await letters()).toBe('ABD')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Plan Type for Plan C' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'EnFin' }))
+    expect(await screen.findByText('Plan C updated.')).toBeInTheDocument()
 
+    await userEvent.click(button('Remove Plan C'))
+    const add = await screen.findByRole('button', { name: 'Add Plan C' })
+    expect(add).toHaveFocus()
+    expect(add).toHaveAccessibleDescription(/^EnFin: /)
+    // Its column is still there.
+    const table = within(screen.getByRole('table', { name: 'Plans' }))
+    expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+      'Plan A',
+      'Plan B',
+      'Plan C',
+      'Plan D',
+    ])
+    expect(await now()).toEqual(['ABD', 'C'])
+
+    // They come back in order.
+    await userEvent.click(button('Remove Plan B'))
+    expect(await screen.findByRole('button', { name: 'Add Plan B' })).toBeEnabled()
+    expect(button('Add Plan C')).toBeDisabled()
+    expect(button('Add Plan C')).toHaveAccessibleDescription('Add Plan B first')
+    await userEvent.click(button('Add Plan B'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove Plan B' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Plan B' }))
+    await waitFor(() => expect(button('Add Plan C')).toBeEnabled())
     await userEvent.click(button('Add Plan C'))
-    const plan = await window_('Add Plan C')
+    expect(await screen.findByRole('combobox', { name: 'Plan Type for Plan C' })).toHaveTextContent('EnFin')
+    expect(await now()).toEqual(['ABCD', ''])
+  }, 20_000)
+
+  it('keeps the plans you picked, and those you removed, when they are generated again', async () => {
+    await open(created)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Plan Type for Plan B' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'EnFin' }))
+    expect(await screen.findByText('Plan B updated.')).toBeInTheDocument()
+    await userEvent.click(button('Remove Plan D'))
+    expect(await screen.findByText('Plan D removed.')).toBeInTheDocument()
+
+    const qty = screen.getByRole('textbox', { name: /^Qty/ })
+    await userEvent.clear(qty)
+    await userEvent.type(qty, '30')
+    await userEvent.click(button('Save Changes'))
+    expect(await screen.findByText('Saved. Generate the plans again for new prices.')).toBeInTheDocument()
+    await generatePlans()
+    expect(await screen.findByRole('combobox', { name: 'Plan Type for Plan B' })).toHaveTextContent('EnFin')
+    expect(button('Add Plan D')).toBeInTheDocument()
+  }, 20_000)
+
+  it("has live's rows, in its order, in groups", async () => {
+    await open(created)
+    const table = within(screen.getByRole('table', { name: 'Plans' }))
+    expect(table.getAllByRole('rowheader').map((h) => h.textContent)).toEqual([
+      ...['Plan Type', 'Plan Name', 'Plan Status', 'Credit Status', 'Proposal'],
+      ...['Cost', 'System Cost', 'Promotional Discount', 'System Gross Cost', 'Price Per Watt', 'kWh Cost'],
+      ...['Payment', 'Initial Investment', 'Amount Financed', 'Monthly Payment'],
+      ...['Monthly Payment (ITC Unpaid)', 'Term (Months)', 'APR (%)'],
+      ...['Incentives', 'All Incentives', 'Rebate', 'Allowance'],
+      ...['Net Cost', 'Commission', 'Special Disc', 'System Net Cost'],
+    ])
+  })
+
+  it("has live's actions, with what can't be done yet grayed out", async () => {
+    await open(created)
+    const actions = async (letter: string) => {
+      await userEvent.click(button(`Actions for Plan ${letter}`))
+      const items = await screen.findAllByRole('menuitem')
+      const names = items.map((i) => [i.textContent, i.getAttribute('aria-disabled') !== 'true'])
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument())
+      return names
+    }
+    const every = [
+      ['Preview / Share / Print Proposal', true],
+      ['Accept Proposal', true],
+      ['Installation Agreement', false],
+      ['Utility Packet', false],
+      ['Submit Order', false],
+      ['Cancel Proposal', true],
+      ['Go to Financing Company Website', true],
+    ]
+    expect(await actions('B')).toEqual(every)
+    // Only Plan A includes credit checks.
+    expect(await actions('A')).toEqual([...every, ['Perform Credit Check', true], ['Credit Overview', false]])
+  })
+
+  it('hides every plan but A, and shows them again as they were', async () => {
+    await open(created)
+    const before = (await savedNow(created)).plans
+    await userEvent.click(button('Hide All Plans'))
+    expect(await screen.findByRole('button', { name: 'Show All Plans' })).toBeInTheDocument()
+    expect((await savedNow(created)).plans.map((p) => p.letter)).toEqual(['A'])
+    expect(button('Add Plan B')).toBeEnabled()
+    await userEvent.click(button('Show All Plans'))
+    expect(await screen.findByRole('button', { name: 'Hide All Plans' })).toBeInTheDocument()
+    expect((await savedNow(created)).plans).toEqual(before)
+  })
+
+  it('keeps a plan the customer already has', async () => {
+    await open(created)
+    await choose('Actions for Plan B', 'Preview / Share / Print Proposal')
+    await confirm('Plan B Proposal', 'Share')
+    await waitFor(() => expect(button('Remove Plan B')).toBeDisabled())
+    expect(button('Remove Plan C')).toBeEnabled()
+  })
+
+  it('asks for a company where Settings has no plan', async () => {
+    const record = findProposal(created.proposalNumber)!
+    keepProposal({ ...record, plans: record.plans.slice(0, 3) })
+    await open(created)
+    await userEvent.click(button('Add Plan D'))
+    const plan = await window_('Add Plan D')
     await userEvent.click(plan.getByRole('button', { name: 'Save' }))
-    expect(plan.getByText('Pick a company')).toBeInTheDocument()
-    await userEvent.click(plan.getByRole('combobox', { name: /^Company/ }))
+    expect(plan.getByText('Pick a plan type')).toBeInTheDocument()
+    await userEvent.click(plan.getByRole('combobox', { name: /^Plan Type/ }))
     await userEvent.click(await screen.findByRole('option', { name: 'Solar Topps' }))
     await userEvent.click(plan.getByRole('button', { name: 'Save' }))
     await closed()
-    expect(await letters()).toBe('ABCD')
-    expect((await savedNow(created)).plans[2]).toMatchObject({ company: 'Solar Topps', apr: null })
-
-    // The company and plan are picked right in the plan's column.
-    const inColumn = () => within(screen.getByRole('group', { name: 'Company and plan for Plan B' }))
-    await userEvent.click(inColumn().getByRole('combobox', { name: /^Company/ }))
-    await userEvent.click(await screen.findByRole('option', { name: 'EnFin' }))
-    expect(await screen.findByText('Plan B updated.')).toBeInTheDocument()
-    expect(inColumn().getByRole('combobox', { name: /^Company/ })).toHaveTextContent('EnFin')
-    expect((await savedNow(created)).plans[1].company).toBe('EnFin')
-
-    await userEvent.click(card('Plans').getByRole('button', { name: 'Generate Plans' }))
-    await confirm('Generate the plans again?', 'Generate Plans')
-    expect(await screen.findByText('Plans generated.')).toBeInTheDocument()
-    expect((await savedNow(created)).plans[2].company).toBe('Sungage')
-  }, 20_000)
+    expect(screen.getByText('Plan D saved.')).toBeInTheDocument()
+  })
 
   it('has no options to change it once accepted', async () => {
     await open(accepted)
@@ -529,7 +625,7 @@ describe("The cards' options", () => {
     expect(
       card('Proposal Information').getByRole('list', { name: 'Proposal Information' }),
     ).toHaveTextContent('Proposal Name: shown')
-    expect(button('View Proposal for Plan A')).toBeInTheDocument()
+    expect(button('View Plan A')).toBeInTheDocument()
   })
 })
 
@@ -645,10 +741,10 @@ describe('The new layout', () => {
     expect(card('Cost').getAllByText('Hidden').length).toBeGreaterThan(0)
   })
 
-  it('has the plans on their own tab, and See the plans goes there', async () => {
+  it('has the plans on their own tab', async () => {
     await openNew(created)
     expect(screen.queryByRole('region', { name: 'Plans' })).not.toBeInTheDocument()
-    await userEvent.click(step().getByRole('button', { name: 'See the plans' }))
+    await userEvent.click(screen.getByRole('tab', { name: /^Plans/ }))
     expect(screen.getByRole('tab', { name: /^Plans/ })).toHaveAttribute('aria-selected', 'true')
     expect(await screen.findByRole('region', { name: 'Plans' })).toBeInTheDocument()
   })

@@ -8,11 +8,20 @@ import Typography from '@mui/material/Typography'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
 import type { ProposalActions } from '../../api/proposals'
-import type { Account, NewProposal, PlanChoice, ProposalDocument, SavedProposal, Site } from '../../api/types'
+import type {
+  Account,
+  NewProposal,
+  PlanChoice,
+  ProposalDocument,
+  ProposalPlan,
+  SavedProposal,
+  Site,
+} from '../../api/types'
 import {
   ActionsMenu,
   ConfirmDialog,
   ListRow,
+  type MenuAction,
   RowList,
   StatusChip,
   useNotYetBuilt,
@@ -69,8 +78,8 @@ const places = {
 } as const
 
 type Asking =
-  | { what: 'submit' | 'cancel' | 'commission' | 'upload' | 'generate' | 'design' }
-  | { what: 'share' | 'accept' | 'remove'; plan: string }
+  | { what: 'submit' | 'cancel' | 'commission' | 'upload' | 'design' }
+  | { what: 'share' | 'accept'; plan: string }
   | { what: 'part'; part: EditPart; addedOnly?: boolean }
   | { what: 'plan'; letter: string }
   | { what: 'document'; document: ProposalDocument }
@@ -112,7 +121,7 @@ export function SavedProposalView({
   readOnly = false,
   office,
 }: SavedProposalViewProps) {
-  const { proposal, plans, checklist } = saved
+  const { proposal, plans, removedPlans, checklist } = saved
   const number = proposal.proposalNumber
   const open = !readOnly && isOpen(proposal)
   const withDealer = !readOnly && orderWithDealer(proposal)
@@ -222,16 +231,24 @@ export function SavedProposalView({
     })
   }
   /** From a plan's own column: saves right away, and its figures follow. */
-  async function pickPlan(letter: string, choice: PlanChoice) {
+  async function setPlan(action: Promise<unknown>, message: string) {
     setPickingPlan(true)
     try {
-      await finish(actions.changePlan(letter, choice), `Plan ${letter} updated.`)
+      await finish(action, message)
     } catch {
       setDone("Couldn't change the plan. Check your connection and try again.")
     }
     setPickingPlan(false)
   }
-  const addPlan = (letter: string) => setAsking({ what: 'plan', letter })
+  const pickPlan = (letter: string, choice: PlanChoice) =>
+    setPlan(actions.changePlan(letter, choice), `Plan ${letter} updated.`)
+  const removePlan = ({ letter }: ProposalPlan) =>
+    setPlan(actions.removePlan(letter), `Plan ${letter} removed.`)
+  /** One that was taken off comes back as it was. A new one asks for its company first. */
+  const addPlan = (letter: string) =>
+    removedPlans.some((p) => p.letter === letter)
+      ? void setPlan(actions.restorePlan(letter), `Plan ${letter} added back.`)
+      : setAsking({ what: 'plan', letter })
   // The form saves what was changed first.
   const startGenerating = () => (form.current ? form.current.generatePlans() : void generate())
 
@@ -301,6 +318,40 @@ export function SavedProposalView({
   const comingSoon = (label: string) => ({ label, onSelect: () => show(label) })
   const place = { tabIndex: -1, sx: { scrollMarginTop: belowHeader, outline: 'none', minWidth: 0 } }
 
+  /** Live's menu, in its order. What can't be done yet is gray, as there. */
+  const planActions = ({ letter, company }: ProposalPlan): MenuAction[] => {
+    if (proposal.status === 'Canceled') return []
+    const service = saved.content.kind === 'service'
+    const documentAction = (document: ProposalDocument) => ({
+      label: documentNames[document],
+      disabled: !accepted || readOnly || proposal[document] === 'Signed',
+      onSelect: () => setAsking({ what: 'document', document }),
+    })
+    const preview = 'Preview / Share / Print Proposal'
+    return [
+      open ? { label: preview, onSelect: () => withPlan('share', letter) } : comingSoon(preview),
+      { label: 'Accept Proposal', disabled: !open, onSelect: () => withPlan('accept', letter) },
+      ...(service ? [] : documents.map(documentAction)),
+      {
+        label: 'Submit Order',
+        disabled: !withDealer || !ready,
+        onSelect: () => setAsking({ what: 'submit' }),
+      },
+      { label: 'Cancel Proposal', onSelect: () => setAsking({ what: 'cancel' }) },
+      ...(service ? [] : [comingSoon('Go to Financing Company Website')]),
+      // Both of these need a credit check first, which isn't rebuilt yet.
+      ...(service || letter !== 'A'
+        ? []
+        : [
+            comingSoon('Perform Credit Check'),
+            {
+              ...comingSoon(company === 'STF' ? 'View Credit Check History' : 'Credit Overview'),
+              disabled: true,
+            },
+          ]),
+    ]
+  }
+
   const plansSection = plans.length > 0 && (
     <Box id="proposal-plans" {...place}>
       <PlansSection
@@ -314,35 +365,13 @@ export function SavedProposalView({
             choices: setup?.system.choices.plans,
             onPick: (letter, choice) => void pickPlan(letter, choice),
             busy: pickingPlan,
-            onRemove: (plan) => setAsking({ what: 'remove', plan: plan.letter }),
-            onGenerate: () => (form.current ? form.current.generatePlans() : setAsking({ what: 'generate' })),
+            removed: removedPlans,
+            onRemove: (plan) => void removePlan(plan),
+            onHideAll: () => void setPlan(actions.hidePlans(), 'Plans hidden.'),
+            onShowAll: () => void setPlan(actions.showPlans(), 'Plans shown.'),
           }
         }
-        actionsFor={(plan) =>
-          proposal.status === 'Canceled'
-            ? []
-            : [
-                comingSoon('Preview Proposal'),
-                ...(open
-                  ? [
-                      {
-                        label: 'Share Proposal',
-                        onSelect: () => withPlan('share', plan.letter),
-                      },
-                    ]
-                  : []),
-                comingSoon('Print Proposal'),
-                ...(open
-                  ? [
-                      {
-                        label: 'Accept Proposal',
-                        onSelect: () => withPlan('accept', plan.letter),
-                      },
-                    ]
-                  : []),
-                comingSoon('Go to Financing Company Website'),
-              ]
-        }
+        actionsFor={planActions}
       />
     </Box>
   )
@@ -584,7 +613,8 @@ export function SavedProposalView({
       />
     </>
   )
-  const nextStep = (
+  // Only on an order's page for now. Take out `asOrder &&` to have it on the proposal's page again.
+  const nextStep = asOrder && (
     <Card
       component="section"
       aria-label="Next step"
@@ -833,39 +863,25 @@ export function SavedProposalView({
           onClose={close}
         />
       )}
-      {asking?.what === 'remove' && (
-        <ConfirmDialog
-          title={`Remove Plan ${asking.plan}?`}
-          confirmLabel="Remove"
-          failedMessage="Couldn't remove the plan. Check your connection and try again."
-          onConfirm={() => finish(actions.removePlan(asking.plan), `Plan ${asking.plan} removed.`)}
-          onClose={close}
-        >
-          <Typography>You can add another plan in its place.</Typography>
-        </ConfirmDialog>
-      )}
-      {asking?.what === 'generate' && (
-        <ConfirmDialog
-          title="Generate the plans again?"
-          confirmLabel="Generate Plans"
-          failedMessage="Couldn't generate the plans. Check your connection and try again."
-          onConfirm={() => finish(actions.generatePlans(), 'Plans generated.')}
-          onClose={close}
-        >
-          <Typography>This replaces the current plans with your default ones.</Typography>
-        </ConfirmDialog>
-      )}
       {asking?.what === 'share' && (
         <ConfirmDialog
-          title={`Share Plan ${asking.plan}?`}
+          title={`Plan ${asking.plan} Proposal`}
           confirmLabel="Share"
+          closeLabel="Close"
           failedMessage="Couldn't share the plan. Check your connection and try again."
           onConfirm={() => finish(actions.sendPlan(asking.plan), `Plan ${asking.plan} shared.`)}
           onClose={close}
         >
           <Typography>
-            {account.name} gets the proposal at {account.email}.
+            Share it and {account.name} gets the proposal at {account.email}.
           </Typography>
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            {['Preview', 'Print'].map((label) => (
+              <Button key={label} size="small" variant="outlined" onClick={() => show(`${label} Proposal`)}>
+                {label}
+              </Button>
+            ))}
+          </Box>
         </ConfirmDialog>
       )}
       {asking?.what === 'accept' && (

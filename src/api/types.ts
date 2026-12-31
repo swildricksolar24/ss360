@@ -1114,6 +1114,8 @@ export interface SavedProposal {
   productionKwh: number
   /** Up to four. Only the accepted one once there is one. */
   plans: ProposalPlan[]
+  /** Taken off, but remembered, so they can be put back as they were. */
+  removedPlans: ProposalPlan[]
   /** The email each document goes to, from the site's project details. */
   signers: Record<ProposalDocument, string>
   checklist: Checklist
