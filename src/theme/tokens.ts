@@ -202,6 +202,14 @@ export const textStyle = {
    * title case as the menu's items, as the user asked; bolder and grey to mark it as a heading.
    */
   menuHeading: { fontSize: fontSize.small, fontWeight: semibold, lineHeight: 1.2 },
+  /** Not in Round 12: a section's name inside a table ("PAYMENT"), in capitals to set it apart from the rows. */
+  groupLabel: {
+    fontSize: fontSize.caption,
+    fontWeight: semibold,
+    lineHeight: '20px',
+    letterSpacing: '0.06em',
+    textTransform: 'uppercase',
+  },
   /** Buttons, tabs and side menu items. */
   button: { fontSize: fontSize.small, fontWeight: medium, lineHeight: 1.2 },
 } as const
@@ -232,6 +240,8 @@ export const size = {
   /** Not in Round 12: the map preview under the property address in Add Account. */
   mapPreviewHeight: 168,
   controlSmall: 38,
+  /** Not in Round 12: the green top of a plan, with its name and its status under it. */
+  planTop: 80,
   input: 48,
   /** Not in Round 12: list table rows, with room for one to three lines of text. */
   tableRow: 40,
@@ -315,6 +325,9 @@ export const layout = {
   proposalTileMinWidth: 200,
   /** From this window width the plans fit side by side. Below it each is a card. */
   planColumns: 1000,
+  /** Not in Round 12: the rows' labels beside the plans' columns. "Promotional Discount" fits on one line. */
+  planLabels: 144,
+  planLabelsWide: 208,
   /** Not in Round 12: the widest a plan's Company and Plan lists get, on a phone's wide card. */
   planPickerWidth: 320,
   /** Not in Round 12: the page of a proposal or document as it prints, on screen, and its production chart. */

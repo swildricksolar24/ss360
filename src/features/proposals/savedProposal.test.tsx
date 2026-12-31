@@ -520,7 +520,7 @@ describe("The cards' options", () => {
     expect(add).toHaveAccessibleDescription(/^EnFin: /)
     // Its column is still there.
     const table = within(screen.getByRole('table', { name: 'Plans' }))
-    expect(table.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+    expect(table.getAllByRole('columnheader').map((h) => h.textContent.match(/Plan \w/)?.[0])).toEqual([
       'Plan A',
       'Plan B',
       'Plan C',
@@ -564,13 +564,15 @@ describe("The cards' options", () => {
     await open(created)
     const table = within(screen.getByRole('table', { name: 'Plans' }))
     expect(table.getAllByRole('rowheader').map((h) => h.textContent)).toEqual([
-      ...['Plan', 'Plan Type', 'Plan Name', 'Plan Status', 'Credit Status', 'Proposal'],
+      ...['Plan', 'Plan Type', 'Plan Name', 'Credit Status', 'Proposal'],
       ...['Cost', 'System Cost', 'Promotional Discount', 'System Gross Cost', 'Price Per Watt', 'kWh Cost'],
       ...['Payment', 'Initial Investment', 'Amount Financed', 'Monthly Payment'],
       ...['Monthly Payment (ITC Unpaid)', 'Term (Months)', 'APR (%)'],
       ...['Incentives', 'All Incentives', 'Rebate', 'Allowance'],
       ...['Net Cost', 'Commission', 'Special Disc', 'System Net Cost'],
     ])
+    // Its status is up with the plan's name.
+    for (const top of table.getAllByRole('columnheader')) expect(top).toHaveTextContent(/Not Sent$/)
   })
 
   it("has live's actions, with what can't be done yet grayed out", async () => {

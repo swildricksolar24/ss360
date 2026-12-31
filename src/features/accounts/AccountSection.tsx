@@ -18,6 +18,8 @@ export interface AccountSectionProps {
   id?: string
   /** Puts the heading and its button over the card instead of inside it, as on the site page, and gives the card a dark green outline. */
   titleOutside?: boolean
+  /** With `titleOutside`: a pale green card, for white cards inside it to stand out on. */
+  tinted?: boolean
   children: ReactNode
 }
 
@@ -29,6 +31,7 @@ export function AccountSection({
   info,
   id,
   titleOutside,
+  tinted,
   children,
 }: AccountSectionProps) {
   const titleId = useId()
@@ -62,7 +65,15 @@ export function AccountSection({
         sx={{ ...sectionSx, gap: 1.5 }}
       >
         {heading}
-        <Box sx={{ ...card, ...accountCard, borderColor: 'st.cardOutline', p: accountCardPadding }}>
+        <Box
+          sx={{
+            ...card,
+            ...accountCard,
+            borderColor: 'st.cardOutline',
+            p: accountCardPadding,
+            ...(tinted && { bgcolor: 'st.toolStrip' }),
+          }}
+        >
           {children}
         </Box>
       </Box>

@@ -1,13 +1,19 @@
 import HideIcon from '@mui/icons-material/VisibilityOffOutlined'
 import ShowIcon from '@mui/icons-material/VisibilityOutlined'
 import AttachMoney from '@mui/icons-material/AttachMoney'
+import CalendarMonthOutlined from '@mui/icons-material/CalendarMonthOutlined'
+import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined'
+import PaidOutlined from '@mui/icons-material/PaidOutlined'
+import ReceiptLongOutlined from '@mui/icons-material/ReceiptLongOutlined'
+import SavingsOutlined from '@mui/icons-material/SavingsOutlined'
+import type { SvgIconComponent } from '@mui/icons-material'
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutlineOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
 import MenuItem from '@mui/material/MenuItem'
-import type { Theme } from '@mui/material/styles'
+import { keyframes, type Theme } from '@mui/material/styles'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
@@ -22,7 +28,7 @@ import type { CreditCheck, PlanChoice, ProposalPlan, SystemChoices } from '../..
 import { ActionsMenu, ListRow, RowList, StatusChip, type MenuAction } from '../../components/data'
 import { SelectField } from '../../components/form'
 import { formatCurrency, formatNumber } from '../../lib/format'
-import { layout, radius, size, textStyle } from '../../theme'
+import { color, layout, radius, size, textStyle } from '../../theme'
 import { headerSpaceVar } from '../accounts/stickyHeader'
 import { ProposalSection } from './ProposalSection'
 import { canAddPlan, canRemovePlan, planBefore, planLetters, planTitle } from './savedProposal'
@@ -71,6 +77,14 @@ const groups: [title: string, rows: Row[]][] = [
     ],
   ],
 ]
+/** Beside each section's name. */
+const groupIcons: Record<string, SvgIconComponent> = {
+  Plan: DescriptionOutlined,
+  Cost: ReceiptLongOutlined,
+  Payment: CalendarMonthOutlined,
+  Incentives: SavingsOutlined,
+  'Net Cost': PaidOutlined,
+}
 /** The figures most customers choose by. */
 const main = ['Monthly Payment', 'System Net Cost']
 /** Nothing there, so it steps back and the real figures stand out. */
@@ -103,58 +117,105 @@ function useScrolledPast() {
 /** Right under the proposal's card where that stays at the top, or else at the very top. Up through the page's padding. */
 const pinnedTop = (theme: Theme) => `calc(var(${headerSpaceVar}, 0px) - ${theme.spacing(3)})`
 
-/** An outline around each plan's column, with a gap between them. The first column is the rows' labels. */
-const outlinedColumns = {
+/** A row's place in its section, and whether it's one to choose by. */
+const rowClass = (label: string, i: number, count: number) =>
+  label === 'System Net Cost'
+    ? 'net'
+    : [i === count - 1 && 'last', label === 'Monthly Payment' && 'main'].filter(Boolean).join(' ') ||
+      undefined
+
+const columnPadding = { xs: 1, [`@${layout.proposalThreeColumns}`]: 2 }
+
+/** The solid green top of a plan, with its name. */
+const planTop = { bgcolor: 'primary.main', color: 'primary.contrastText', px: columnPadding } as const
+/** The same green at the bottom of a phone's card. */
+const netCostBand = {
+  gridColumn: '1 / -1',
+  px: 1.5,
+  py: 1,
+  borderRadius: `${radius.control}px`,
+  bgcolor: 'primary.main',
+  color: 'primary.contrastText',
+  '& dt': { color: 'inherit' },
+} as const
+const emptyTop = {
+  px: columnPadding,
+  borderLeft: '1px dashed',
+  borderRight: '1px dashed',
+  borderColor: 'st.accentLine',
+} as const
+
+/** Between the columns, in the theme's spacing. */
+const columnGap = 1
+
+/**
+ * Each plan is one white card from top to bottom, on the pale green around it: a solid green top with its
+ * name and status, and its net cost in solid green at the bottom. A section's name is in the space between
+ * two sections, on the thin line that goes on through the cards.
+ */
+const planCards = {
   tableLayout: 'fixed',
   borderCollapse: 'separate',
-  borderSpacing: (theme: Theme) => `${theme.spacing(1.5)} 0`,
+  borderSpacing: (theme: Theme) => `${theme.spacing(columnGap)} 0`,
   // Level with the title: the gap is also left at both ends.
-  mx: -1.5,
-  width: (theme: Theme) => `calc(100% + ${theme.spacing(3)})`,
-  '& thead th, & tbody td': {
-    px: { xs: 1, [`@${layout.proposalThreeColumns}`]: 2 },
-    borderLeft: 1,
-    borderRight: 1,
-    borderColor: 'divider',
-  },
-  '& thead th': {
-    borderTop: 1,
-    borderColor: 'divider',
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
-  },
-  // The plans' names stay in view, under the proposal's card, while the figures scroll.
+  mx: -columnGap,
+  width: (theme: Theme) => `calc(100% + ${theme.spacing(2 * columnGap)})`,
+  // The plans' names stay in view, under the proposal's card, while the figures scroll. The color around the
+  // cards is behind the rounded corners, so the figures don't show there.
   '& thead > tr > *': {
     position: 'sticky',
     top: pinnedTop,
     zIndex: 1,
-    bgcolor: 'background.paper',
+    p: 0,
+    border: 0,
+    bgcolor: 'st.toolStrip',
+    verticalAlign: 'top',
   },
-  // The line goes under the details that come with the names then.
-  '& thead .pinned.pinned > *': { borderBottomColor: 'transparent' },
+  // The names it brings along lie over the other tops.
+  '& thead > tr > td': { zIndex: 2 },
+  '& tbody tr > *': { borderBottom: 0, py: 0.625 },
+  '& tbody td.plan': {
+    px: columnPadding,
+    bgcolor: 'background.paper',
+    borderLeft: 1,
+    borderRight: 1,
+    borderColor: 'st.accentLine',
+  },
   // An empty place, for a plan that was taken off.
-  '& .empty.empty': { borderStyle: 'dashed', borderColor: 'st.accentLine' },
-  '& th.empty.empty': { borderBottom: 0 },
   '& td.empty.empty': {
-    borderBottom: '1px dashed',
-    borderBottomColor: 'st.accentLine',
+    border: '1px dashed',
+    borderTop: 0,
+    borderColor: 'st.accentLine',
     borderBottomLeftRadius: radius.card,
     borderBottomRightRadius: radius.card,
     verticalAlign: 'top',
     p: 0.5,
   },
-  '& tbody tr:last-child td': {
+  '& tbody th': { color: 'text.secondary', px: 0 },
+  // The space between two sections, with a thin line through its middle that starts at the name.
+  '& tbody .group > *': { position: 'relative', p: 0, height: (theme: Theme) => theme.spacing(3) },
+  '& tbody .group:not(:first-of-type) > .plan::before': {
+    content: '""',
+    position: 'absolute',
+    top: '50%',
+    left: 0,
+    right: 0,
+    borderTop: 1,
+    borderColor: 'st.accentLine',
+  },
+  '& tbody .last > *': { pb: 1 },
+  // A row lights up under the pointer, to read it across the plans.
+  '& tbody tr:not(.group):not(.net):hover > .plan': { bgcolor: 'st.hover' },
+  '& tbody .main > th, & tbody .net > th': { color: 'text.primary', fontWeight: 600 },
+  '& tbody .main.main > .plan': { color: 'secondary.main' },
+  '& tbody .net.net > *': { py: 1.25 },
+  '& tbody .net.net > .plan': {
+    bgcolor: 'primary.main',
+    color: 'primary.contrastText',
+    borderColor: 'primary.main',
     borderBottomLeftRadius: radius.card,
     borderBottomRightRadius: radius.card,
   },
-  // The figures come in groups: a title with a line under it, then its rows without lines.
-  '& tbody th': { color: 'text.secondary' },
-  '& .group > *': { pt: 2, pb: 0.75, verticalAlign: 'bottom' },
-  '& tbody .group > th': { color: 'text.primary', typography: 'subtitle2' },
-  '& .group ~ tr:not(.group) > *': { borderBottom: 0, py: 0.5 },
-  '& tbody .main.main.main > *': { bgcolor: 'st.selected', py: 1 },
-  '& tbody .main.main > th': { color: 'text.primary', fontWeight: 600 },
-  '& tbody tr:last-child.main.main > td': { borderBottom: 1, borderColor: 'divider' },
   // Stays inside the outline when the columns are narrow.
   '& tbody .MuiButton-root:not(.add)': {
     px: { xs: 1, [`@${layout.proposalThreeColumns}`]: 1.5 },
@@ -287,20 +348,86 @@ export interface PlansSectionProps {
   onShowCommission: (shown: boolean) => void
 }
 
-const GroupTitle = ({ children }: { children: ReactNode }) => (
-  <Typography variant="subtitle2" component="p">
-    {children}
-  </Typography>
-)
-
-function Figure({ value, main: isMain = false }: { value: string; main?: boolean }) {
+/** A section's name with its icon. */
+function GroupName({ title }: { title: string }) {
+  const Icon = groupIcons[title]
   return (
     <Box
       component="span"
       sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 1,
+        color: 'secondary.main',
+        whiteSpace: 'nowrap',
+        ...textStyle.groupLabel,
+      }}
+    >
+      <Icon fontSize="small" />
+      {title}
+    </Box>
+  )
+}
+
+/** In the table, with a line that goes on through the cards. The first section has none: it's at the top. */
+const GroupHeading = ({ title, line = true }: { title: string; line?: boolean }) => (
+  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+    <GroupName title={title} />
+    {line && <Box sx={{ flex: 1, borderTop: 1, borderColor: 'st.accentLine' }} />}
+  </Box>
+)
+
+/** The brand's orange, in both modes, with the plan's letter. An empty place has it in gray. */
+const LetterTile = ({ letter, there }: { letter: string; there: boolean }) => (
+  <Box
+    component="span"
+    // The plan's name beside it says it already.
+    aria-hidden
+    sx={{
+      width: size.timelineMarker,
+      height: size.timelineMarker,
+      flex: 'none',
+      display: 'grid',
+      placeItems: 'center',
+      borderRadius: `${radius.control}px`,
+      bgcolor: there ? color.brand.orange : 'st.pill',
+      color: there ? 'st.onCallToAction' : 'text.secondary',
+      ...textStyle.label,
+    }}
+  >
+    {letter}
+  </Box>
+)
+
+const flash = keyframes`
+  from { background-color: ${color.brand.orange}; }
+`
+
+/** Commission, until it is asked for. */
+const hiddenFigure = '*****'
+
+/** Flashes when it changes, so picking another plan shows which figures moved. */
+function Figure({ value, main: isMain = false }: { value: string; main?: boolean }) {
+  const [shown, setShown] = useState(value)
+  const [changes, setChanges] = useState(0)
+  if (value !== shown) {
+    setShown(value)
+    // Showing the commission is no change, and the customer may be looking on.
+    if (![value, shown].includes(hiddenFigure)) setChanges(changes + 1)
+  }
+  return (
+    <Box
+      // A new one each time, so it flashes again.
+      key={changes}
+      component="span"
+      sx={{
         fontWeight: isMain ? 600 : 500,
         typography: isMain ? 'subtitle1' : undefined,
-        ...(isNothing(value) && { fontWeight: 400, color: 'text.secondary' }),
+        ...(isNothing(value) && { fontWeight: 400, opacity: 0.75 }),
+        ...(changes > 0 && {
+          borderRadius: `${radius.control}px`,
+          '@media (prefers-reduced-motion: no-preference)': { animation: `${flash} 900ms ease-out` },
+        }),
       }}
     >
       {value}
@@ -323,6 +450,7 @@ function EmptySlot(props: {
   return (
     <Button
       className="add"
+      color="secondary"
       fullWidth
       disabled={Boolean(waitsFor)}
       autoFocus={autoFocus}
@@ -361,7 +489,7 @@ export function PlansSection({
   const accepted = plans.length === 1 && plans[0].status === 'Accepted'
   const figure = ([label, get]: Row, plan: ProposalPlan) => (
     <Figure
-      value={label === 'Commission' && !commissionShown ? '*****' : get(plan)}
+      value={label === 'Commission' && !commissionShown ? hiddenFigure : get(plan)}
       main={main.includes(label)}
     />
   )
@@ -415,6 +543,9 @@ export function PlansSection({
             size="small"
             aria-label={`Remove Plan ${plan.letter}`}
             disabled={off}
+            // On the solid green top.
+            color="inherit"
+            sx={{ '&.Mui-disabled': { color: 'inherit', opacity: 0.5 } }}
             autoFocus={clicked === plan.letter}
             onClick={() => {
               if (editing.busy) return
@@ -429,21 +560,27 @@ export function PlansSection({
     )
   }
   const name = (letter: string, there = true) => (
-    <Typography variant="h3" component="p" color={there ? 'textPrimary' : 'textSecondary'}>
-      Plan {letter}
-    </Typography>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+      <LetterTile letter={letter} there={there} />
+      <Typography variant="h3" component="p" color={there ? 'inherit' : 'textSecondary'}>
+        Plan {letter}
+      </Typography>
+    </Box>
   )
   const chip = (plan: ProposalPlan) => (
     <StatusChip label={plan.status} tone={plan.status === 'Not Sent' ? 'neutral' : undefined} />
   )
   const buttons = (plan: ProposalPlan) => (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
+    // Both reach the column's edges, on one line where they fit.
+    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, '& > *': { flex: '1 1 auto' } }}>
       {onView && (
         <Button
           size="small"
           variant="outlined"
           aria-label={`View Plan ${plan.letter}`}
           onClick={() => onView(plan)}
+          // The one to press most, so it stands out from Actions.
+          sx={{ bgcolor: 'st.selected', borderColor: 'st.accentLine', color: 'secondary.main' }}
         >
           View
         </Button>
@@ -472,7 +609,6 @@ export function PlansSection({
       plan[part]
     )
   const statuses: AboutRow[] = [
-    ['Plan Status', chip],
     [
       'Credit Status',
       // Another company's loan needs its own check.
@@ -509,15 +645,19 @@ export function PlansSection({
             position: 'sticky',
             top: pinnedTop,
             zIndex: 1,
-            bgcolor: 'background.paper',
-            py: 0.5,
           }),
+          ...planTop,
+          borderRadius: `${radius.control}px`,
+          py: 1,
         }}
       >
         <Box>
-          {name(plan.letter)}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+            {name(plan.letter)}
+            {chip(plan)}
+          </Box>
           {!editing?.choices && (
-            <Typography variant="body2" color="textSecondary">
+            <Typography variant="body2" sx={{ mt: 0.5 }}>
               {plan.company}
               <br />
               {plan.name}
@@ -558,6 +698,7 @@ export function PlansSection({
   return (
     <ProposalSection
       title={accepted ? 'Accepted plan' : 'Plans'}
+      tinted={columns.length > 1}
       description={
         accepted
           ? undefined
@@ -594,7 +735,7 @@ export function PlansSection({
           {heading(plans[0])}
           {groups.map(([title, rows]) => (
             <Box key={title} sx={{ display: 'grid', gap: 0.5 }}>
-              <GroupTitle>{title}</GroupTitle>
+              <GroupName title={title} />
               <RowList label={title}>
                 {rows.map((row) => (
                   <ListRow key={row[0]} compact detail={rowLabel(row)} end={figure(row, plans[0])} />
@@ -623,17 +764,18 @@ export function PlansSection({
                 gap: 2,
                 p: 2,
                 border: 1,
-                borderColor: 'divider',
+                borderColor: 'st.accentLine',
                 borderRadius: `${radius.card}px`,
+                bgcolor: 'background.paper',
               }}
             >
               {heading(plan)}
               {groups.map(([title, rows]) => (
                 <Box
                   key={title}
-                  sx={{ display: 'grid', gap: 1, borderTop: 1, borderColor: 'divider', pt: 1.5 }}
+                  sx={{ display: 'grid', gap: 1.25, borderTop: 1, borderColor: 'st.accentLine', pt: 1.5 }}
                 >
-                  <GroupTitle>{title}</GroupTitle>
+                  <GroupName title={title} />
                   <Box
                     component="dl"
                     sx={{
@@ -644,14 +786,14 @@ export function PlansSection({
                     }}
                   >
                     {rows.map((row) => (
-                      <div key={row[0]}>
+                      <Box key={row[0]} sx={row[0] === 'System Net Cost' ? netCostBand : undefined}>
                         <Box component="dt" sx={{ ...textStyle.tiny, color: 'text.secondary' }}>
                           {rowLabel(row)}
                         </Box>
                         <Box component="dd" sx={{ m: 0 }}>
                           {figure(row, plan)}
                         </Box>
-                      </div>
+                      </Box>
                     ))}
                   </Box>
                 </Box>
@@ -662,9 +804,23 @@ export function PlansSection({
       ) : (
         // The columns go by the card's width, not the window's.
         <Box sx={{ containerType: 'inline-size' }}>
-          <Table size="small" aria-label="Plans" sx={outlinedColumns}>
+          <Table size="small" aria-label="Plans" sx={planCards}>
+            <colgroup>
+              <Box
+                component="col"
+                sx={{
+                  width: layout.planLabels,
+                  [`@container (min-width: ${layout.proposalThreeColumns}px)`]: {
+                    width: layout.planLabelsWide,
+                  },
+                }}
+              />
+              {columns.map(({ letter }) => (
+                <col key={letter} />
+              ))}
+            </colgroup>
             <TableHead>
-              <TableRow ref={names} className={past ? 'pinned' : undefined}>
+              <TableRow ref={names}>
                 <TableCell component="td">
                   {/* Which plan is which, once the lists that say so are out of sight. */}
                   {past && (
@@ -672,31 +828,28 @@ export function PlansSection({
                       aria-hidden
                       sx={{
                         position: 'absolute',
-                        top: '100%',
+                        // Over the statuses, so the names take up less of the screen.
+                        top: size.control,
                         left: 0,
-                        // As wide as the table: every column is as wide as this one.
-                        width: (theme) =>
-                          `calc(${columns.length + 1}00% + ${theme.spacing(1.5 * columns.length)})`,
+                        // As wide as the table.
+                        width: '100cqw',
                         display: 'grid',
-                        gridTemplateColumns: `repeat(${columns.length + 1}, minmax(0, 1fr))`,
-                        columnGap: 1.5,
-                        bgcolor: 'background.paper',
+                        gridTemplateColumns: `${layout.planLabels}px repeat(${columns.length}, minmax(0, 1fr))`,
+                        [`@container (min-width: ${layout.proposalThreeColumns}px)`]: {
+                          gridTemplateColumns: `${layout.planLabelsWide}px repeat(${columns.length}, minmax(0, 1fr))`,
+                        },
+                        columnGap,
+                        bgcolor: 'st.toolStrip',
                         ...textStyle.small,
                       }}
                     >
-                      <Box sx={{ borderBottom: 1, borderColor: 'divider' }} />
+                      <span />
                       {columns.map(({ letter, plan }) => (
                         <Box
                           key={letter}
                           sx={{
-                            px: { xs: 1, [`@${layout.proposalThreeColumns}`]: 2 },
+                            ...(plan ? planTop : emptyTop),
                             pb: 1,
-                            border: 1,
-                            borderTop: 0,
-                            borderColor: plan ? 'divider' : 'st.accentLine',
-                            borderStyle: plan ? 'solid' : 'dashed',
-                            borderBottom: plan ? undefined : 0,
-                            color: 'text.secondary',
                             overflowWrap: 'anywhere',
                           }}
                         >
@@ -707,17 +860,29 @@ export function PlansSection({
                   )}
                 </TableCell>
                 {columns.map(({ letter, plan }) => (
-                  <TableCell key={letter} scope="col" className={plan ? undefined : 'empty'}>
+                  <TableCell key={letter} scope="col">
                     <Box
                       sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        minHeight: size.controlSmall,
+                        ...(plan
+                          ? planTop
+                          : { ...emptyTop, borderTop: '1px dashed', borderTopColor: 'st.accentLine' }),
+                        borderTopLeftRadius: radius.card,
+                        borderTopRightRadius: radius.card,
+                        height: size.planTop,
                       }}
                     >
-                      {name(letter, Boolean(plan))}
-                      {plan && removeButton(plan)}
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          height: size.control,
+                        }}
+                      >
+                        {name(letter, Boolean(plan))}
+                        {plan && removeButton(plan)}
+                      </Box>
+                      {plan && chip(plan)}
                     </Box>
                   </TableCell>
                 ))}
@@ -725,12 +890,12 @@ export function PlansSection({
             </TableHead>
             <TableBody>
               <TableRow className="group">
-                <TableCell component="th" scope="row">
-                  Plan
+                <TableCell component="th" scope="rowgroup">
+                  <GroupHeading title="Plan" line={false} />
                 </TableCell>
                 {columns.map(({ letter, plan }) =>
                   plan ? (
-                    <TableCell key={letter} />
+                    <TableCell key={letter} className="plan" />
                   ) : (
                     // One cell all the way down.
                     <TableCell key={letter} className="empty" rowSpan={rowCount}>
@@ -739,33 +904,41 @@ export function PlansSection({
                   ),
                 )}
               </TableRow>
-              {about.map(([label, cell]) => (
-                <TableRow key={label} ref={label === 'Plan Name' ? nameRow : undefined}>
+              {about.map(([label, cell], i) => (
+                <TableRow
+                  key={label}
+                  ref={label === 'Plan Name' ? nameRow : undefined}
+                  className={rowClass(label, i, about.length)}
+                >
                   <TableCell component="th" scope="row">
                     {label}
                   </TableCell>
                   {plans.map((plan) => (
-                    <TableCell key={plan.letter}>{cell(plan)}</TableCell>
+                    <TableCell key={plan.letter} className="plan">
+                      {cell(plan)}
+                    </TableCell>
                   ))}
                 </TableRow>
               ))}
               {groups.map(([title, rows]) => (
                 <Fragment key={title}>
                   <TableRow className="group">
-                    <TableCell component="th" scope="row">
-                      {title}
+                    <TableCell component="th" scope="rowgroup">
+                      <GroupHeading title={title} />
                     </TableCell>
                     {plans.map(({ letter }) => (
-                      <TableCell key={letter} />
+                      <TableCell key={letter} className="plan" />
                     ))}
                   </TableRow>
-                  {rows.map((row) => (
-                    <TableRow key={row[0]} className={main.includes(row[0]) ? 'main' : undefined}>
+                  {rows.map((row, i) => (
+                    <TableRow key={row[0]} className={rowClass(row[0], i, rows.length)}>
                       <TableCell component="th" scope="row">
                         {rowLabel(row)}
                       </TableCell>
                       {plans.map((plan) => (
-                        <TableCell key={plan.letter}>{figure(row, plan)}</TableCell>
+                        <TableCell key={plan.letter} className="plan">
+                          {figure(row, plan)}
+                        </TableCell>
                       ))}
                     </TableRow>
                   ))}

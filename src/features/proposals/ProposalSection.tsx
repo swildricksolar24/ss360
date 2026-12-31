@@ -13,6 +13,8 @@ export interface ProposalSectionProps {
   /** 3 in a window, where it's an ordinary form card. */
   headingLevel?: 2 | 3
   action?: ReactNode
+  /** A pale green card, for white cards inside it to stand out on. */
+  tinted?: boolean
   children: ReactNode
 }
 
@@ -23,6 +25,7 @@ export function ProposalSection({
   part,
   headingLevel = 2,
   action,
+  tinted,
   children,
 }: ProposalSectionProps) {
   if (headingLevel === 3)
@@ -32,7 +35,13 @@ export function ProposalSection({
       </FormSection>
     )
   return (
-    <AccountSection titleOutside title={title} id={part && proposalAnchor(part)} action={action}>
+    <AccountSection
+      titleOutside
+      tinted={tinted}
+      title={title}
+      id={part && proposalAnchor(part)}
+      action={action}
+    >
       <Box sx={bodySx}>
         {description && (
           <Typography variant="body2" color="textSecondary">
