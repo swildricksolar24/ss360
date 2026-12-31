@@ -212,7 +212,7 @@ function TabbedCard<V extends string>({
             onChange={setPicked}
           />
         </Box>
-        <Box role="tabpanel" aria-label={tab.label} sx={{ p: { xs: 2, sm: 3 } }}>
+        <Box role="tabpanel" aria-label={tab.label} sx={{ p: 2 }}>
           {tab.content}
         </Box>
       </Card>

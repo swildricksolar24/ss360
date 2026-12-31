@@ -19,7 +19,7 @@ export function SettingsLayout({ tab, onTab, actions, children }: SettingsLayout
     root.current?.closest('main')?.scrollTo?.(0, 0)
   }, [tab])
   return (
-    <Box ref={root} sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box ref={root} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box
         sx={{ width: '100%', maxWidth: 'lg', mx: 'auto', display: 'flex', flexDirection: 'column', gap: 2 }}
       >

@@ -6,7 +6,7 @@ import { UsersTable, type UsersTableProps } from './UsersTable'
 /** The dealer's team. */
 export function UsersView({ users, onEdit, actions }: UsersTableProps & { actions?: ReactNode }) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <PageHeader title="Users" count={users.length} actions={actions} />
       <UsersTable users={users} onEdit={onEdit} />
     </Box>

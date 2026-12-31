@@ -332,10 +332,7 @@ export function NewProposalView({
   )
 
   return (
-    <Box
-      ref={root}
-      sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0, flexGrow: 1 }}
-    >
+    <Box ref={root} sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flexGrow: 1 }}>
       <ProposalHeader
         title={form.proposalName || editing?.proposal.proposalName || 'New Proposal'}
         onEditName={() => setNaming(true)}

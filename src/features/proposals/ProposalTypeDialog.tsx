@@ -32,7 +32,7 @@ export function ProposalTypeDialog({
   const id = useId()
   return (
     <Dialog open onClose={onClose} aria-labelledby={`${id}-title`} fullWidth maxWidth="sm">
-      <Box sx={{ bgcolor: 'background.paper', p: { xs: 2, sm: 3 }, display: 'grid', gap: 2.5 }}>
+      <Box sx={{ bgcolor: 'background.paper', p: 2, display: 'grid', gap: 2.5 }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography id={`${id}-title`} variant="h1" component="h2">

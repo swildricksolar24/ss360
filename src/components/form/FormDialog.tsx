@@ -126,9 +126,9 @@ export function FormDialog({
               display: 'flex',
               alignItems: 'flex-start',
               gap: 2,
-              px: { xs: 2, sm: 3 },
+              px: 2,
               // A form in steps gets more room over its title and step line.
-              py: steps ? { xs: 2, sm: 3 } : 2,
+              py: steps ? 2 : 1.5,
               // Same white as the button bar. In dark mode a dialog's own background is lighter.
               bgcolor: 'background.paper',
               borderBottom: 1,
@@ -154,7 +154,7 @@ export function FormDialog({
             <Box
               sx={{
                 bgcolor: 'background.paper',
-                px: { xs: 2, sm: 3 },
+                px: { xs: 2, sm: 2.5 },
                 py: { xs: 1.5, sm: 2 },
                 borderBottom: 1,
                 borderColor: 'divider',

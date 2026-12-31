@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { layout } from '../src/theme/tokens.ts'
 
 /** The dashboard's heading is a greeting (Round 12 Home); every other page is titled by its section. */
 const greeting = /^Good (morning|afternoon|evening)/
@@ -85,17 +86,17 @@ test('the left menu minimizes to icons and stays that way', async ({ page }) => 
   await page.goto('/dashboard')
   const menu = page.getByRole('navigation', { name: 'Main' })
   const width = () => menu.evaluate((el) => el.getBoundingClientRect().width)
-  await expect.poll(width).toBe(240)
+  await expect.poll(width).toBe(layout.sideNavWidth)
   await menu.getByRole('button', { name: 'Minimize menu' }).click()
-  await expect.poll(width).toBe(72)
+  await expect.poll(width).toBe(layout.sideNavCollapsedWidth)
   await expect(menu.getByText('Accounts', { exact: true })).toBeHidden()
 
   await menu.getByRole('link', { name: 'Accounts' }).click()
   await expect(page).toHaveURL(/\/accounts$/)
   await page.reload()
-  await expect.poll(width).toBe(72)
+  await expect.poll(width).toBe(layout.sideNavCollapsedWidth)
   await menu.getByRole('button', { name: 'Expand menu' }).click()
-  await expect.poll(width).toBe(240)
+  await expect.poll(width).toBe(layout.sideNavWidth)
   await expect(menu.getByText('Accounts', { exact: true })).toBeVisible()
 })
 
@@ -279,20 +280,20 @@ test('an account has its own menu beside the main one, and the two take turns', 
   // The account's menu is open, 8px from the main one, which is folded.
   await expect(menu.getByRole('link', { name: 'Orders (1), needs changes' })).toBeVisible()
   await expect(inMain).toHaveCount(0)
-  await expect.poll(width(menu)).toBe(224)
-  await expect.poll(width(main)).toBe(72)
-  const gap = (await menu.boundingBox())!.x - ((await main.boundingBox())!.x + 72)
+  await expect.poll(width(menu)).toBe(layout.accountMenuWidth)
+  await expect.poll(width(main)).toBe(layout.sideNavCollapsedWidth)
+  const gap = (await menu.boundingBox())!.x - ((await main.boundingBox())!.x + layout.sideNavCollapsedWidth)
   expect(gap).toBe(8)
 
   // Opening the main one folds the account's to its icons; ] opens it again.
   await main.getByRole('button', { name: 'Expand menu' }).click()
-  await expect.poll(width(main)).toBe(240)
-  await expect.poll(width(menu)).toBe(72)
+  await expect.poll(width(main)).toBe(layout.sideNavWidth)
+  await expect.poll(width(menu)).toBe(layout.sideNavCollapsedWidth)
   await expect(menu.getByText('Activity Log', { exact: true })).toBeHidden()
   await page.locator('main').click({ position: { x: 4, y: 4 } })
   await page.keyboard.press(']')
-  await expect.poll(width(menu)).toBe(224)
-  await expect.poll(width(main)).toBe(72)
+  await expect.poll(width(menu)).toBe(layout.accountMenuWidth)
+  await expect.poll(width(main)).toBe(layout.sideNavCollapsedWidth)
 
   // Small tablets: icons under Accounts, named on focus.
   await page.setViewportSize({ width: 768, height: 900 })

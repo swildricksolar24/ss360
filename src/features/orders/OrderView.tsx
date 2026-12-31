@@ -28,14 +28,14 @@ export interface OrderViewProps {
 export function OrderView({ detail, saved, tab, onTab, onRefresh }: OrderViewProps) {
   const { order } = detail
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: { xs: 2, lg: 3 }, minWidth: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
       <OrderHeading order={order} />
       {order.orderStatus === 'Attention Required' && (
         <Card
           component="section"
           aria-label="Next step"
           sx={{
-            p: { xs: 2, sm: 3 },
+            p: 2,
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',

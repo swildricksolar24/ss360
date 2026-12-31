@@ -62,7 +62,7 @@ export function AccountSection({
         id={id}
         tabIndex={id ? -1 : undefined}
         aria-labelledby={titleId}
-        sx={{ ...sectionSx, gap: 1.5 }}
+        sx={{ ...sectionSx, gap: 1 }}
       >
         {heading}
         <Box
@@ -121,8 +121,8 @@ export function Facts({ items, required = [], columns = 3 }: FactsProps) {
       sx={{
         m: 0,
         display: 'grid',
-        columnGap: { xs: 2, sm: 3 },
-        rowGap: { xs: 2, sm: 2.5 },
+        columnGap: 2,
+        rowGap: 2,
         gridTemplateColumns: {
           xs: 'minmax(0, 1fr)',
           sm: 'repeat(2, minmax(0, 1fr))',
@@ -134,7 +134,7 @@ export function Facts({ items, required = [], columns = 3 }: FactsProps) {
         const missing = value === '' || value === null || value === undefined
         return (
           <Box key={label} sx={[{ minWidth: 0, display: 'flex', flexDirection: 'column' }, spanSx(span)]}>
-            <Box component="dt" sx={{ typography: 'subtitle2', mb: 0.75 }}>
+            <Box component="dt" sx={{ typography: 'subtitle2', mb: 0.5 }}>
               {label}
               {required.includes(label) && (
                 <Box component="span" aria-hidden sx={{ color: 'error.main' }}>

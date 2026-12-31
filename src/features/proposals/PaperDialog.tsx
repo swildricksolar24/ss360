@@ -68,7 +68,7 @@ export function PaperDialog({
           flexWrap: 'wrap',
           alignItems: 'center',
           gap: 1.5,
-          px: { xs: 2, sm: 3 },
+          px: { xs: 2, sm: 2.5 },
           py: 1.5,
           bgcolor: 'background.paper',
           borderBottom: 1,

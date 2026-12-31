@@ -134,7 +134,7 @@ export function OrdersView({ orders, drm }: OrdersViewProps) {
   const pending = orders.filter((o) => o.orderStatus === 'Pending Submission')
   const submitted = orders.filter((o) => o.orderStatus !== 'Pending Submission')
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <PageHeader title="Orders" count={orders.length} />
       <PageTabs
         label="Order status"

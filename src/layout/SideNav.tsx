@@ -296,7 +296,7 @@ export function SideNav({ underAccounts, sectioned = false }: SideNavProps) {
             alignItems: 'center',
             justifyContent: icons ? 'center' : 'flex-start',
             flexShrink: 0,
-            height: 52,
+            height: 44,
             px: icons ? 0 : 1,
           }}
         >

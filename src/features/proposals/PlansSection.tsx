@@ -115,7 +115,7 @@ function useScrolledPast() {
 }
 
 /** Right under the proposal's card where that stays at the top, or else at the very top. Up through the page's padding. */
-const pinnedTop = (theme: Theme) => `calc(var(${headerSpaceVar}, 0px) - ${theme.spacing(3)})`
+const pinnedTop = (theme: Theme) => `calc(var(${headerSpaceVar}, 0px) - ${theme.spacing(2)})`
 
 /** A row's place in its section, and whether it's one to choose by. */
 const rowClass = (label: string, i: number, count: number) =>
@@ -185,7 +185,7 @@ const planCards = {
     fontWeight: 'fontWeightRegular',
     [wide]: { ...textStyle.small },
   },
-  '& .figure-main': { ...textStyle.label, [wide]: { ...textStyle.bodyStrong } },
+  '& .figure-main': { ...textStyle.label, [wide]: { ...textStyle.sectionTitle } },
   '& tbody td.plan': {
     px: columnPadding,
     bgcolor: 'background.paper',
@@ -230,7 +230,7 @@ const planCards = {
   },
   // Stays inside the outline when the columns are narrow.
   '& tbody .MuiButton-root:not(.add)': {
-    minHeight: size.planControl,
+    minHeight: size.controlSmall,
     fontSize: 'inherit',
     px: { xs: 1, [`@${layout.proposalThreeColumns}`]: 1.5 },
     minWidth: 0,
@@ -288,7 +288,7 @@ function PlanCell({ plan, choices, disabled, onPick, part }: PlanPickerProps & {
       // Nearly up to the outline, so "Dividend" fits on a small laptop.
       sx={{
         ...wrappingSelect,
-        '& .MuiInputBase-root': { height: 'auto', minHeight: size.planControl },
+        '& .MuiInputBase-root': { height: 'auto', minHeight: size.controlSmall },
         '& .MuiSelect-select.MuiInputBase-input': {
           ...wrappingSelect['& .MuiSelect-select.MuiInputBase-input'],
           typography: undefined,
@@ -451,7 +451,7 @@ function Figure({ value, main: isMain = false }: { value: string; main?: boolean
       className={isMain ? 'figure-main' : undefined}
       sx={{
         fontWeight: isMain ? 600 : 500,
-        typography: isMain ? 'subtitle1' : undefined,
+        ...(isMain && textStyle.sectionTitle),
         ...(isNothing(value) && { fontWeight: 400, opacity: 0.75 }),
         ...(changes > 0 && {
           borderRadius: `${radius.control}px`,
@@ -858,8 +858,8 @@ export function PlansSection({
                       sx={{
                         position: 'absolute',
                         // Over the statuses, so the names take up less of the screen.
-                        top: size.planControl,
-                        minHeight: size.planTop - size.planControl,
+                        top: size.controlSmall,
+                        minHeight: size.planTop - size.controlSmall,
                         left: 0,
                         // As wide as the table.
                         width: '100cqw',
@@ -906,7 +906,7 @@ export function PlansSection({
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          height: size.planControl,
+                          height: size.controlSmall,
                         }}
                       >
                         {name(letter, Boolean(plan))}

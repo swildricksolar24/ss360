@@ -151,7 +151,7 @@ export function AccountHeader({
         p: accountCardPadding,
         display: 'flex',
         flexDirection: 'column',
-        gap: 2,
+        gap: 1.5,
       }}
     >
       <Box sx={{ minWidth: 0 }}>
@@ -166,7 +166,7 @@ export function AccountHeader({
             </Tooltip>
           )}
         </Box>
-        <Typography sx={{ color: 'st.soft', mt: 0.5, overflowWrap: 'anywhere' }}>
+        <Typography sx={{ color: 'st.soft', mt: 0.25, overflowWrap: 'anywhere' }}>
           {[account.email, account.phone].filter(Boolean).join(' · ')}
         </Typography>
         <Box
@@ -177,7 +177,7 @@ export function AccountHeader({
             flexWrap: 'wrap',
             gap: '4px 20px',
             m: 0,
-            mt: 1.25,
+            mt: 0.75,
             ...textStyle.small,
             color: 'text.secondary',
             '& > div': { display: 'flex', gap: 0.5 },

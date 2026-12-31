@@ -150,7 +150,7 @@ function NoteWindow({ note, titleId, place, step, hasStep, close, accountNumber,
       >
         {arrow('left', 'Previous note', -1, <ChevronLeft />)}
         {arrow('right', 'Next note', 1, <ChevronRight />)}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', px: 3, pt: 2.5, pb: 1 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', px: 2.5, pt: 2, pb: 1 }}>
           <Typography id={titleId} variant="h2">
             {note.type} Note
           </Typography>
@@ -160,7 +160,7 @@ function NoteWindow({ note, titleId, place, step, hasStep, close, accountNumber,
             <CloseIcon />
           </IconButton>
         </Box>
-        <Box sx={{ px: 3, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+        <Box sx={{ px: 2.5, py: 1.5, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {mine ? (
             <>
               <TextField
@@ -214,7 +214,7 @@ function NoteWindow({ note, titleId, place, step, hasStep, close, accountNumber,
             {!mine && actions && ' · Only the writer can change it.'}
           </Typography>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 3, pt: 1.5, pb: 2.5 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2.5, pt: 1.5, pb: 2 }}>
           {mine && (
             <Button variant="contained" color="error" onClick={() => setDeleting(true)}>
               Delete

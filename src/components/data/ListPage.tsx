@@ -10,7 +10,7 @@ import { PageHeader } from './PageHeader'
  */
 export function ListPage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Box {...fillPageAttribute} sx={{ display: 'flex', flexDirection: 'column', gap: 3, ...fillPageSx }}>
+    <Box {...fillPageAttribute} sx={{ display: 'flex', flexDirection: 'column', gap: 2, ...fillPageSx }}>
       <PageHeader title={title} />
       {children}
     </Box>

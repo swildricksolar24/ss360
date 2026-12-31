@@ -55,8 +55,8 @@ export function ListRow({ title, detail, lead, end, dense = false, compact = fal
         alignItems: 'center',
         flexWrap: compact ? 'nowrap' : 'wrap',
         gap: 1.5,
-        minHeight: compact ? undefined : dense ? 48 : 60,
-        py: compact ? 0.75 : 1.5,
+        minHeight: compact ? undefined : dense ? 40 : 48,
+        py: compact ? 0.5 : 1,
       }}
     >
       {lead}

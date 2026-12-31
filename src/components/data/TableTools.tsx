@@ -16,7 +16,7 @@ import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { layout, radius, size, textStyle } from '../../theme'
+import { layout, radius, size, textStyle, touch } from '../../theme'
 import {
   applyFilters,
   choiceOf,
@@ -116,6 +116,7 @@ export function ToolButton({
           bgcolor: 'st.surface',
           width: size.control,
           height: size.control,
+          [touch]: { width: size.touchControl, height: size.touchControl },
           flex: 'none',
           ...active,
           ...joined,
@@ -160,6 +161,7 @@ export function ToolButton({
             sx={{
               width: size.controlSmall,
               height: size.control,
+              [touch]: { height: size.touchControl },
               border: 1,
               borderLeft: 0,
               borderColor: 'st.accentLine',
@@ -478,6 +480,7 @@ export function ViewToggle({ cards, onChange }: { cards: boolean; onChange: (car
           bgcolor: cards ? 'st.accentBg' : 'st.surface',
           width: size.control,
           height: size.control,
+          [touch]: { width: size.touchControl, height: size.touchControl },
           flex: 'none',
         }}
       >

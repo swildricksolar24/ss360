@@ -83,7 +83,7 @@ export function PlainTable<T>({
         size="small"
         aria-label={label}
         sx={{
-          '& th, & td': { px: tight ? 0.5 : 1, py: tight ? 1 : 1.25 },
+          '& th, & td': { px: tight ? 0.5 : 1, py: 0.75 },
           '& th': tight ? { verticalAlign: 'bottom' } : { whiteSpace: 'nowrap' },
           '& th:first-of-type, & td:first-of-type': { pl: 0 },
           '& th:last-of-type, & td:last-of-type': { pr: 0 },

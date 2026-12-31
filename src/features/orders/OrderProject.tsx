@@ -64,7 +64,7 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
 
   return (
     <>
-      <Card sx={{ p: { xs: 2, sm: 3 }, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+      <Card sx={{ p: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
         <Box sx={{ flex: '1 1 300px', minWidth: 0 }}>
           <FactGrid
             label="Project"
@@ -90,7 +90,7 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
           </Button>
         </Box>
       </Card>
-      <Card sx={{ p: { xs: 2, sm: 3 } }}>
+      <Card sx={{ p: 2 }}>
         <StepTimeline
           label="Order progress"
           steps={orderPhases.map((phase, i) => ({

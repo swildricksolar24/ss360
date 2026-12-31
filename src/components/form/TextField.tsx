@@ -21,7 +21,7 @@ export interface TextFieldProps extends Omit<
   labelAction?: ReactNode
 }
 
-/** Text input for the form standard: label above, 48px input. Use `multiline` for notes. */
+/** Text input for the form standard: label above, 40px input. Use `multiline` for notes. */
 export function TextField({
   label,
   required = false,

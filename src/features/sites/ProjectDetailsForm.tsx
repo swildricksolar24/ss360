@@ -44,7 +44,7 @@ const usagePeriods = [
 ]
 
 /** The space between cards on the account page. */
-const cardGap = { gap: { xs: 2, lg: 3 } }
+const cardGap = { gap: 2 }
 
 const asText = (n: number | null) => (n === null ? '' : String(n))
 
@@ -470,7 +470,7 @@ function CardPart({ title, action, children }: { title: string; action?: ReactNo
         flexDirection: 'column',
         gap: 1.5,
         mt: 1.5,
-        pt: 2.5,
+        pt: 2,
         borderTop: 1,
         borderColor: 'divider',
       }}

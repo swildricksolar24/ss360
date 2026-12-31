@@ -235,7 +235,7 @@ export function AccountView({
         scrollMarginTop: 24,
         display: 'flex',
         flexDirection: 'column',
-        gap: { xs: 2, lg: 3 },
+        gap: 2,
         minWidth: 0,
         ...(listing && { [theme.breakpoints.up('sm')]: fillPageSx }),
       })}
@@ -279,7 +279,7 @@ export function AccountView({
             scrollMarginTop: belowHeader,
             display: 'flex',
             flexDirection: 'column',
-            gap: { xs: 2, lg: 3 },
+            gap: 2,
             minWidth: 0,
             flexGrow: 1,
             // The list takes what's left under the account's card, and scrolls inside it.

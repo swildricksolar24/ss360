@@ -92,7 +92,7 @@ export function ProcessorOrdersView({ orders, ...actions }: ProcessorOrdersViewP
   const submitted = orders.filter((o) => isSubmitted(o.orderStatus))
   const pending = orders.filter((o) => !isSubmitted(o.orderStatus))
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <PageHeader title="Orders" count={orders.length} />
       <PageTabs
         label="Order status"

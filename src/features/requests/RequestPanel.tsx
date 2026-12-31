@@ -53,7 +53,7 @@ export function RequestPanel({ requestNumber, query, onClose, onAccount = false 
           display: 'flex',
           flexDirection: 'column',
           gap: 1.5,
-          px: { xs: 2, sm: 3 },
+          px: { xs: 2, sm: 2.5 },
           py: 2,
           bgcolor: 'background.paper',
           borderBottom: 1,

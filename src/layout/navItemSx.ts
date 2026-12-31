@@ -1,15 +1,16 @@
-import { radius, size, textStyle } from '../theme'
+import { radius, size, textStyle, touch } from '../theme'
 
 /** A link in one of the left menus. The current one is tinted green. */
 export const navItemSx = {
   display: 'flex',
   alignItems: 'center',
   flexShrink: 0,
-  borderRadius: `${radius.card}px`,
+  borderRadius: `${radius.control}px`,
   ...textStyle.button,
   color: 'st.soft',
   textDecoration: 'none',
   whiteSpace: 'nowrap',
+  [touch]: { '&&': { minHeight: size.touchControl } },
   '& svg': { color: 'st.muted' },
   '&:hover': { bgcolor: 'st.selected' },
   '&.active': { bgcolor: 'st.selected', color: 'text.primary', fontWeight: 600 },
@@ -28,6 +29,7 @@ export const navIconButtonSx = {
   flexShrink: 0,
   width: size.menuIcon,
   height: size.menuIcon,
+  [touch]: { width: size.touchControl, height: size.touchControl },
   borderRadius: `${radius.control}px`,
   color: 'st.muted',
   '&:hover': { bgcolor: 'st.selected', color: 'text.primary' },

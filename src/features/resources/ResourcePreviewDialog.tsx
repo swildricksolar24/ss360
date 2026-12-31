@@ -49,7 +49,7 @@ export function ResourcePreviewDialog({ resource, open, onClose, onDownload }: R
             flexDirection: 'column',
             alignItems: 'center',
             gap: 1.5,
-            px: 3,
+            px: 2.5,
             py: 8,
             textAlign: 'center',
             bgcolor: 'background.default',

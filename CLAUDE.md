@@ -30,7 +30,7 @@ React 19 + TypeScript + Vite, MUI themed from ST tokens, React Router, TanStack 
 ## Rules
 
 - **Design tokens only.** Colors, type, radii, shadows and layout sizes come from `src/theme`. No hex values, font sizes or shadows typed into components. If Round 12 lacks a value, add it to `tokens.ts` with a comment and note it in `docs/design-decisions.md`.
-- **The font is Geist** (via `@fontsource/geist`), for everything, the logo's lettering too. Use the theme's sizes (`fontSize` in `tokens.ts`: 11 badges, 12, 14, 16, 18, 28) and weights (400, 500, 600), never one in between. Digits are equal-width everywhere, set once in the theme.
+- **The font is Geist** (via `@fontsource/geist`), for everything, the logo's lettering too. Use the theme's sizes (`fontSize` in `tokens.ts`: 11 badges, 12, 14, 16, 24) and weights (400, 500, 600), never one in between. Digits are equal-width everywhere, set once in the theme.
 - **Every page gets** a route in `routes.tsx`, a Storybook story, and coverage in the Playwright smoke test or a unit test.
 - **Data goes through hooks.** Pages call hooks in `src/api/` (TanStack Query → `apiGet`), never `fetch` directly. Each new endpoint gets a matching MSW handler and sample data.
 - **Made-up data only.** The live portal holds real customer names, addresses, phones and emails. Sample data copies the shapes and formats, never the values. Never commit real customer or staff data, screenshots containing it, or credentials.

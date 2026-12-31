@@ -56,7 +56,7 @@ export function DesignRequestWindow({
           display: 'flex',
           alignItems: 'flex-start',
           gap: 2,
-          px: { xs: 2, sm: 3 },
+          px: { xs: 2, sm: 2.5 },
           py: 2,
           bgcolor: 'background.paper',
           borderBottom: 1,

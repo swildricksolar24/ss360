@@ -66,7 +66,7 @@ export function FormPage({
           mx: 'auto',
           display: 'flex',
           flexDirection: 'column',
-          gap: { xs: 2, sm: 3 },
+          gap: 2,
           pb: { xs: 2, sm: 3 },
         }}
       >

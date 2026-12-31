@@ -172,28 +172,31 @@ export const fontFamily = '"Geist", "Segoe UI", system-ui, sans-serif'
 /** The three weights in use. Nothing is bolder than semibold. */
 export const fontWeight = { regular: 400, medium: 500, semibold: 600 } as const
 
-/** The sizes in use: pick one of these, never one in between. */
-export const fontSize = { badge: 11, caption: 12, small: 14, body: 16, section: 18, title: 28 } as const
+/** The sizes in use: pick one of these, never one in between. Smaller than Round 12's (16, 18 and 28), to fit more on a laptop. */
+export const fontSize = { badge: 11, caption: 12, small: 14, section: 16, title: 24 } as const
+
+/** A finger instead of a mouse: buttons stay 44px tall, and fields 16px, as an iPhone zooms in on smaller ones. */
+export const touch = '@media (pointer: coarse)'
 
 const { regular, medium, semibold } = fontWeight
 
 /** Text styles, all in Geist. Line heights are unitless multipliers unless given in px. */
 export const textStyle = {
   /** Page title: "Good afternoon", "Accounts". */
-  pageTitle: { fontSize: fontSize.title, fontWeight: semibold, lineHeight: '36px', letterSpacing: '-0.03em' },
+  pageTitle: { fontSize: fontSize.title, fontWeight: semibold, lineHeight: '30px', letterSpacing: '-0.03em' },
   /** Section title: "Needs you", "Proposal". */
   sectionTitle: {
     fontSize: fontSize.section,
     fontWeight: semibold,
-    lineHeight: '24px',
+    lineHeight: '22px',
     letterSpacing: '-0.015em',
   },
   /** Big number on a count card. */
-  number: { fontSize: fontSize.title, fontWeight: semibold, lineHeight: '36px', letterSpacing: '-0.03em' },
+  number: { fontSize: fontSize.title, fontWeight: semibold, lineHeight: '30px', letterSpacing: '-0.03em' },
   /** Card and row title. */
-  itemTitle: { fontSize: fontSize.body, fontWeight: semibold, lineHeight: '21px' },
-  body: { fontSize: fontSize.body, fontWeight: regular, lineHeight: 1.45 },
-  bodyStrong: { fontSize: fontSize.body, fontWeight: semibold, lineHeight: 1.45 },
+  itemTitle: { fontSize: fontSize.small, fontWeight: semibold, lineHeight: '20px' },
+  body: { fontSize: fontSize.small, fontWeight: regular, lineHeight: '20px' },
+  bodyStrong: { fontSize: fontSize.small, fontWeight: semibold, lineHeight: '20px' },
   /** Card details, meta lines and table cells. */
   small: { fontSize: fontSize.small, fontWeight: regular, lineHeight: '20px' },
   /** Field labels and count-card labels. */
@@ -240,11 +243,14 @@ export const shadow = {
   menuPeek: '16px 0 48px rgba(17, 21, 27, 0.14)',
 } as const
 
-/** Control sizes from Round 12: 44px touch targets, 48px inputs. */
+/** Control sizes. Round 12's are 44px and 48px for inputs; these are for a mouse, and `touchControl` for a finger. */
 export const size = {
   /** Not in Round 12: the dot on the folded site switch when another site needs you. */
   dot: 8,
-  control: 44,
+  control: 36,
+  touchControl: 44,
+  icon: 20,
+  iconSmall: 18,
   /** Not in Round 12: the phone type beside each number in Add Account. */
   phoneTypeWidth: 180,
   /** Not in Round 12: how wide a form window's step line grows, so its steps stay close together. */
@@ -253,21 +259,19 @@ export const size = {
   proposalMapHeight: 260,
   /** Not in Round 12: the map preview under the property address in Add Account. */
   mapPreviewHeight: 168,
-  controlSmall: 38,
+  controlSmall: 32,
   /** Not in Round 12: the green top of a plan, with its name and its status under it. */
   planTop: 60,
-  /** Not in Round 12: the line with a plan's name, and the lists and buttons in the plans' table. */
-  planControl: 32,
-  input: 48,
+  input: 40,
   /** Not in Round 12: list table rows, with room for one to three lines of text. */
-  tableRow: 40,
-  tableRowTwoLines: 60,
-  tableRowThreeLines: 80,
+  tableRow: 36,
+  tableRowTwoLines: 52,
+  tableRowThreeLines: 72,
   /** Not in Round 12: a menu item's count, as a notification badge. Small is for an icon's corner. */
   countBadge: 20,
   countBadgeSmall: 16,
   /** Not in Round 12: an icon button in the left menu's top and bottom rows, from House Cue. */
-  menuIcon: 40,
+  menuIcon: 36,
   /** Not in Round 12: the column at the right of an account's menu, for a count or a fill circle. */
   menuMark: 24,
   /** Not in Round 12: a step's circle on a timeline (an order's phases), from House Cue. */
@@ -293,7 +297,7 @@ export const size = {
   catalogDetail: 88,
   catalogCost: 92,
   /** Not in Round 12: an array's fields on one line: its numbers with a label over each, then those in its table. */
-  arrayNumberLabeled: 92,
+  arrayNumberLabeled: 90,
   /** The little panel that says which way an array's panels are turned. */
   orientationShort: 14,
   orientationLong: 20,
@@ -309,18 +313,19 @@ export const size = {
 } as const
 
 export const layout = {
+  /** Not in Round 12: a table narrower than this has 12px text. */
+  tableRoomy: 840,
   topBarHeight: 60,
-  /** Round 12's 216px, widened for the profile card's name and role (docs/design-decisions.md, 2026-12-28). */
-  sideNavWidth: 240,
-  sideNavCollapsedWidth: 72,
+  sideNavWidth: 216,
+  sideNavCollapsedWidth: 64,
   /** Not in Round 12: an account's own menu, beside its page. Wide enough for "Install Agreement" on one line. */
   accountMenuWidth: 224,
   /** Not in Round 12: a proposal's right side panel, with Design Studio and the build. */
-  buildPanelWidth: 300,
+  buildPanelWidth: 280,
   /** Not in Round 12: the Install Agreement and Utility Packet info notes, wide enough to read easily. */
   signeeNoteWidth: 400,
   /** Not in Round 12: the bar that shows with unsaved changes, as tall as the side menus' bottom bar. */
-  changesBarHeight: 62,
+  changesBarHeight: 58,
   /** Not in Round 12: cards that sit side by side stack when they would be narrower than this. */
   pairedCardMinWidth: 400,
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */

@@ -53,14 +53,14 @@ export function ProposalOverview({
     <Box
       sx={{
         display: 'grid',
-        gap: { xs: 2, lg: 3 },
+        gap: 2,
         gridTemplateColumns: {
           xs: 'minmax(0, 1fr)',
           [`@${layout.proposalTwoColumns}`]: 'repeat(2, minmax(0, 1fr))',
           // Account Info has the longest lines.
           [`@${layout.proposalThreeColumns}`]: 'minmax(0, 5fr) minmax(0, 4fr) minmax(0, 4fr)',
         },
-        '& > section': { p: 2.5 },
+        '& > section': { p: 2 },
         // The design takes a whole row when there are two.
         '& > :last-child': {
           gridColumn: {

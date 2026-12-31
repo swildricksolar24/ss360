@@ -24,7 +24,7 @@ import { flushSync } from 'react-dom'
 import { downloadCsv, toCsv, type CsvValue } from '../../lib/csv'
 import { downloadExcel, type ExcelFormat } from '../../lib/excel'
 import { formatNumber } from '../../lib/format'
-import { motion, size, textStyle } from '../../theme'
+import { fontSize, motion, size, textStyle } from '../../theme'
 import { visuallyHiddenSx } from '../form/fieldLayout'
 import { ManageColumnsPanel } from './ManageColumnsPanel'
 import { TableActionsMenu, type TableAction } from './TableActionsMenu'
@@ -302,9 +302,9 @@ export function DataTable<T>({
   const selected = givenSelected ?? ownSelected
   const setSelected = onSelectedChange ?? setOwnSelected
   const { settings, save, visibleColumns, frozenCount } = useColumnSettings(tableId, columns)
-  const tableMinWidth =
+  const widthAt = (scale: number) =>
     (checkable ? checkboxColumnWidth : 0) +
-    visibleColumns.reduce((total, c) => total + c.width, 0) +
+    visibleColumns.reduce((total, c) => total + Math.round(c.width * scale), 0) +
     (rowActions?.width ?? 0)
   // How wide the card is, to tell when the table no longer fits and would scroll sideways.
   const cardRef = useRef<HTMLDivElement>(null)
@@ -316,7 +316,12 @@ export function DataTable<T>({
     observer.observe(element)
     return () => observer.disconnect()
   }, [tools])
-  // Too narrow: a toggle offers the rows as cards. The choice is kept for next time.
+  // Where its columns don't fit, the text is smaller, and the columns with it. Buttons keep their size.
+  const small = !fit && cardWidth > 0 && cardWidth < widthAt(1)
+  const scale = small ? fontSize.caption / fontSize.small : 1
+  const columnWidth = (c: { width: number }) => Math.round(c.width * scale)
+  const tableMinWidth = widthAt(scale)
+  // Still too narrow: a toggle offers the rows as cards. The choice is kept for next time.
   const narrow = tools !== 'inside' && !fit && cardWidth > 0 && cardWidth < tableMinWidth
   const viewKey = `ss360-view-${tableId ?? label}`
   const [cardView, setCardViewState] = useState(() => {
@@ -476,7 +481,7 @@ export function DataTable<T>({
   function frozenSx(index: number) {
     // Without fixed widths, only the first column's place is known.
     if (index >= frozenCount || (fit && index > 0)) return {}
-    const before = visibleColumns.slice(0, index).reduce((total, c) => total + c.width, 0)
+    const before = visibleColumns.slice(0, index).reduce((total, c) => total + columnWidth(c), 0)
     // Overlaps its neighbor by 1px, so nothing shows through a gap between them when zoomed.
     return stickySx(
       (checkable ? (fit ? fitCheckboxColumnWidth : checkboxColumnWidth) - 1 : 0) + before - index,
@@ -546,7 +551,7 @@ export function DataTable<T>({
         flexWrap: { xs: 'wrap', sm: 'nowrap' },
         alignItems: 'center',
         gap: 1.5,
-        ...(strip && { px: 2, py: 1.5, bgcolor: 'st.toolStrip', borderBottom: 1, borderColor: 'divider' }),
+        ...(strip && { px: 2, py: 1.25, bgcolor: 'st.toolStrip', borderBottom: 1, borderColor: 'divider' }),
       }}
     >
       {searchField}
@@ -721,7 +726,7 @@ export function DataTable<T>({
       ) : (
         <TableContainer
           sx={{
-            containerType: fit ? 'inline-size' : undefined,
+            containerType: 'inline-size',
             ...(fillHeight && { ...fillSx, overflow: 'auto' }),
             '@media print': { containerType: 'normal', overflow: 'visible' },
           }}
@@ -737,12 +742,18 @@ export function DataTable<T>({
               borderCollapse: 'separate',
               minWidth: fit ? undefined : tableMinWidth,
               // Tighter than MUI's 16px, to make room for the checkbox column.
-              '& th, & td:not(.MuiTableCell-paddingCheckbox)': { px: 1.5 },
+              '& th, & td:not(.MuiTableCell-paddingCheckbox)': { px: small ? 1 : 1.5 },
               '& tbody td:not(.MuiTableCell-paddingCheckbox)': {
-                py: 0.75,
+                py: 0.5,
                 height: [size.tableRow, size.tableRowTwoLines, size.tableRowThreeLines][rowLines - 1],
                 overflowWrap: 'break-word',
               },
+              ...(small && {
+                '& tbody td, & tfoot td, & tbody .MuiTypography-root': {
+                  fontSize: textStyle.tiny.fontSize,
+                  lineHeight: textStyle.tiny.lineHeight,
+                },
+              }),
               ...(fit && fitSx),
               // On paper the columns shrink to fit the sheet, and rows aren't split between sheets.
               '@media print': {
@@ -798,10 +809,10 @@ export function DataTable<T>({
                     align={c.align}
                     sortDirection={sort?.columnId === c.id ? sort.direction : false}
                     sx={{
-                      width: fit ? undefined : c.width,
+                      width: fit ? undefined : columnWidth(c),
                       bgcolor: 'background.paper',
                       whiteSpace: c.wrapLabel || fit ? 'normal' : 'nowrap',
-                      py: 1.5,
+                      py: 1,
                       ...frozenSx(i),
                       ...pinnedHeadSx(i < frozenCount),
                     }}

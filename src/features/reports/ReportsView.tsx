@@ -189,7 +189,7 @@ export function ReportsView({
   )
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {/* The monthly table is too wide for an upright sheet. */}
       <GlobalStyles styles={{ '@page': { size: 'landscape', margin: '10mm' } }} />
       <PageHeader
@@ -205,7 +205,7 @@ export function ReportsView({
           </Button>
         }
       />
-      <Card sx={{ p: 2.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+      <Card sx={{ p: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
         <Typography variant="h3" component="h2" sx={{ mr: 'auto' }}>
           Generate Sales Report
         </Typography>

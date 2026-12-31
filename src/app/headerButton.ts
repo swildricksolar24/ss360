@@ -1,6 +1,6 @@
 import { size } from '../theme'
 
-/** Round 12's header buttons: a 44px bordered square on the page surface. Shared with the helper menu. */
+/** Round 12's header buttons: a bordered square on the page surface. Shared with the helper menu. */
 export const headerButtonSx = {
   width: size.control,
   height: size.control,

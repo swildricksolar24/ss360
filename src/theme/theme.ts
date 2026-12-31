@@ -4,10 +4,12 @@ import {
   fontFamily,
   fontSize,
   fontWeight,
+  layout,
   motion,
   radius,
   size,
   textStyle,
+  touch,
   type SchemeColors,
 } from './tokens'
 
@@ -86,11 +88,13 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme }) => ({
           minHeight: size.control,
-          padding: '0 16px',
+          padding: '0 14px',
           borderRadius: radius.control,
           whiteSpace: 'nowrap',
+          [touch]: { minHeight: size.touchControl },
           '&.MuiButton-sizeSmall': {
             minHeight: size.controlSmall,
+            [touch]: { minHeight: size.input },
             padding: '0 12px',
             fontSize: fontSize.small,
           },
@@ -116,6 +120,8 @@ export const theme = createTheme({
     },
     MuiSvgIcon: {
       styleOverrides: {
+        fontSizeSmall: { fontSize: size.iconSmall },
+        fontSizeMedium: { fontSize: size.icon },
         root: ({ theme }) => ({ '&.MuiSvgIcon-colorPrimary': { color: st(theme).accent } }),
       },
     },
@@ -137,9 +143,10 @@ export const theme = createTheme({
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).accent, borderWidth: 1 },
         }),
         input: {
-          padding: '12px',
-          fontSize: fontSize.body,
-          '&.MuiInputBase-inputSizeSmall': { paddingTop: 8.5, paddingBottom: 8.5 },
+          padding: '10px 12px',
+          fontSize: fontSize.small,
+          [touch]: { fontSize: fontSize.section },
+          '&.MuiInputBase-inputSizeSmall': { paddingTop: 8, paddingBottom: 8 },
         },
       },
     },
@@ -167,7 +174,14 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme }) => ({ borderBottomColor: st(theme).line }),
         head: ({ theme }) => ({ ...textStyle.tiny, fontWeight: 600, color: st(theme).muted }),
-        body: textStyle.small,
+        body: {
+          ...textStyle.small,
+          // A narrow table has smaller text, so more fits without wrapping. Its box has to be a container.
+          [`@container (max-width: ${layout.tableRoomy - 1}px)`]: {
+            ...textStyle.tiny,
+            fontWeight: fontWeight.regular,
+          },
+        },
       },
     },
     MuiTableRow: {
@@ -199,19 +213,24 @@ export const theme = createTheme({
       },
     },
     MuiDialogTitle: {
-      styleOverrides: { root: { ...textStyle.sectionTitle, padding: '20px 24px 12px' } },
+      styleOverrides: { root: { ...textStyle.sectionTitle, padding: '16px 20px 8px' } },
+    },
+    MuiDialogContent: {
+      styleOverrides: { root: { padding: '16px 20px' } },
     },
     MuiDialogActions: {
-      styleOverrides: { root: { padding: '12px 24px 20px' } },
+      styleOverrides: { root: { padding: '12px 20px 16px' } },
     },
     MuiTabs: {
       defaultProps: { textColor: 'secondary', indicatorColor: 'secondary' },
+      styleOverrides: { root: { minHeight: size.control } },
     },
     MuiTab: {
       styleOverrides: {
         root: ({ theme }) => ({
           ...textStyle.label,
           minHeight: size.control,
+          padding: '8px 12px',
           textTransform: 'none',
           color: st(theme).soft,
         }),
@@ -221,6 +240,8 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme }) => ({
           ...textStyle.button,
+          padding: '8px 12px',
+          '&.MuiToggleButton-sizeSmall': { padding: '6px 10px' },
           textTransform: 'none',
           color: st(theme).soft,
           borderColor: st(theme).line,

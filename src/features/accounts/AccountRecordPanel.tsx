@@ -67,7 +67,7 @@ function Panel({ open, title, kind, onClose, actions, children }: PanelProps) {
           <CloseIcon />
         </IconButton>
       </Box>
-      <Box sx={{ flex: 1, overflowY: 'auto', px: 2.5, pb: 2.5 }}>{children}</Box>
+      <Box sx={{ flex: 1, overflowY: 'auto', px: 2.5, pb: 2 }}>{children}</Box>
       {actions && (
         <Box
           sx={{

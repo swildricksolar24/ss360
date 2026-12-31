@@ -26,13 +26,13 @@ export const requiredMarkSx: SxPart = {
 export const legendSx: SxPart = {
   typography: 'subtitle2',
   color: 'text.primary',
-  mb: 0.75,
+  mb: 0.5,
   '&.Mui-focused': { color: 'text.primary' },
   '&.Mui-error': { color: 'error.main' },
 }
 
 /**
- * Round 12 fields: the label sits above the input (600 14px, 6px gap), never inside it, and
+ * Round 12 fields: the label sits above the input (600 14px, 4px gap), never inside it, and
  * hints sit under it in 14px muted text. Use with `slotProps.inputLabel.shrink` and
  * `slotProps.input.notched` set to false, so the outline has no gap for a floating label.
  */
@@ -42,16 +42,16 @@ export const stackedLabelSx: SxPart = {
     transform: 'none',
     typography: 'subtitle2',
     color: 'text.primary',
-    mb: 0.75,
+    mb: 0.5,
     maxWidth: 'none',
     whiteSpace: 'normal',
     overflow: 'visible',
   },
   '& .MuiInputLabel-root.Mui-focused': { color: 'text.primary' },
   '& .MuiInputLabel-root.Mui-error': { color: 'error.main' },
-  // Round 12 inputs are 48px tall; MUI's own line height makes them 47.
+  // The same height as the other controls beside them.
   '& .MuiOutlinedInput-root:not(.MuiInputBase-multiline)': { minHeight: size.input },
-  '& .MuiFormHelperText-root': { typography: 'body2', mx: 0, mt: 0.75 },
+  '& .MuiFormHelperText-root': { typography: 'body2', mx: 0, mt: 0.5 },
 }
 
 /** The theme's focus ring (3px, Round 12 focus color) for custom controls: cards, dropzone. */

@@ -135,7 +135,7 @@ export function OrderChecklistForm({
           sx={{
             display: 'grid',
             alignItems: 'start',
-            gap: { xs: 2, lg: 3 },
+            gap: 2,
             gridTemplateColumns: {
               xs: 'minmax(0, 1fr)',
               [`@${layout.reviewColumns}`]: 'repeat(3, minmax(0, 1fr))',
@@ -144,7 +144,7 @@ export function OrderChecklistForm({
         >
           {validation}
           {documents}
-          <Box sx={{ display: 'grid', gap: { xs: 2, lg: 3 }, minWidth: 0 }}>
+          <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
             {engineering}
             {approval}
           </Box>

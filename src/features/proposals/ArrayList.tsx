@@ -103,7 +103,7 @@ function ArrayCard({ name, row, total, error, assemblies, hideCosts, onChange, .
     <Box
       role="group"
       aria-label={name}
-      sx={{ border: 1, borderColor: 'divider', borderRadius: `${radius.card}px`, p: 2 }}
+      sx={{ border: 1, borderColor: 'divider', borderRadius: `${radius.card}px`, p: 1.5 }}
     >
       <Box
         sx={{
@@ -150,13 +150,13 @@ function ArrayCard({ name, row, total, error, assemblies, hideCosts, onChange, .
             flex: 1,
             display: 'grid',
             alignItems: 'start',
-            columnGap: 1.5,
-            rowGap: 2,
+            columnGap: 1,
+            rowGap: 1.5,
             // On a phone the two lists get a line each, over the three numbers, two or three to a line.
             gridTemplateColumns: `repeat(auto-fit, minmax(max(${size.arrayNumberLabeled}px, 30%), 1fr))`,
             '& > :nth-of-type(-n + 2)': { gridColumn: '1 / -1' },
             [fieldsOnOneLine]: {
-              gridTemplateColumns: `minmax(0, 4fr) minmax(0, 3fr) repeat(3, ${size.arrayNumberLabeled}px)`,
+              gridTemplateColumns: `minmax(0, 5fr) minmax(0, 4fr) repeat(3, ${size.arrayNumberLabeled}px)`,
               '& > :nth-of-type(-n + 2)': { gridColumn: 'auto' },
             },
           }}
@@ -194,7 +194,7 @@ function ArrayCard({ name, row, total, error, assemblies, hideCosts, onChange, .
           aria-label={`Totals of ${name}`}
           sx={{
             m: 0,
-            mt: 2,
+            mt: 1.5,
             display: 'flex',
             flexWrap: 'wrap',
             rowGap: 1,
@@ -205,7 +205,7 @@ function ArrayCard({ name, row, total, error, assemblies, hideCosts, onChange, .
             // Like the fields before them: the name over the value, in line with what's typed.
             [allOnOneLine]: {
               mt: 0,
-              '& > div': { flexDirection: 'column', gap: 0.75 },
+              '& > div': { flexDirection: 'column', gap: 0.5 },
               '& dt': { typography: 'subtitle2', color: 'text.primary' },
               '& dd': { display: 'flex', alignItems: 'center', minHeight: size.input },
             },

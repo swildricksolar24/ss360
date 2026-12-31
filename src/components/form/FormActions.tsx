@@ -61,7 +61,7 @@ export function FormActions({
           // The changes bar spans its column, so Cancel and Save line up with the cards' contents above.
           maxWidth: changes ? 'none' : 'lg',
           mx: 'auto',
-          px: { xs: 2, sm: 3 },
+          px: { xs: 2, sm: 2.5 },
           py: changes ? { xs: 1.5, sm: 0 } : { xs: 1.5, sm: 2 },
           // The bar's line, less its border.
           minHeight: changes ? { sm: layout.changesBarHeight - 1 } : undefined,

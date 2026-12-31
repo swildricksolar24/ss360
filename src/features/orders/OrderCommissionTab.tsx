@@ -16,7 +16,7 @@ const isBackCharge = (entry: CommissionEntry) => entry.type === 'Back Charge'
 export function OrderCommissionTab({ detail: { commission, progress } }: { detail: OrderDetail }) {
   if (!commission)
     return (
-      <Card sx={{ p: { xs: 2, sm: 3 } }}>
+      <Card sx={{ p: 2 }}>
         <Typography variant="h2">No commission yet</Typography>
         <Typography color="textSecondary">
           It shows here once the office has set up the commission for this order.
@@ -50,7 +50,7 @@ export function OrderCommissionTab({ detail: { commission, progress } }: { detai
       <Box
         sx={{
           display: 'grid',
-          gap: { xs: 2, sm: 3 },
+          gap: 2,
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' },
         }}
       >

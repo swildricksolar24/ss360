@@ -24,10 +24,10 @@ export function FormSection({ title, description, headingLevel = 2, action, chil
       component="section"
       aria-labelledby={headingId}
       sx={{
-        p: { xs: 2, sm: 3, md: 4 },
+        p: { xs: 2, md: 2.5 },
         display: 'flex',
         flexDirection: 'column',
-        gap: 2.5,
+        gap: 2,
       }}
     >
       <Box sx={{ position: action ? 'relative' : undefined, pr: action ? 5 : undefined }}>

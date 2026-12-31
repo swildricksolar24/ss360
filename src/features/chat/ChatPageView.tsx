@@ -16,7 +16,7 @@ export interface ChatPageViewProps extends ChatPeopleProps {
 /** The office's Chat page, as on live: the people on the left, the conversation on the right. */
 export function ChatPageView({ conversation, phone = false, ...people }: ChatPageViewProps) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, minHeight: '100%' }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, minHeight: '100%' }}>
       <PageHeader title="Chat" />
       <Paper
         elevation={0}

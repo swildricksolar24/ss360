@@ -79,7 +79,7 @@ export function ProposalWorkspace({
           <Box
             sx={{
               display: 'grid',
-              gap: { xs: 2, lg: 3 },
+              gap: 2,
               alignItems: 'start',
               gridTemplateColumns: {
                 xs: 'minmax(0, 1fr)',
@@ -87,7 +87,7 @@ export function ProposalWorkspace({
               },
             }}
           >
-            <Box sx={{ display: 'grid', gap: { xs: 2, lg: 3 }, minWidth: 0 }}>
+            <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
               <DesignCard
                 saved={saved}
                 site={site}
@@ -96,7 +96,7 @@ export function ProposalWorkspace({
               />
               <PartTiles saved={saved} editing={editing} />
             </Box>
-            <Box sx={{ display: 'grid', gap: { xs: 2, lg: 3 }, minWidth: 0 }}>
+            <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
               <SystemSummary saved={saved} site={site} />
               <CostBar
                 saved={saved}
@@ -284,7 +284,7 @@ function SystemSummary({ saved, site }: { saved: SavedProposal; site: Site }) {
   ]
   const cell = { py: 1.25, borderBottom: 1, borderColor: 'divider' }
   return (
-    <Card component="section" aria-label="System summary" sx={{ p: 2.5, display: 'grid', gap: 2 }}>
+    <Card component="section" aria-label="System summary" sx={{ p: 2, display: 'grid', gap: 2 }}>
       <Box
         component="dl"
         aria-label="Usage"

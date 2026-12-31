@@ -219,7 +219,7 @@ export function SalesView({ data, forOffice = false, forDrm = false }: SalesView
   const rangeSet = range.from !== '' || range.to !== ''
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <PageHeader
         title="Sales"
         subtitle={
