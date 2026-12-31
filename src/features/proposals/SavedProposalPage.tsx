@@ -15,6 +15,7 @@ interface Loaded {
   account: Account
   site: Site
   saved: SavedProposal
+  contactEmails: string[]
 }
 
 /** /accounts/:accountNumber/proposals/:proposalNumber. A proposal opens inside its account. */
@@ -45,12 +46,20 @@ function Load() {
   const proposal = useSavedProposal(proposalNumber)
   return (
     <QueryState query={useAccount(accountNumber)} label="this account">
-      {({ account, sites }) => (
+      {({ account, sites, contacts }) => (
         <QueryState query={proposal} label="this proposal">
           {(saved) => {
             const site = sites.find((s) => s.siteNumber === saved.proposal.siteNumber)
             if (!site) return <Navigate to={accountPath(accountNumber, 'proposals')} replace />
-            return <OneProposal key={proposalNumber} account={account} site={site} saved={saved} />
+            return (
+              <OneProposal
+                key={proposalNumber}
+                account={account}
+                site={site}
+                saved={saved}
+                contactEmails={[...new Set([account.email, ...contacts.map((c) => c.email)])].filter(Boolean)}
+              />
+            )
           }}
         </QueryState>
       )}
@@ -58,7 +67,7 @@ function Load() {
   )
 }
 
-function OneProposal({ account, site, saved }: Loaded) {
+function OneProposal({ account, site, saved, contactEmails }: Loaded) {
   const actions = useProposalActions(saved.proposal.proposalNumber)
   const setup = useProposalSetup(account.accountNumber, site.siteNumber, isOpen(saved.proposal))
   const role = useRole()
@@ -77,6 +86,7 @@ function OneProposal({ account, site, saved }: Loaded) {
         account={account}
         site={site}
         actions={actions}
+        contactEmails={contactEmails}
         notes={<InternalNotes {...saved.proposal} />}
         office={
           role === 'Dealer'

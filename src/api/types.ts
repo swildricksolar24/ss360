@@ -1045,6 +1045,51 @@ export interface ProposalPlan {
 
 export type ProposalDocument = 'agreement' | 'utilityPacket'
 
+/** How a plan goes to the customer: by email, by text or both. A link to the proposal is added to each. */
+export interface PlanShare {
+  email: { to: string[]; cc: string[]; bcc: string[]; subject: string; message: string } | null
+  text: { to: string[]; message: string } | null
+}
+
+/** Plan A's credit check. The customer fills in the finance company's own form. */
+export interface CreditCheck {
+  /** The finance company it was for. Another one needs its own. */
+  company: string
+  status: 'Application Sent' | 'Approved' | 'Declined'
+  /** The most it lends, in dollars. Null until it answers, like the date it runs out. */
+  limit: number | null
+  expiresOn: string | null
+  updatedOn: string
+}
+
+/** One plan of a proposal as the customer sees it. It never has the commission or what the dealer pays. */
+export interface CustomerProposal {
+  proposalNumber: string
+  /** Null when the dealer leaves it off. */
+  proposalName: string | null
+  kind: NewProposal['kind']
+  date: string
+  customer: { name: string; address: string; utility: string }
+  dealer: { company: string; consultant: string; phone: string }
+  look: { logo: string | null; primaryColor: string; secondaryColor: string; background: string }
+  plan: Omit<ProposalPlan, 'commission' | 'status'>
+  system: {
+    kw: number
+    /** In a year, like the usage. */
+    productionKwh: number
+    usageKwh: number
+    /** What the utility charges for a kWh now, in dollars. */
+    pricePerKwh: number
+    arrays: { qty: number; orientation?: PanelOrientation }[]
+    image: string | null
+    location: DesignLocation | null
+  }
+  equipment: { type: string; name: string; maker: string; qty: number; warrantyYears: number | null }[]
+  warranties: { covers: string; years: number }[]
+  /** The optional parts the dealer picked. */
+  show: ProposalPart[]
+}
+
 export type ChecklistId =
   | 'recentPurchase'
   | 'utilityBill'
@@ -1118,7 +1163,11 @@ export interface SavedProposal {
   removedPlans: ProposalPlan[]
   /** The email each document goes to, from the site's project details. */
   signers: Record<ProposalDocument, string>
+  /** Others already accepted for the same site, by number. One of them has to go before this one is accepted. */
+  acceptedForSite: string[]
   checklist: Checklist
+  /** Null until the first credit check. */
+  credit: CreditCheck | null
   files: { name: string; addedOn: string }[]
   /** When the order was last submitted. */
   submittedOn: string | null

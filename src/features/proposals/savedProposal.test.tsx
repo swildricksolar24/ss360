@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { NewProposal, Order, Proposal, SavedProposal } from '../../api/types'
 import { proposals } from '../../mocks/data/dealer'
 import { proposalCatalog as catalog } from '../../mocks/data/proposalCatalog'
@@ -201,19 +201,35 @@ describe('Saved proposal', () => {
     expect(card('Warranty').getByRole('row', { name: /^Racking/ })).toBeInTheDocument()
   })
 
-  it('shares a plan, then accepts it, which starts the order', async () => {
+  it('shares a plan by email and text, then accepts it, which starts the order', async () => {
     await open(created)
     await choose('Actions for Plan A', 'Preview / Share / Print Proposal')
-    await confirm('Plan A Proposal', 'Share')
+    const preview = within(await screen.findByRole('dialog', { name: 'Plan A Proposal' }))
+    const paper = await preview.findByRole('article', { name: `Proposal for ${created.name}` })
+    expect(paper).not.toHaveTextContent(/commission/i)
+    // The same system as on the page.
+    const { content } = await savedNow(created)
+    expect(paper).toHaveTextContent(content.panelModel)
+    await userEvent.click(preview.getByRole('button', { name: 'Share' }))
+    await confirm('Share Plan A', 'Send Email and Text')
+    expect(await screen.findByText('Plan A shared by email and text.')).toBeInTheDocument()
+    await userEvent.click(preview.getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await within(screen.getByRole('table', { name: 'Plans' })).findByText('Sent')).toBeInTheDocument()
 
     await choose('Actions for Plan B', 'Accept Proposal')
-    await confirm('Accept Plan B?', 'Accept')
+    const other = (await savedNow(created)).acceptedForSite
+    expect(other).toHaveLength(1)
+    const accept = await screen.findByRole('dialog', { name: 'Accept Plan B?' })
+    expect(within(accept).getByRole('link', { name: other[0] })).toBeInTheDocument()
+    // The site has one accepted already, so this one takes its place.
+    await confirm('Accept Plan B?', 'Cancel Other and Accept')
     expect(await screen.findByRole('heading', { name: 'Accepted plan' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
 
     const saved = await savedNow(created)
     expect(saved.plans.map((p) => p.letter)).toEqual(['B'])
+    expect((await get<SavedProposal>(`/api/proposals/${other[0]}`)).proposal.status).toBe('Canceled')
     const orders = await get<Order[]>('/api/orders')
     expect(orders).toContainEqual(
       expect.objectContaining({
@@ -302,7 +318,7 @@ describe('Saved proposal', () => {
     await open(created)
     await choose('Actions for Plan A', 'Accept Proposal')
     const dialog = await screen.findByRole('dialog', { name: 'Accept Plan A?' })
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Accept' }))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel Other and Accept' }))
     expect(await within(dialog).findByText(/Couldn't accept the plan/)).toBeInTheDocument()
     expect((await savedNow(created)).proposal.status).toBe('Created')
   })
@@ -474,7 +490,7 @@ describe("The cards' options", () => {
     await confirm('Save your changes?', 'Discard')
     expect(qty).toHaveValue(String(created.panelQty))
     const accept = await window_('Accept Plan A?')
-    await userEvent.click(accept.getByRole('button', { name: 'Cancel' }))
+    await userEvent.click(accept.getByRole('button', { name: 'Back' }))
     await closed()
 
     // Saving takes the plans away, so there's none to accept.
@@ -548,7 +564,7 @@ describe("The cards' options", () => {
     await open(created)
     const table = within(screen.getByRole('table', { name: 'Plans' }))
     expect(table.getAllByRole('rowheader').map((h) => h.textContent)).toEqual([
-      ...['Plan Type', 'Plan Name', 'Plan Status', 'Credit Status', 'Proposal'],
+      ...['Plan', 'Plan Type', 'Plan Name', 'Plan Status', 'Credit Status', 'Proposal'],
       ...['Cost', 'System Cost', 'Promotional Discount', 'System Gross Cost', 'Price Per Watt', 'kWh Cost'],
       ...['Payment', 'Initial Investment', 'Amount Financed', 'Monthly Payment'],
       ...['Monthly Payment (ITC Unpaid)', 'Term (Months)', 'APR (%)'],
@@ -581,6 +597,54 @@ describe("The cards' options", () => {
     expect(await actions('A')).toEqual([...every, ['Perform Credit Check', true], ['Credit Overview', false]])
   })
 
+  it('says what a shared plan still needs', async () => {
+    await open(created)
+    await userEvent.click(button('View Plan A'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Share' }))
+    const share = within(await screen.findByRole('dialog', { name: 'Share Plan A' }))
+    await userEvent.clear(share.getByRole('textbox', { name: /^Subject/ }))
+    for (const phone of share.getAllByRole('checkbox', { checked: true })) await userEvent.click(phone)
+    await userEvent.click(share.getByRole('button', { name: 'Send Email and Text' }))
+    expect(share.getByText('Enter a subject')).toBeInTheDocument()
+    expect(share.getByText('Pick at least one number')).toBeInTheDocument()
+    // Neither is asked for once both are off.
+    await userEvent.click(share.getByRole('switch', { name: 'Send Email' }))
+    await userEvent.click(share.getByRole('switch', { name: 'Send Text' }))
+    await userEvent.click(share.getByRole('button', { name: 'Send Email' }))
+    expect(share.getByText('Turn on Email or Text to share the plan.')).toBeInTheDocument()
+    expect((await savedNow(created)).plans[0].status).not.toBe('Sent')
+  })
+
+  it('sends a credit application, and shows where it stands', async () => {
+    await open(created)
+    await choose('Actions for Plan A', 'Perform Credit Check')
+    await confirm('Perform Credit Check', 'Send Application')
+    const table = within(screen.getByRole('table', { name: 'Plans' }))
+    expect(await table.findByText('Application Sent')).toBeInTheDocument()
+    await choose('Actions for Plan A', 'Credit Overview')
+    const overview = await window_('Credit Overview')
+    expect(overview.getByText('Application Sent')).toBeInTheDocument()
+  })
+
+  it("opens the finance company's own website", async () => {
+    const opened = vi.spyOn(window, 'open').mockReturnValue(null)
+    await open(created)
+    await choose('Actions for Plan A', 'Go to Financing Company Website')
+    await waitFor(() =>
+      expect(opened).toHaveBeenCalledWith('https://www.credithuman.com', '_blank', 'noopener,noreferrer'),
+    )
+    opened.mockRestore()
+  })
+
+  it('sends a document from its preview', async () => {
+    await open(accepted)
+    await userEvent.click(button('Preview Utility Packet'))
+    const paper = await window_('Utility Packet')
+    await userEvent.click(await paper.findByRole('button', { name: /^Send/ }))
+    await closed()
+    expect((await savedNow(accepted)).proposal.utilityPacket).toBe('Sent')
+  })
+
   it('hides every plan but A, and shows them again as they were', async () => {
     await open(created)
     const before = (await savedNow(created)).plans
@@ -596,7 +660,15 @@ describe("The cards' options", () => {
   it('keeps a plan the customer already has', async () => {
     await open(created)
     await choose('Actions for Plan B', 'Preview / Share / Print Proposal')
-    await confirm('Plan B Proposal', 'Share')
+    const preview = within(await screen.findByRole('dialog', { name: 'Plan B Proposal' }))
+    await userEvent.click(preview.getByRole('button', { name: 'Share' }))
+    const share = within(await screen.findByRole('dialog', { name: 'Share Plan B' }))
+    // Only the one that's on goes out.
+    await userEvent.click(share.getByRole('switch', { name: 'Send Text' }))
+    await confirm('Share Plan B', 'Send Email')
+    expect(await screen.findByText('Plan B shared by email.')).toBeInTheDocument()
+    await userEvent.click(preview.getByRole('button', { name: 'Close' }))
+    await closed()
     await waitFor(() => expect(button('Remove Plan B')).toBeDisabled())
     expect(button('Remove Plan C')).toBeEnabled()
   })
@@ -627,6 +699,14 @@ describe("The cards' options", () => {
     ).toHaveTextContent('Proposal Name: shown')
     expect(button('View Plan A')).toBeInTheDocument()
   })
+})
+
+it('shows the customer their proposal, without the commission', async () => {
+  renderRoute(`/proposal/${created.proposalNumber}/A`)
+  expect(await screen.findByRole('heading', { level: 1, name: created.name })).toBeInTheDocument()
+  expect(screen.getByRole('main')).not.toHaveTextContent(/commission/i)
+  const seen = await get<object>(`/api/proposals/${created.proposalNumber}/customer/A`)
+  expect(JSON.stringify(seen)).not.toMatch(/commission|baseCost/i)
 })
 
 it('opens old links to the edit form on the proposal', async () => {
@@ -671,6 +751,7 @@ describe('The rules', () => {
     const draft = {
       ...record,
       signers: { agreement: '', utilityPacket: '' },
+      acceptedForSite: [],
       proposal: { ...record.proposal, status: 'Draft' as const },
     }
     expect(proposalStep(draft).action).toBe('generate')

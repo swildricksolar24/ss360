@@ -16,6 +16,8 @@ let saved = sample()
 let newRoles: PortalRole[] = []
 
 export const savedSystemSettings = () => saved.system
+export const savedDealerInfo = () => saved.dealer
+export const savedBranding = () => saved.proposals
 
 export const allRoles = () => [...roles, ...newRoles]
 

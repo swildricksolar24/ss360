@@ -13,7 +13,7 @@ function sample(status: Order['orderStatus']) {
   const { email } = every.accounts.find((a) => a.accountNumber === order.accountNumber)!
   return {
     detail: orderDetail(order, record),
-    saved: { ...record, signers: { agreement: email, utilityPacket: email } },
+    saved: { ...record, acceptedForSite: [], signers: { agreement: email, utilityPacket: email } },
   }
 }
 

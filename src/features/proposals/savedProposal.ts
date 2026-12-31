@@ -20,6 +20,14 @@ export const canGeneratePlans = ({
   isOpen(proposal) &&
   (content.kind === 'solar' ? equipment.some((e) => e.part === 'Panel') : equipment.length > 0)
 
+/** "Credit Human 10-year" already says whose it is. */
+export const planTitle = ({ company, name }: Pick<ProposalPlan, 'company' | 'name'>) =>
+  name.startsWith(company) ? name : `${company} ${name}`
+
+/** What a shared proposal's link opens (CustomerProposalPage). */
+export const customerLink = (proposalNumber: string, letter: string) =>
+  `${window.location.origin}/proposal/${proposalNumber}/${letter}`
+
 export const planLetters = ['A', 'B', 'C', 'D']
 
 /** The one that has to be there first: plans are added back in order, as on live. */
@@ -29,6 +37,9 @@ export const canAddPlan = (letter: string, plans: ProposalPlan[]) =>
 
 /** Plan A stays: it's the one with credit checks. So does one the customer already has. */
 export const canRemovePlan = ({ letter, status }: ProposalPlan) => letter !== 'A' && status === 'Not Sent'
+
+/** Only Plan A includes one, and only where there is a loan to check it for. */
+export const hasCreditCheck = ({ letter, apr }: ProposalPlan) => letter === 'A' && apr !== null
 
 export const canSubmitOrder = ({
   proposal,

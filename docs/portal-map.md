@@ -279,7 +279,15 @@ One long page, top to bottom:
 - **"More" menu:** Request Site Survey (with a count), Copy Proposal, Cancel Proposal, View History, View Design Guidelines, View Financing Matrix, Back to Account.
 - **Checklist answers:** Yes / No, plus N/A for the utility packet questions, and N/A or "Will Submit Later" for the utility bill. The financing question doesn't show on every proposal. Notes hold 250 characters.
 - **Upload File(s):** CSV, DOC, DOCX, JPG, PDF, PNG, PPT, PPTX, XLS, XLSX, up to 100 MB.
-- **Not opened, so what they ask is unknown:** Accept, Cancel, Submit Order, Preview, View Proposal, Copy, View History, View Design Guidelines, View Financing Matrix.
+- **What the plan actions open** (read from the page's code on 2026-12-31; nothing was clicked):
+  - **View Proposal** and Preview / Share / Print are one window. Footer: Proposal #, Prepared For, Energy Consultant, Phone; Print, Copy Link, Share.
+  - **Share:** Both, Text or Email. Email has To, Cc, Bcc, Subject and Note; Text has Note and Cell (only numbers opted in to SMS).
+  - **Accept** locks the proposal. If the site has an accepted one already, it links to it and offers to cancel it, with or without an email to the customer. A service order is submitted by itself.
+  - **Cancel** offers to email the customer or not.
+  - **Perform Credit Check** sends the finance company's application link to the primary email. **Credit Overview** has the status, borrowing limit, and expiry and update dates.
+  - **Installation Agreement** and **Utility Packet** show the PDF, with Send for Signature, reminder, regenerate, cancel and an audit trail.
+  - **Submit Order** warns when the utility packet wasn't sent.
+- **Not opened, so what they ask is unknown:** Copy, View History, View Design Guidelines, View Financing Matrix.
 
 ## Add / Edit User (dialog, 3 tabs)
 

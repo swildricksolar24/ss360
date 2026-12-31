@@ -14,7 +14,11 @@ function sample(test: (o: Order) => boolean) {
   const record = findProposal(order.proposalNumber)!
   return {
     detail: orderDetail(order, record),
-    saved: { ...record, signers: { agreement: account.email, utilityPacket: account.email } },
+    saved: {
+      ...record,
+      acceptedForSite: [],
+      signers: { agreement: account.email, utilityPacket: account.email },
+    },
   }
 }
 

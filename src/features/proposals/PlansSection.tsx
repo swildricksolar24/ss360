@@ -18,14 +18,14 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import type { PlanChoice, ProposalPlan, SystemChoices } from '../../api/types'
+import type { CreditCheck, PlanChoice, ProposalPlan, SystemChoices } from '../../api/types'
 import { ActionsMenu, ListRow, RowList, StatusChip, type MenuAction } from '../../components/data'
 import { SelectField } from '../../components/form'
 import { formatCurrency, formatNumber } from '../../lib/format'
 import { layout, radius, size, textStyle } from '../../theme'
 import { headerSpaceVar } from '../accounts/stickyHeader'
 import { ProposalSection } from './ProposalSection'
-import { canAddPlan, canRemovePlan, planBefore, planLetters } from './savedProposal'
+import { canAddPlan, canRemovePlan, planBefore, planLetters, planTitle } from './savedProposal'
 
 type Row = [label: string, value: (plan: ProposalPlan) => string]
 type AboutRow = [label: string, cell: (plan: ProposalPlan) => ReactNode]
@@ -75,8 +75,6 @@ const groups: [title: string, rows: Row[]][] = [
 const main = ['Monthly Payment', 'System Net Cost']
 /** Nothing there, so it steps back and the real figures stand out. */
 const isNothing = (value: string) => value === '--' || value === '$0.00'
-/** "Credit Human 10-year" already says whose it is. */
-const fullName = ({ company, name }: ProposalPlan) => (name.startsWith(company) ? name : `${company} ${name}`)
 
 /** Whether a row has gone behind the plans' names, which stay in view. */
 function useScrolledPast() {
@@ -266,6 +264,8 @@ export interface PlansSectionProps {
   actionsFor: (plan: ProposalPlan) => MenuAction[]
   /** Opens what the customer sees. Left out once the proposal is canceled. */
   onView?: (plan: ProposalPlan) => void
+  /** Plan A's, once there is one. */
+  credit: CreditCheck | null
   /** Left out when the plans can't change. */
   editing?: {
     onAdd: (letter: string) => void
@@ -352,6 +352,7 @@ export function PlansSection({
   plans,
   actionsFor,
   onView,
+  credit,
   editing,
   commissionShown,
   onShowCommission,
@@ -472,8 +473,16 @@ export function PlansSection({
     )
   const statuses: AboutRow[] = [
     ['Plan Status', chip],
-    // Filled in by the credit check, which isn't rebuilt yet.
-    ['Credit Status', () => <Figure value="--" />],
+    [
+      'Credit Status',
+      // Another company's loan needs its own check.
+      (plan) =>
+        credit && plan.letter === 'A' && plan.company === credit.company ? (
+          <StatusChip label={credit.status} />
+        ) : (
+          <Figure value="--" />
+        ),
+    ],
   ]
   const about: AboutRow[] = [
     ['Plan Type', picker('company')],
@@ -484,7 +493,8 @@ export function PlansSection({
       : []),
   ]
 
-  const rowCount = about.length + groups.reduce((sum, [, rows]) => sum + rows.length + 1, 0)
+  // With a title row for each group, and one for these.
+  const rowCount = about.length + 1 + groups.reduce((sum, [, rows]) => sum + rows.length + 1, 0)
 
   /** On a phone's card, and over a lone plan. */
   const heading = (plan: ProposalPlan) => (
@@ -690,7 +700,7 @@ export function PlansSection({
                             overflowWrap: 'anywhere',
                           }}
                         >
-                          {plan && fullName(plan)}
+                          {plan && planTitle(plan)}
                         </Box>
                       ))}
                     </Box>
@@ -714,23 +724,29 @@ export function PlansSection({
               </TableRow>
             </TableHead>
             <TableBody>
-              {about.map(([label, cell], i) => (
+              <TableRow className="group">
+                <TableCell component="th" scope="row">
+                  Plan
+                </TableCell>
+                {columns.map(({ letter, plan }) =>
+                  plan ? (
+                    <TableCell key={letter} />
+                  ) : (
+                    // One cell all the way down.
+                    <TableCell key={letter} className="empty" rowSpan={rowCount}>
+                      {slot(letter)}
+                    </TableCell>
+                  ),
+                )}
+              </TableRow>
+              {about.map(([label, cell]) => (
                 <TableRow key={label} ref={label === 'Plan Name' ? nameRow : undefined}>
                   <TableCell component="th" scope="row">
                     {label}
                   </TableCell>
-                  {columns.map(({ letter, plan }) =>
-                    plan ? (
-                      <TableCell key={letter}>{cell(plan)}</TableCell>
-                    ) : (
-                      // One cell all the way down.
-                      i === 0 && (
-                        <TableCell key={letter} className="empty" rowSpan={rowCount}>
-                          {slot(letter)}
-                        </TableCell>
-                      )
-                    ),
-                  )}
+                  {plans.map((plan) => (
+                    <TableCell key={plan.letter}>{cell(plan)}</TableCell>
+                  ))}
                 </TableRow>
               ))}
               {groups.map(([title, rows]) => (

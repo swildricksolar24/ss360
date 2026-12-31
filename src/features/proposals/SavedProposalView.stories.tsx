@@ -16,6 +16,7 @@ function sample(test: (p: Proposal) => boolean, change: Partial<SavedProposal> =
   const { account, sites } = accountDetail(proposal.accountNumber)!
   const saved: SavedProposal = {
     ...findProposal(proposal.proposalNumber)!,
+    acceptedForSite: [],
     signers: { agreement: account.email, utilityPacket: account.email },
     ...change,
   }
@@ -50,8 +51,9 @@ const meta = {
       restorePlan: unchanged,
       hidePlans: unchanged,
       showPlans: unchanged,
-      sendPlan: unchanged,
+      sharePlan: unchanged,
       acceptPlan: unchanged,
+      checkCredit: unchanged,
       sendDocument: unchanged,
       saveChecklist: unchanged,
       uploadFiles: unchanged,

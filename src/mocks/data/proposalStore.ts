@@ -15,6 +15,7 @@ import {
   startingForm,
   type ProposalForm,
 } from '../../features/proposals/newProposal'
+import { hasCreditCheck, isOpen } from '../../features/proposals/savedProposal'
 import { checklistGroups } from '../../features/proposals/checklistQuestions'
 import { powerOutput } from '../../features/proposals/backfeed'
 import { arrayTotals, inverterSize, proposalTotals } from '../../features/proposals/proposalTotals'
@@ -34,7 +35,7 @@ interface PlanPick {
 }
 
 /** What the fake API keeps about a proposal. Who signs its documents comes from the site. */
-export type ProposalRecord = Omit<SavedProposal, 'signers'> & {
+export type ProposalRecord = Omit<SavedProposal, 'signers' | 'acceptedForSite'> & {
   /** How the plans were set up when a new price cleared them, for the next ones. */
   planPicks?: PlanPick[]
 }
@@ -308,8 +309,15 @@ function fromSample(proposal: Proposal): ProposalRecord {
   const [first, ...others] = all.map((plan) =>
     plan.letter === 'A' && proposal.status === 'Sent' ? { ...plan, status: 'Sent' as const } : plan,
   )
+  // The order names the plan. Its figures come from the same company's, or the purchase.
+  const named = order?.planName
+  const pickedPlan =
+    all.find(
+      ({ company }) =>
+        named?.includes(company === 'Solar Topps' ? 'Purchase' : company.split(' ')[0]) ?? false,
+    ) ?? first
   const plans = accepted
-    ? [{ ...first, name: order?.planName ?? first.name, status: 'Accepted' as const }]
+    ? [{ ...pickedPlan, name: named ?? first.name, status: 'Accepted' as const }]
     : [first, ...others]
   const everyAnswer = Object.fromEntries(
     checklistGroups(plans[0]).flatMap((g) => g.questions.map((q) => [q.id, q.options[0]])),
@@ -333,6 +341,17 @@ function fromSample(proposal: Proposal): ProposalRecord {
           : e,
     ),
     productionKwh: arrays.reduce((sum, a) => sum + a.kwh, 0),
+    // Those that have gone to the customer are past their credit check.
+    credit:
+      (accepted || proposal.status === 'Sent') && hasCreditCheck(plans[0])
+        ? {
+            company: plans[0].company,
+            status: 'Approved',
+            limit: Math.ceil((plans[0].grossCost * 1.2) / 5000) * 5000,
+            expiresOn: new Date(Date.parse(proposal.lastModified) + 90 * 24 * 60 * 60 * 1000).toISOString(),
+            updatedOn: proposal.lastModified,
+          }
+        : null,
     checklist: {
       answers: order?.submittedOn ? { ...everyAnswer, recentPurchase: 'No' } : {},
       notes: '',
@@ -340,6 +359,16 @@ function fromSample(proposal: Proposal): ProposalRecord {
     files: order?.submittedOn ? [{ name: 'utility-bill.pdf', addedOn: order.submittedOn }] : [],
     submittedOn: order?.submittedOn ?? null,
   }
+}
+
+/**
+ * The system as an open proposal's page shows it: worked out from its fields. A sample's own figures follow
+ * the lists, which name other equipment.
+ */
+export function fromFields(record: ProposalRecord): ProposalRecord {
+  if (!isOpen(record.proposal)) return record
+  const { columns, ...worked } = describe(record.content)
+  return { ...record, ...worked, proposal: { ...record.proposal, ...columns } }
 }
 
 const types = { solar: 'Solar', addOn: 'Add On', service: 'Service' } as const
@@ -429,6 +458,7 @@ export function newRecord(site: Site, content: NewProposal): ProposalRecord {
       breakdown: breakdownOf(content),
       productionKwh: 0,
       checklist: { answers: {}, notes: '' },
+      credit: null,
       files: [],
       submittedOn: null,
     },

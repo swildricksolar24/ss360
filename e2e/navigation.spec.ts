@@ -553,6 +553,36 @@ test('a proposal opens with its own menu and build panel', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Proposals' })).toBeVisible()
 })
 
+test('a plan is previewed, printed on its own, and shared by email or text', async ({ page }) => {
+  await page.goto('/accounts/C1000107/proposals/107-0007-01-01')
+  await page.getByRole('button', { name: 'View Plan A' }).click()
+  const preview = page.getByRole('dialog', { name: 'Plan A Proposal' })
+  const paper = preview.getByRole('article')
+  await expect(paper).toBeVisible()
+  await preview.getByRole('button', { name: 'Plan B' }).click()
+  await expect(page.getByRole('dialog', { name: 'Plan B Proposal' }).getByRole('article')).toBeVisible()
+
+  // Only the paper prints: not the page behind it, nor the window's buttons.
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByRole('article')).toBeVisible()
+  await expect(page.locator('#root')).toBeHidden()
+  await expect(page.locator('button:visible')).toHaveCount(0)
+  await page.emulateMedia({ media: 'screen' })
+
+  await page.getByRole('button', { name: 'Share', exact: true }).click()
+  const share = page.getByRole('dialog', { name: 'Share Plan B' })
+  await share.getByRole('switch', { name: 'Send Text' }).click()
+  await share.getByRole('button', { name: 'Send Email' }).click()
+  await expect(page.getByText('Plan B shared by email.')).toBeVisible()
+})
+
+test('a shared link opens the proposal without signing in or menus', async ({ page }) => {
+  await page.goto('/proposal/107-0007-01-01/A')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Savings Over 25 Years' })).toBeVisible()
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+})
+
 test('a saved proposal is open to change, and its design downloads', async ({ page }) => {
   await page.goto('/accounts/C1000107/proposals/107-0007-01-01')
   await page.getByRole('button', { name: 'Add Array' }).click()

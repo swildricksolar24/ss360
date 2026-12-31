@@ -13,6 +13,7 @@ import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { OrderPage } from '../features/orders/OrderPage'
 import { ActivityLogPage } from '../features/accounts/ActivityLogPage'
 import { OrdersPage } from '../features/orders/OrdersPage'
+import { CustomerProposalPage } from '../features/proposals/CustomerProposalPage'
 import { NewProposalPage } from '../features/proposals/NewProposalPage'
 import { EditProposalRedirect, SavedProposalPage } from '../features/proposals/SavedProposalPage'
 import { ProposalsPage } from '../features/proposals/ProposalsPage'
@@ -56,6 +57,7 @@ export const routes: RouteObject[] = [
       { path: '/register', element: <RegisterPage /> },
       { path: '/forgotpassword', element: <ForgotPasswordPage /> },
       { path: '/resetpassword', element: <ResetPasswordPage /> },
+      { path: '/proposal/:proposalNumber/:plan', element: <CustomerProposalPage /> },
       {
         path: '/',
         element: <AppShell />,

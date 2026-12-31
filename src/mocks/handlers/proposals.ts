@@ -1,8 +1,10 @@
 import { http, HttpResponse } from 'msw'
 import type {
   Checklist,
+  CustomerProposal,
   NewProposal,
   PlanChoice,
+  PlanShare,
   ProposalDocument,
   ProposalPlan,
   SavedProposal,
@@ -14,6 +16,7 @@ import {
   canGeneratePlans,
   canRemovePlan,
   canSubmitOrder,
+  hasCreditCheck,
   isOpen,
   orderWithDealer,
 } from '../../features/proposals/savedProposal'
@@ -30,6 +33,7 @@ import {
   findProposal,
   keepProposal,
   makePlans,
+  fromFields,
   newRecord,
   regenerate,
   setHidden,
@@ -37,7 +41,8 @@ import {
   type ProposalRecord,
 } from '../data/proposalStore'
 import { addActivity, author, detailsOf, findAccount, findSite } from './dealer'
-import { savedSystemSettings } from './settings'
+import { utilitiesFor } from '../data/utilities'
+import { savedBranding, savedDealerInfo, savedSystemSettings } from './settings'
 
 const answer = (record: ProposalRecord, status = 200) => {
   const { accountNumber, siteNumber } = record.proposal
@@ -45,6 +50,7 @@ const answer = (record: ProposalRecord, status = 200) => {
   const details = detailsOf(findSite(siteNumber)!)
   const saved: SavedProposal = {
     ...record,
+    acceptedForSite: acceptedBeside(record).map((p) => p.proposalNumber),
     signers: {
       agreement: details.installationAgreement.signeeEmails[0] ?? email,
       utilityPacket: details.utilityPacket.signeeEmails[0] ?? email,
@@ -69,12 +75,91 @@ const withPlans = (
   proposal: { ...record.proposal, status: plans.some((p) => p.status === 'Sent') ? 'Sent' : 'Created' },
 })
 
+/** One plan as the customer sees it. */
+export function customerProposal(record: ProposalRecord, letter: string): CustomerProposal | undefined {
+  const { proposal, content, breakdown, equipment, productionKwh } = fromFields(record)
+  const found = record.plans.find((p) => p.letter === letter)
+  const site = findSite(proposal.siteNumber)
+  if (!found || !site) return undefined
+  // These two are the dealer's own business.
+  const { commission: _commission, status: _status, ...plan } = found
+  const details = detailsOf(site)
+  const dealer = savedDealerInfo()
+  const { logo, primaryColor, secondaryColor, background } = savedBranding()
+  const utility = utilitiesFor(details.state, details.zip).find((u) => u.name === site.utility)
+  const years = (covers: string, itemId?: string) =>
+    breakdown.equipmentWarranty.find((w) => w.covers === covers && w.itemId === itemId)?.years ?? null
+  const kinds = { batteries: 'Battery', adders: 'Extra', mainService: 'Main Service' } as const
+  return {
+    proposalNumber: proposal.proposalNumber,
+    proposalName: content.show.includes('proposalName') ? proposal.proposalName : null,
+    kind: content.kind,
+    date: proposal.lastModified,
+    customer: { name: proposal.name, address: site.address, utility: site.utility },
+    dealer: { company: dealer.nameInProposal, consultant: proposal.accountRep, phone: dealer.phone },
+    look: {
+      logo,
+      primaryColor: primaryColor.picked,
+      secondaryColor: secondaryColor.picked,
+      background: background[kindOf(site)][content.kind === 'solar' ? 'solar' : 'addOn'].picked,
+    },
+    plan,
+    system: {
+      kw: breakdown.arrays.reduce((sum, a) => sum + a.kw, 0),
+      productionKwh,
+      usageKwh: site.usageKwh,
+      pricePerKwh: utility?.pricePerKwh ?? 0.15,
+      arrays: breakdown.arrays.map(({ qty, orientation }) => ({ qty, orientation })),
+      image: content.designImage ?? null,
+      location: content.designLocation ?? null,
+    },
+    equipment: [
+      ...equipment
+        .filter((e) => e.part === 'Panel' || e.part === 'Inverter')
+        .map((e) => ({
+          type: e.part,
+          name: e.name,
+          maker: e.part === 'Panel' ? content.panelMaker : content.inverterMaker,
+          qty: e.qty,
+          warrantyYears: years(e.part),
+        })),
+      ...(['batteries', 'adders', 'mainService'] as const).flatMap((list) =>
+        breakdown[list].map((item) => ({
+          type: kinds[list],
+          name: item.name,
+          // The others have a unit or a type there.
+          maker: list === 'batteries' ? item.detail : '',
+          qty: item.qty,
+          warrantyYears: list === 'batteries' ? years('Battery', item.id) : null,
+        })),
+      ),
+    ],
+    warranties: breakdown.installerWarranty.map(({ covers, years: length }) => ({ covers, years: length })),
+    show: content.show,
+  }
+}
+
 interface Change {
   /** Left out when the change isn't allowed right now. */
   record?: ProposalRecord
   /** For the account's activity, after the proposal's number. */
   activity: string
 }
+
+/** The site's other accepted proposals. */
+const acceptedBeside = ({ proposal }: ProposalRecord) =>
+  currentProposals().filter(
+    (p) =>
+      p.siteNumber === proposal.siteNumber &&
+      p.status === 'Accepted' &&
+      p.proposalNumber !== proposal.proposalNumber,
+  )
+
+const canceled = (record: ProposalRecord): ProposalRecord => ({
+  ...record,
+  proposal: { ...record.proposal, status: 'Canceled', designStatus: 'Invalid', orderStatus: null },
+})
+const canceledText = (told: boolean) => (told ? 'canceled, and the customer was emailed' : 'canceled')
 
 /** One thing that can be done to a proposal. Answers with the proposal as it is afterwards. */
 const action = <T>(path: string, change: (record: ProposalRecord, sent: T) => Change) =>
@@ -106,6 +191,11 @@ export const proposalHandlers = [
   http.get('/api/proposals/:proposalNumber', ({ params }) => {
     const record = findProposal(params.proposalNumber)
     return record ? answer(record) : new HttpResponse(null, { status: 404 })
+  }),
+  http.get('/api/proposals/:proposalNumber/customer/:plan', ({ params }) => {
+    const record = findProposal(params.proposalNumber)
+    const seen = record && customerProposal(record, String(params.plan))
+    return seen ? HttpResponse.json(seen) : new HttpResponse(null, { status: 404 })
   }),
   http.post('/api/proposals/hidden', async ({ request }) => {
     if (signedInUser().role === 'DRM') return new HttpResponse(null, { status: 403 })
@@ -207,28 +297,41 @@ export const proposalHandlers = [
       activity: 'plans generated',
     }
   }),
-  action<{ plan: string }>('send', (record, { plan }) => ({
+  action<{ plan: string; share: PlanShare }>('share', (record, { plan, share: { email, text } }) => ({
     record:
-      isOpen(record.proposal) && record.plans.length
+      isOpen(record.proposal) &&
+      record.plans.some((p) => p.letter === plan) &&
+      (email?.to.length || text?.to.length)
         ? {
             ...record,
             plans: record.plans.map((p) => (p.letter === plan ? { ...p, status: 'Sent' } : p)),
             proposal: { ...record.proposal, status: 'Sent' },
           }
         : undefined,
-    activity: `plan ${plan} sent`,
+    activity: `plan ${plan} shared by ${[email && 'email', text && 'text'].filter(Boolean).join(' and ')}`,
   })),
-  action<{ plan: string }>('accept', (record, { plan }) => {
+  action<{ plan: string; cancelOther?: boolean; tellCustomer?: boolean }>('accept', (record, sent) => {
+    const { plan, cancelOther, tellCustomer = false } = sent
     const picked = record.plans.find((p) => p.letter === plan)
+    if (cancelOther && isOpen(record.proposal) && picked)
+      for (const other of acceptedBeside(record)) {
+        keepProposal(canceled(findProposal(other.proposalNumber)!))
+        addActivity(
+          findAccount(other.accountNumber)!,
+          `Proposal ${other.proposalNumber} ${canceledText(tellCustomer)}`,
+        )
+      }
+    // What was accepted is what the page showed.
+    const shown = fromFields(record)
     return {
       record:
         isOpen(record.proposal) && picked
           ? {
-              ...record,
+              ...shown,
               plans: [{ ...picked, status: 'Accepted' }],
               removedPlans: [],
               proposal: {
-                ...record.proposal,
+                ...shown.proposal,
                 status: 'Accepted',
                 acceptedOn: now(),
                 orderStatus: 'Pending Submission',
@@ -298,14 +401,25 @@ export const proposalHandlers = [
       activity: 'design completed',
     }
   }),
-  action('cancel', (record) => ({
-    record:
-      record.proposal.status === 'Canceled'
-        ? undefined
-        : {
-            ...record,
-            proposal: { ...record.proposal, status: 'Canceled', designStatus: 'Invalid', orderStatus: null },
-          },
-    activity: 'canceled',
+  action<{ tellCustomer?: boolean }>('cancel', (record, { tellCustomer = false }) => ({
+    record: record.proposal.status === 'Canceled' ? undefined : canceled(record),
+    activity: canceledText(tellCustomer),
   })),
+  action('credit-check', (record) => {
+    const planA = record.plans.find((p) => p.letter === 'A')
+    if (!planA || !hasCreditCheck(planA) || record.proposal.status === 'Canceled') return { activity: '' }
+    return {
+      record: {
+        ...record,
+        credit: {
+          company: planA.company,
+          status: 'Application Sent',
+          limit: null,
+          expiresOn: null,
+          updatedOn: now(),
+        },
+      },
+      activity: `credit application sent for ${planA.company}`,
+    }
+  }),
 ]

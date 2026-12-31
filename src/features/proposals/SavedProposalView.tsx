@@ -37,7 +37,17 @@ import { OrderChecklist, type ChecklistState } from './OrderChecklist'
 import { isComplete } from './checklistQuestions'
 import { drawnArrays, hasPicture, useDownloadDesign } from './designPicture'
 import { NewProposalView, type ProposalFormHandle } from './NewProposalView'
+import { DocumentPreview } from './DocumentPreview'
+import { lenderSite } from './lenderSites'
 import { PlanDialog } from './PlanDialog'
+import {
+  AcceptPlanDialog,
+  CancelProposalDialog,
+  CreditCheckDialog,
+  CreditOverviewDialog,
+} from './PlanWindows'
+import { ProposalPreview } from './ProposalPreview'
+import { SharePlanDialog } from './SharePlanDialog'
 import { PlansSection } from './PlansSection'
 import { ProposalDetails, type ProposalEditing } from './ProposalDetails'
 import type { ProposalSetup } from './proposalFigures'
@@ -50,6 +60,7 @@ import {
   canGeneratePlans,
   canSubmitOrder,
   documentNames,
+  hasCreditCheck,
   isOpen,
   orderWithDealer,
   proposalStep,
@@ -70,6 +81,8 @@ import { goToSection } from '../accounts/useSectionOnScreen'
 
 const stepTone = { need: 'warning', wait: 'info', done: 'neutral' } as const
 const documents: ProposalDocument[] = ['agreement', 'utilityPacket']
+/** Live has another name for its own financing. */
+const creditTitle = (company: string) => (company === 'STF' ? 'Credit Check History' : 'Credit Overview')
 /** Where the next step's button scrolls to. */
 const places = {
   plans: ['proposal-plans', 'See the plans'],
@@ -78,8 +91,8 @@ const places = {
 } as const
 
 type Asking =
-  | { what: 'submit' | 'cancel' | 'commission' | 'upload' | 'design' }
-  | { what: 'share' | 'accept'; plan: string }
+  | { what: 'submit' | 'cancel' | 'commission' | 'upload' | 'design' | 'creditOverview' }
+  | { what: 'share' | 'accept' | 'credit'; plan: string }
   | { what: 'part'; part: EditPart; addedOnly?: boolean }
   | { what: 'plan'; letter: string }
   | { what: 'document'; document: ProposalDocument }
@@ -93,6 +106,8 @@ export interface SavedProposalViewProps {
   repPhone?: string
   /** The equipment and plans on offer. Left out where nothing can be edited. */
   setup?: ProposalSetup
+  /** People on the account to share with. */
+  contactEmails?: string[]
   /** The site's notes. Left out inside an order, whose account has them. */
   notes?: ReactNode
   /** Shows only the order still to submit: the next step, documents and checklist. */
@@ -116,6 +131,7 @@ export function SavedProposalView({
   actions,
   repPhone,
   setup,
+  contactEmails = [],
   notes,
   asOrder = false,
   readOnly = false,
@@ -131,6 +147,9 @@ export function SavedProposalView({
 
   const [done, setDone] = useState<string | null>(null)
   const [asking, setAsking] = useState<Asking | null>(null)
+  /** Kept apart from the others: sharing opens over it, and goes back to it. */
+  const [previewing, setPreviewing] = useState<string | null>(null)
+  const [reading, setReading] = useState<ProposalDocument | null>(null)
   const [generating, setGenerating] = useState(false)
   const [pickingPlan, setPickingPlan] = useState(false)
   const [checklistState, setChecklistState] = useState<ChecklistState>({ dirty: false, saving: false })
@@ -199,6 +218,7 @@ export function SavedProposalView({
   /** What the last save answered with. */
   const latest = useRef<SavedProposal>(null)
   const close = () => setAsking(null)
+  const askedPlan = asking && 'plan' in asking ? plans.find((p) => p.letter === asking.plan) : undefined
   const finish = async (action: Promise<unknown>, message: string) => {
     await action
     setDone(message)
@@ -224,12 +244,13 @@ export function SavedProposalView({
   const editing: ProposalEditing | undefined =
     open && setup ? { onEdit: (part, addedOnly) => setAsking({ what: 'part', part, addedOnly }) } : undefined
   /** For what is done with one plan. Saving changes first can take the plans away. */
-  const withPlan = (what: 'share' | 'accept', plan: string) => {
+  const withPlan = (plan: string, run: () => void) => {
     latest.current = null
     whenSaved(() => {
-      if (!latest.current || latest.current.plans.some((p) => p.letter === plan)) setAsking({ what, plan })
+      if (!latest.current || latest.current.plans.some((p) => p.letter === plan)) run()
     })
   }
+  const preview = ({ letter }: ProposalPlan) => withPlan(letter, () => setPreviewing(letter))
   /** From a plan's own column: saves right away, and its figures follow. */
   async function setPlan(action: Promise<unknown>, message: string) {
     setPickingPlan(true)
@@ -319,34 +340,51 @@ export function SavedProposalView({
   const place = { tabIndex: -1, sx: { scrollMarginTop: belowHeader, outline: 'none', minWidth: 0 } }
 
   /** Live's menu, in its order. What can't be done yet is gray, as there. */
-  const planActions = ({ letter, company }: ProposalPlan): MenuAction[] => {
+  const planActions = (plan: ProposalPlan): MenuAction[] => {
+    const { letter, company } = plan
+    const website = lenderSite(company)
     if (proposal.status === 'Canceled') return []
     const service = saved.content.kind === 'service'
     const documentAction = (document: ProposalDocument) => ({
       label: documentNames[document],
-      disabled: !accepted || readOnly || proposal[document] === 'Signed',
-      onSelect: () => setAsking({ what: 'document', document }),
+      disabled: !accepted,
+      onSelect: () => setReading(document),
     })
-    const preview = 'Preview / Share / Print Proposal'
     return [
-      open ? { label: preview, onSelect: () => withPlan('share', letter) } : comingSoon(preview),
-      { label: 'Accept Proposal', disabled: !open, onSelect: () => withPlan('accept', letter) },
+      { label: 'Preview / Share / Print Proposal', onSelect: () => preview(plan) },
+      {
+        label: 'Accept Proposal',
+        disabled: !open,
+        onSelect: () => withPlan(letter, () => setAsking({ what: 'accept', plan: letter })),
+      },
       ...(service ? [] : documents.map(documentAction)),
       {
         label: 'Submit Order',
         disabled: !withDealer || !ready,
         onSelect: () => setAsking({ what: 'submit' }),
       },
-      { label: 'Cancel Proposal', onSelect: () => setAsking({ what: 'cancel' }) },
-      ...(service ? [] : [comingSoon('Go to Financing Company Website')]),
-      // Both of these need a credit check first, which isn't rebuilt yet.
+      { label: 'Cancel Proposal', disabled: readOnly, onSelect: () => setAsking({ what: 'cancel' }) },
+      ...(service
+        ? []
+        : [
+            {
+              label: 'Go to Financing Company Website',
+              disabled: !website,
+              onSelect: () => void window.open(website, '_blank', 'noopener,noreferrer'),
+            },
+          ]),
       ...(service || letter !== 'A'
         ? []
         : [
-            comingSoon('Perform Credit Check'),
             {
-              ...comingSoon(company === 'STF' ? 'View Credit Check History' : 'Credit Overview'),
-              disabled: true,
+              label: 'Perform Credit Check',
+              disabled: readOnly || !hasCreditCheck(plan),
+              onSelect: () => setAsking({ what: 'credit', plan: letter }),
+            },
+            {
+              label: creditTitle(company),
+              disabled: saved.credit?.company !== company,
+              onSelect: () => setAsking({ what: 'creditOverview' }),
             },
           ]),
     ]
@@ -356,9 +394,10 @@ export function SavedProposalView({
     <Box id="proposal-plans" {...place}>
       <PlansSection
         plans={plans}
+        credit={saved.credit}
         commissionShown={commissionShown}
         onShowCommission={setCommissionShown}
-        onView={proposal.status === 'Canceled' ? undefined : () => show('View Proposal')}
+        onView={proposal.status === 'Canceled' ? undefined : preview}
         editing={
           editing && {
             onAdd: addPlan,
@@ -431,7 +470,7 @@ export function SavedProposalView({
                             size="small"
                             variant="outlined"
                             aria-label={`Preview ${documentNames[document]}`}
-                            onClick={() => show(`Preview ${documentNames[document]}`)}
+                            onClick={() => setReading(document)}
                           >
                             Preview
                           </Button>
@@ -863,40 +902,74 @@ export function SavedProposalView({
           onClose={close}
         />
       )}
-      {asking?.what === 'share' && (
-        <ConfirmDialog
-          title={`Plan ${asking.plan} Proposal`}
-          confirmLabel="Share"
-          closeLabel="Close"
-          failedMessage="Couldn't share the plan. Check your connection and try again."
-          onConfirm={() => finish(actions.sendPlan(asking.plan), `Plan ${asking.plan} shared.`)}
-          onClose={close}
-        >
-          <Typography>
-            Share it and {account.name} gets the proposal at {account.email}.
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 1 }}>
-            {['Preview', 'Print'].map((label) => (
-              <Button key={label} size="small" variant="outlined" onClick={() => show(`${label} Proposal`)}>
-                {label}
-              </Button>
-            ))}
-          </Box>
-        </ConfirmDialog>
+      {previewing && (
+        <ProposalPreview
+          proposalNumber={number}
+          plans={plans}
+          letter={previewing}
+          onPick={setPreviewing}
+          onShare={open ? () => setAsking({ what: 'share', plan: previewing }) : undefined}
+          onSay={setDone}
+          onClose={() => setPreviewing(null)}
+        />
       )}
-      {asking?.what === 'accept' && (
-        <ConfirmDialog
-          title={`Accept Plan ${asking.plan}?`}
-          confirmLabel="Accept"
-          failedMessage="Couldn't accept the plan. Check your connection and try again."
-          onConfirm={() => finish(actions.acceptPlan(asking.plan), `Plan ${asking.plan} accepted.`)}
+      {reading && plans.length > 0 && (
+        <DocumentPreview
+          document={reading}
+          proposalNumber={number}
+          letter={plans[0].letter}
+          status={proposal[reading]}
+          signer={saved.signers[reading]}
+          onSend={
+            readOnly || proposal[reading] === 'Signed'
+              ? undefined
+              : () => finish(actions.sendDocument(reading), `${documentNames[reading]} sent.`)
+          }
+          onClose={() => setReading(null)}
+        />
+      )}
+      {asking?.what === 'share' && askedPlan && (
+        <SharePlanDialog
+          plan={askedPlan}
+          proposalNumber={number}
+          account={account}
+          consultant={proposal.accountRep}
+          company={setup?.dealer.nameInProposal ?? ''}
+          contactEmails={contactEmails}
+          onShare={(share) =>
+            finish(
+              actions.sharePlan(askedPlan.letter, share),
+              `Plan ${askedPlan.letter} shared by ${[share.email && 'email', share.text && 'text'].filter(Boolean).join(' and ')}.`,
+            )
+          }
           onClose={close}
-        >
-          <Typography>
-            This accepts the plan for {account.name} and starts the order. The proposal can't be edited after
-            that.
-          </Typography>
-        </ConfirmDialog>
+        />
+      )}
+      {asking?.what === 'accept' && askedPlan && (
+        <AcceptPlanDialog
+          saved={saved}
+          plan={askedPlan}
+          onAccept={(options) =>
+            finish(actions.acceptPlan(askedPlan.letter, options), `Plan ${askedPlan.letter} accepted.`)
+          }
+          onClose={close}
+        />
+      )}
+      {asking?.what === 'credit' && askedPlan && (
+        <CreditCheckDialog
+          plan={askedPlan}
+          account={account}
+          credit={saved.credit}
+          onSend={() => finish(actions.checkCredit(), 'Credit application sent.')}
+          onClose={close}
+        />
+      )}
+      {asking?.what === 'creditOverview' && saved.credit && (
+        <CreditOverviewDialog
+          title={creditTitle(saved.credit.company)}
+          credit={saved.credit}
+          onClose={close}
+        />
       )}
       {asking?.what === 'document' && (
         <ConfirmDialog
@@ -935,19 +1008,11 @@ export function SavedProposalView({
         </ConfirmDialog>
       )}
       {asking?.what === 'cancel' && (
-        <ConfirmDialog
-          title="Cancel this proposal?"
-          confirmLabel="Cancel Proposal"
-          closeLabel="Keep It"
-          failedMessage="Couldn't cancel the proposal. Check your connection and try again."
-          onConfirm={() => finish(actions.cancel(), `Proposal ${number} canceled.`)}
+        <CancelProposalDialog
+          proposal={proposal}
+          onCancel={(tell) => finish(actions.cancel(tell), `Proposal ${number} canceled.`)}
           onClose={close}
-        >
-          <Typography>
-            Proposal {number} stays on the account but can't be used again.
-            {accepted && ' Its order is canceled too.'}
-          </Typography>
-        </ConfirmDialog>
+        />
       )}
       {asking?.what === 'design' && (
         <ConfirmDialog

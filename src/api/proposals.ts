@@ -3,9 +3,11 @@ import { apiCreate, apiGet, apiPost } from './client'
 import type { SystemSettingsAnswer } from './settings'
 import type {
   Checklist,
+  CustomerProposal,
   DealerInfo,
   NewProposal,
   PlanChoice,
+  PlanShare,
   ProjectDetails,
   Proposal,
   ProposalCatalog,
@@ -78,6 +80,15 @@ export function useSavedProposal(proposalNumber: string) {
   })
 }
 
+/** One plan as the customer sees it. Asked for again each time it opens, as the proposal may have changed. */
+export function useCustomerProposal(proposalNumber: string, plan: string) {
+  return useQuery({
+    queryKey: ['customer-proposal', proposalNumber, plan],
+    queryFn: () => apiGet<CustomerProposal>(`/proposals/${proposalNumber}/customer/${plan}`),
+    gcTime: 0,
+  })
+}
+
 /** Generates the plans of a proposal that was just saved, before its page opens. */
 export function useGeneratePlans() {
   const queryClient = useQueryClient()
@@ -99,8 +110,11 @@ export function useProposalActions(proposalNumber: string) {
     // Answers with the proposal as it is now, so the page doesn't have to ask again.
     mutationFn: ({ path, body }: { path: string; body: unknown }) =>
       apiCreate<SavedProposal>(`/proposals/${proposalNumber}/${path}`, body),
-    onSuccess: (saved) => {
+    onSuccess: (saved, { path }) => {
       queryClient.setQueryData(savedKey(proposalNumber), saved)
+      // Accepting or canceling one changes what can be done with the site's others.
+      if (path === 'accept' || path === 'cancel')
+        void queryClient.invalidateQueries({ queryKey: ['proposals'], refetchType: 'none' })
       // The lists, the account and the dashboard all show parts of it.
       void queryClient.invalidateQueries({ queryKey: ['proposals'], exact: true })
       for (const key of ['accounts', 'orders', 'sales', 'dashboard', 'design-requests'])
@@ -119,15 +133,19 @@ export function useProposalActions(proposalNumber: string) {
     /** All but Plan A, and any the customer has. They are remembered too. */
     hidePlans: () => act('hide-plans'),
     showPlans: () => act('show-plans'),
-    sendPlan: (plan: string) => act('send', { plan }),
-    acceptPlan: (plan: string) => act('accept', { plan }),
+    sharePlan: (plan: string, share: PlanShare) => act('share', { plan, share }),
+    /** `cancelOther`: the site's accepted proposal is canceled first, and the customer can be told. */
+    acceptPlan: (plan: string, options: { cancelOther?: boolean; tellCustomer?: boolean } = {}) =>
+      act('accept', { plan, ...options }),
+    /** Sends the customer the finance company's credit application. */
+    checkCredit: () => act('credit-check'),
     sendDocument: (document: ProposalDocument) => act('documents', { document }),
     saveChecklist: (checklist: Checklist) => act('checklist', checklist),
     uploadFiles: (files: string[]) => act('files', { files }),
     submitOrder: () => act('submit'),
     /** The office's: the design team is done with it. */
     completeDesign: () => act('design-complete'),
-    cancel: () => act('cancel'),
+    cancel: (tellCustomer = false) => act('cancel', { tellCustomer }),
   }
 }
 export type ProposalActions = ReturnType<typeof useProposalActions>

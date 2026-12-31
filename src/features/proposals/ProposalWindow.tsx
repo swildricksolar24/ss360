@@ -5,6 +5,7 @@ import { useProposalActions, useSavedProposal } from '../../api/proposals'
 import type { ProposalDocument, SavedProposal } from '../../api/types'
 import { ConfirmDialog } from '../../components/data'
 import { pendingOrderPath } from '../../lib/paths'
+import { AcceptPlanDialog, CancelProposalDialog } from './PlanWindows'
 import { canSubmitOrder, documentNames } from './savedProposal'
 
 export type OpenWindow = { proposalNumber: string } & (
@@ -54,35 +55,26 @@ export function ProposalWindow({ open, onDone, onClose }: ProposalWindowProps) {
   if (open.what === 'accept') {
     const plan = saved.plans.find((p) => p.status === 'Sent')
     return (
-      <ConfirmDialog
-        title="Manually accept this proposal?"
-        confirmLabel="Accept"
-        failedMessage="Couldn't accept the proposal. Check your connection and try again."
-        onConfirm={() => finish(actions.acceptPlan(plan!.letter), `Proposal ${proposalNumber} accepted.`)}
-        onClose={onClose}
-      >
-        <Typography>
-          This accepts Plan {plan?.letter}, {plan?.name}, for {saved.proposal.name} and starts the order. The
-          proposal can't be edited after that.
-        </Typography>
-      </ConfirmDialog>
+      plan && (
+        <AcceptPlanDialog
+          title="Manually accept this proposal?"
+          saved={saved}
+          plan={plan}
+          onAccept={(options) =>
+            finish(actions.acceptPlan(plan.letter, options), `Proposal ${proposalNumber} accepted.`)
+          }
+          onClose={onClose}
+        />
+      )
     )
   }
   if (open.what === 'cancel')
     return (
-      <ConfirmDialog
-        title="Cancel this proposal?"
-        confirmLabel="Cancel Proposal"
-        closeLabel="Keep It"
-        failedMessage="Couldn't cancel the proposal. Check your connection and try again."
-        onConfirm={() => finish(actions.cancel(), `Proposal ${proposalNumber} canceled.`)}
+      <CancelProposalDialog
+        proposal={saved.proposal}
+        onCancel={(tell) => finish(actions.cancel(tell), `Proposal ${proposalNumber} canceled.`)}
         onClose={onClose}
-      >
-        <Typography>
-          Proposal {proposalNumber} stays on the account but can't be used again.
-          {saved.proposal.orderStatus && ' Its order is canceled too.'}
-        </Typography>
-      </ConfirmDialog>
+      />
     )
   return <SubmitWindow saved={saved} onSubmit={actions.submitOrder} onDone={onDone} onClose={onClose} />
 }

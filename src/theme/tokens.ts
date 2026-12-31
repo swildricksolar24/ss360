@@ -317,6 +317,9 @@ export const layout = {
   planColumns: 1000,
   /** Not in Round 12: the widest a plan's Company and Plan lists get, on a phone's wide card. */
   planPickerWidth: 320,
+  /** Not in Round 12: the page of a proposal or document as it prints, on screen, and its production chart. */
+  paperWidth: 900,
+  productionChartHeight: 180,
   /** Not in Round 12: a phase on an order's page. Four fit side by side on a wide screen. */
   phaseMinWidth: 260,
   /** Not in Round 12: how wide the office's checklist has to be for its three columns. */
