@@ -69,7 +69,7 @@ export function ReferredByField({ names, value, onChange, onAdd, maxLength }: Re
         renderOption={({ key, ...props }, option) => (
           <Box component="li" key={key} {...props}>
             {option.adding ? (
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'primary.main' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: 'secondary.main' }}>
                 <Add fontSize="small" />
                 Add “{option.name}”
               </Box>

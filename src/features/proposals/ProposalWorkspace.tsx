@@ -332,7 +332,7 @@ function SystemSummary({ saved, site }: { saved: SavedProposal; site: Site }) {
           const items = equipment.filter((e) => e.part === part)
           return (
             <Box key={term} sx={{ display: 'contents' }}>
-              <Box component="dt" sx={{ ...cell, color: 'primary.main', fontWeight: 'fontWeightMedium' }}>
+              <Box component="dt" sx={{ ...cell, color: 'secondary.main', fontWeight: 'fontWeightMedium' }}>
                 {term}
               </Box>
               <Box component="dd" sx={{ ...cell, m: 0, minWidth: 0 }}>

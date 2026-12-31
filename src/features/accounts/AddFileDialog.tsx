@@ -104,7 +104,7 @@ export function AddFileDialog({ customer, onSubmit, onClose }: AddFileDialogProp
           />
         )}
         rowTag={(index) =>
-          files[index].utility && <Chip label="Utility" size="small" color="primary" variant="outlined" />
+          files[index].utility && <Chip label="Utility" size="small" color="secondary" variant="outlined" />
         }
       />
     </FormDialog>

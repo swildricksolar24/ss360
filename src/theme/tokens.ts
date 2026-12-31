@@ -19,6 +19,8 @@ export interface SchemeColors {
   panel: string
   /** Cards, inputs and tables [--sf]. */
   surface: string
+  /** Not in Round 12: menus and lists that open over a card. A step lighter in dark mode, where a shadow can't be seen. */
+  raised: string
   /** Main text [--ink]. */
   ink: string
   /** Secondary text: menu items, card details [--soft]. */
@@ -27,6 +29,8 @@ export interface SchemeColors {
   muted: string
   /** Borders and dividers [--line]. */
   line: string
+  /** Not in Round 12: around fields and outlined buttons. The same as `line` in light mode, clearer in dark. */
+  fieldLine: string
   /** Selected menu item, quiet green tint [--on]. */
   selected: string
   /** Neutral chip and notice background [--pill]. */
@@ -61,6 +65,8 @@ export interface SchemeColors {
   errorBg: string
   /** Row and button hover [--hov]. */
   hover: string
+  /** Not in Round 12: the words on a button that is off. MUI's own in light mode, clearer in dark. */
+  disabled: string
   /** Focus ring [--acc]. */
   focus: string
   /** Dimmed backdrop behind side panels [--scrim]. */
@@ -85,10 +91,12 @@ export const color: {
     rail: '#f6f6f4',
     panel: '#ffffff',
     surface: '#ffffff',
+    raised: '#ffffff',
     ink: '#121319',
     soft: '#313b51',
     muted: '#5b6170',
     line: '#e5e3df',
+    fieldLine: '#e5e3df',
     selected: '#e6eeea',
     pill: '#efeeea',
     primary: '#015030',
@@ -106,6 +114,7 @@ export const color: {
     error: '#b42318',
     errorBg: '#fdecea',
     hover: '#eef4f1',
+    disabled: 'rgba(0, 0, 0, 0.26)',
     focus: '#015030',
     scrim: 'rgba(18, 19, 25, 0.3)',
     logo360: '#d96a00',
@@ -113,39 +122,44 @@ export const color: {
     callToActionHover: '#ea8522',
     onCallToAction: '#121319',
   },
+  // Not Round 12's near-black, which was hard to read: a soft charcoal with a little green. As in light
+  // mode, what lies on top is lighter: the page, then the menus, then cards.
   dark: {
-    bg: '#0e1210',
-    page: '#1f2a24',
-    rail: '#0b0e0c',
-    panel: '#121714',
-    surface: '#18201c',
-    ink: '#eef2ef',
-    soft: '#c2cbc6',
-    muted: '#9aa59f',
-    line: '#2a3530',
-    selected: '#143426',
-    pill: '#1f2c25',
-    primary: '#0a5c3a',
-    primaryHover: '#0d6a44',
+    bg: '#242b27',
+    page: '#202623',
+    rail: '#29302c',
+    panel: '#2d3531',
+    surface: '#333c37',
+    raised: '#3e4843',
+    ink: '#f1f5f2',
+    soft: '#dbe3de',
+    muted: '#c1ccc6',
+    line: '#4b5650',
+    fieldLine: '#7a8a82',
+    selected: '#285843',
+    pill: '#48544e',
+    primary: '#1a8156',
+    primaryHover: '#1b8558',
     onPrimary: '#ffffff',
-    accent: '#d3e6da',
-    accentBg: '#14382a',
-    accentLine: '#2b5a43',
-    total: '#223d31',
-    toolStrip: '#27352e',
+    accent: '#bfe4cf',
+    accentBg: '#285843',
+    accentLine: '#5b9d7d',
+    total: '#3a5547',
+    toolStrip: '#2a322e',
     // Lighter than the button green, which would sink into the dark page.
-    cardOutline: '#3a7a5b',
-    warn: '#ffa552',
-    warnBg: '#33230f',
-    warnLine: '#7a4a1e',
-    error: '#ff8a80',
-    errorBg: '#3a1715',
-    hover: '#16241d',
-    focus: '#eef2ef',
+    cardOutline: '#529675',
+    warn: '#ffc182',
+    warnBg: '#523b21',
+    warnLine: '#a87038',
+    error: '#ffb0a8',
+    errorBg: '#5a2f2b',
+    hover: '#3c4641',
+    disabled: 'rgba(255, 255, 255, 0.5)',
+    focus: '#f1f5f2',
     scrim: 'rgba(0, 0, 0, 0.6)',
     logo360: '#f89839',
     callToAction: '#f89839',
-    callToActionHover: '#ea8522',
+    callToActionHover: '#ffab57',
     onCallToAction: '#121319',
   },
   /** Fixed brand colors that don't change with the mode: the logo tile and its sun. */

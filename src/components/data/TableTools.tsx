@@ -209,7 +209,7 @@ function ChoiceChip({
           {count !== undefined && (
             <>
               {' '}
-              <Box component="span" sx={{ ml: 0.5, opacity: 0.75 }}>
+              <Box component="span" sx={{ ml: 0.5, opacity: on ? 1 : 0.75 }}>
                 {count}
               </Box>
             </>

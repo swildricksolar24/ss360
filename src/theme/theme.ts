@@ -32,7 +32,7 @@ const palette = (c: SchemeColors, mode: 'light' | 'dark') => ({
   text: { primary: c.ink, secondary: c.muted },
   divider: c.line,
   background: { default: c.bg, paper: c.surface },
-  action: { hover: c.hover, selected: c.selected },
+  action: { hover: c.hover, selected: c.selected, disabled: c.disabled },
   st: c,
 })
 
@@ -94,22 +94,30 @@ export const theme = createTheme({
             padding: '0 12px',
             fontSize: fontSize.small,
           },
-          '&.MuiButton-containedPrimary': { fontWeight: 600 },
           // The button green is too dark to read as text on a dark card.
-          '&.MuiButton-textPrimary': { color: st(theme).accent },
-          '&.MuiButton-containedPrimary:hover': { backgroundColor: st(theme).primaryHover },
+          '&.MuiButton-text.MuiButton-colorPrimary': { color: st(theme).accent },
         }),
         // Round 12 has one quiet secondary button: white, gray border, green border on hover.
         outlined: ({ theme }) => ({
           color: st(theme).ink,
-          borderColor: st(theme).line,
+          borderColor: st(theme).fieldLine,
           backgroundColor: st(theme).surface,
           '&:hover': { backgroundColor: st(theme).hover, borderColor: st(theme).accentLine },
         }),
       },
     },
     MuiIconButton: {
-      styleOverrides: { root: { borderRadius: radius.control } },
+      styleOverrides: {
+        root: ({ theme }) => ({
+          borderRadius: radius.control,
+          '&.MuiIconButton-colorPrimary': { color: st(theme).accent },
+        }),
+      },
+    },
+    MuiSvgIcon: {
+      styleOverrides: {
+        root: ({ theme }) => ({ '&.MuiSvgIcon-colorPrimary': { color: st(theme).accent } }),
+      },
     },
     // MUI's own focus color is the button green, which is too dark to read on a dark card.
     MuiFormLabel: {
@@ -124,7 +132,7 @@ export const theme = createTheme({
           backgroundColor: st(theme).surface,
           // The text box inside has its own padding, the same as one-line fields.
           '&.MuiInputBase-multiline': { padding: 0 },
-          '& .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).line },
+          '& .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).fieldLine },
           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).accentLine },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).accent, borderWidth: 1 },
         }),
@@ -136,7 +144,18 @@ export const theme = createTheme({
       },
     },
     MuiPaper: {
-      styleOverrides: { rounded: { borderRadius: radius.card } },
+      styleOverrides: {
+        // Without the white veil MUI puts over raised cards in dark mode, which turned them gray.
+        root: { backgroundImage: 'none' },
+        rounded: { borderRadius: radius.card },
+      },
+    },
+    // Menus and select lists too.
+    MuiPopover: {
+      styleOverrides: { paper: ({ theme }) => ({ backgroundColor: st(theme).raised }) },
+    },
+    MuiAutocomplete: {
+      styleOverrides: { paper: ({ theme }) => ({ backgroundColor: st(theme).raised }) },
     },
     MuiCard: {
       defaultProps: { elevation: 0 },
@@ -226,6 +245,24 @@ export const theme = createTheme({
       },
     },
     MuiLink: {
+      defaultProps: { color: 'secondary' },
+    },
+    // The button green is too dark for these on a dark card. In light mode both greens are the same.
+    MuiSwitch: {
+      defaultProps: { color: 'secondary' },
+    },
+    MuiRadio: {
+      defaultProps: { color: 'secondary' },
+    },
+    MuiStepIcon: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          '&.Mui-active, &.Mui-completed': { color: theme.vars!.palette.secondary.main },
+          '&.Mui-active .MuiStepIcon-text': { fill: theme.vars!.palette.secondary.contrastText },
+        }),
+      },
+    },
+    MuiCircularProgress: {
       defaultProps: { color: 'secondary' },
     },
   },

@@ -84,8 +84,8 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
         onClick={onClick}
         sx={{
           border: 1,
-          borderColor: pressed ? 'primary.main' : 'divider',
-          color: pressed ? 'primary.main' : undefined,
+          borderColor: pressed ? 'secondary.main' : 'divider',
+          color: pressed ? 'secondary.main' : undefined,
         }}
       >
         {icon}
