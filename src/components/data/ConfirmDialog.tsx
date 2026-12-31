@@ -49,7 +49,7 @@ export function ConfirmDialog({
   return (
     <Dialog open onClose={() => !busy && onClose()} aria-labelledby={titleId} fullWidth maxWidth="xs">
       <DialogTitle id={titleId}>{title}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {children}
         {state === 'failed' && <Alert severity="error">{failedMessage}</Alert>}
       </DialogContent>

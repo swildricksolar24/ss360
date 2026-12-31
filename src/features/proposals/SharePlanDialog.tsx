@@ -142,7 +142,7 @@ export function SharePlanDialog({
         sx={{
           display: 'grid',
           alignItems: 'start',
-          gap: 2,
+          gap: 1.5,
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
         }}
       >
@@ -275,7 +275,7 @@ function Channel({ icon: Icon, title, offNote, on, disabled, onSwitch, children 
           display: 'flex',
           alignItems: 'center',
           gap: 1.5,
-          p: 2,
+          p: 1.5,
           cursor: disabled ? 'default' : 'pointer',
         }}
       >
@@ -311,7 +311,7 @@ function Channel({ icon: Icon, title, offNote, on, disabled, onSwitch, children 
         />
       </Box>
       {on && (
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 2, px: 2, pb: 2 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, px: 2, pb: 2 }}>
           {children}
         </Box>
       )}

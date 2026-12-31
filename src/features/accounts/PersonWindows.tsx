@@ -90,7 +90,7 @@ function PersonWindow<
             else onClose()
           }}
         >
-          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, px: 2.5, pt: 2, pb: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, px: 2, pt: 2, pb: 1 }}>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="overline" component="p" sx={{ color: 'text.secondary' }}>
                 {kind}
@@ -98,7 +98,7 @@ function PersonWindow<
               <Typography id={titleId} variant="h2" sx={{ overflowWrap: 'anywhere' }}>
                 {record.name}
               </Typography>
-              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 0.5 }}>
+              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mt: 0.5 }}>
                 {record.email && (
                   <Link
                     href={`mailto:${record.email}`}
@@ -134,7 +134,7 @@ function PersonWindow<
               <CloseIcon />
             </IconButton>
           </Box>
-          <Box sx={{ px: 2.5, py: 1.5 }}>
+          <Box sx={{ px: 2, py: 1.5 }}>
             {actions ? (
               <FieldGrid columns={2}>
                 {fields(
@@ -173,7 +173,7 @@ function PersonWindow<
               Modified {formatDate(record.modified)}
             </Typography>
           </Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2.5, pt: 1.5, pb: 2 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1.5, pb: 2 }}>
             {actions && (
               <Button variant="contained" color="error" onClick={() => setDeleting(true)}>
                 Delete

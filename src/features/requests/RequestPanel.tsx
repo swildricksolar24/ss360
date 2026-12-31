@@ -60,7 +60,7 @@ export function RequestPanel({ requestNumber, query, onClose, onAccount = false 
           borderColor: 'divider',
         }}
       >
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography id={titleId} variant="h2">
               Design Request
@@ -109,7 +109,7 @@ export function RequestPanel({ requestNumber, query, onClose, onAccount = false 
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
-          gap: 2,
+          gap: 1.5,
           p: { xs: 1.5, sm: 2 },
           '& > *': { flexShrink: 0 },
         }}

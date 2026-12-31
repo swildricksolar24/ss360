@@ -86,7 +86,7 @@ export function SigneeSection({
         anchorEl={about}
         onClose={() => setAbout(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-        slotProps={{ paper: { id: aboutId, sx: { p: 2, maxWidth: layout.signeeNoteWidth } } }}
+        slotProps={{ paper: { id: aboutId, sx: { p: 1.5, maxWidth: layout.signeeNoteWidth } } }}
       >
         <Typography variant="body2" sx={{ mb: 1 }}>
           {kind === 'agreement'
@@ -132,7 +132,7 @@ export function SigneeSection({
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: 1,
-                p: 2,
+                p: 1.5,
                 border: 1,
                 borderColor: 'divider',
                 borderRadius: `${radius.card}px`,

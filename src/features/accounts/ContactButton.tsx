@@ -96,7 +96,7 @@ export function ContactButton({ name, label, onOpen, children }: ContactButtonPr
           paper: {
             role: 'dialog',
             'aria-label': label,
-            sx: { mt: 1, p: 2, width: layout.tablePopoverWidth, maxWidth: 'calc(100vw - 32px)' },
+            sx: { mt: 1, p: 1.5, width: layout.tablePopoverWidth, maxWidth: 'calc(100vw - 32px)' },
           },
         }}
       >

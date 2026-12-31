@@ -212,7 +212,7 @@ function TabbedCard<V extends string>({
             onChange={setPicked}
           />
         </Box>
-        <Box role="tabpanel" aria-label={tab.label} sx={{ p: 2 }}>
+        <Box role="tabpanel" aria-label={tab.label} sx={{ p: 1.5 }}>
           {tab.content}
         </Box>
       </Card>
@@ -256,7 +256,7 @@ function PriceCard({
                 value: 'commission' as const,
                 label: 'Commission',
                 content: (
-                  <Box sx={{ display: 'grid', gap: 2, justifyItems: 'start' }}>
+                  <Box sx={{ display: 'grid', gap: 1.5, justifyItems: 'start' }}>
                     <Box sx={{ width: '100%', minWidth: 0 }}>
                       <PlainTable
                         label="Commission"

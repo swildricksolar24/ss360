@@ -102,7 +102,7 @@ export function SystemSection({
         sx={{
           display: 'grid',
           alignItems: 'start',
-          gap: 2,
+          gap: 1.5,
           gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.equipmentListMinWidth}px), 1fr))`,
           [`@container (min-width: ${layout.proposalTwoColumns}px)`]: {
             gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',

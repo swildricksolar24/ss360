@@ -16,7 +16,7 @@ export function FactGrid({ label, facts }: FactGridProps) {
       sx={{
         m: 0,
         display: 'grid',
-        gap: 2,
+        gap: 1.5,
         gridTemplateColumns: {
           xs: 'repeat(2, minmax(0, 1fr))',
           sm: 'repeat(auto-fill, minmax(150px, 1fr))',

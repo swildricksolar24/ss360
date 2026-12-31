@@ -74,7 +74,7 @@ export function OrderFactsCard({ account, detail, rep }: OrderFactsCardProps) {
           mt: 2,
           display: 'grid',
           columnGap: 3,
-          rowGap: 2,
+          rowGap: 1.5,
           gridTemplateColumns: {
             xs: 'minmax(0, 1fr)',
             sm: 'repeat(2, minmax(0, 1fr))',

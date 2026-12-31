@@ -122,7 +122,7 @@ export function Facts({ items, required = [], columns = 3 }: FactsProps) {
         m: 0,
         display: 'grid',
         columnGap: 2,
-        rowGap: 2,
+        rowGap: 1.5,
         gridTemplateColumns: {
           xs: 'minmax(0, 1fr)',
           sm: 'repeat(2, minmax(0, 1fr))',

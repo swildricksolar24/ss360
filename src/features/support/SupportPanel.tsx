@@ -77,7 +77,7 @@ function PanelBody({
           <CloseIcon />
         </IconButton>
       </Box>
-      <Box sx={{ flex: 1, overflowY: 'auto', px: 2.5, pb: 2 }}>
+      <Box sx={{ flex: 1, overflowY: 'auto', px: 2, pb: 2 }}>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <Choice
             icon={<ChatOutlined />}
@@ -133,7 +133,7 @@ function Choice({ icon, title, detail, onClick }: ChoiceProps) {
       sx={{
         justifyContent: 'flex-start',
         gap: 1.5,
-        p: 2,
+        p: 1.5,
         textAlign: 'left',
         border: 1,
         borderColor: 'divider',

@@ -135,7 +135,7 @@ export function OrderChecklistForm({
           sx={{
             display: 'grid',
             alignItems: 'start',
-            gap: 2,
+            gap: 1.5,
             gridTemplateColumns: {
               xs: 'minmax(0, 1fr)',
               [`@${layout.reviewColumns}`]: 'repeat(3, minmax(0, 1fr))',
@@ -144,7 +144,7 @@ export function OrderChecklistForm({
         >
           {validation}
           {documents}
-          <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+          <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
             {engineering}
             {approval}
           </Box>
@@ -226,7 +226,7 @@ function Group({
     />
   )
   return (
-    <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+    <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
       {group.title && <Typography variant="h3">{group.title}</Typography>}
       {all.map((question) => {
         const option = picked(question, answers)

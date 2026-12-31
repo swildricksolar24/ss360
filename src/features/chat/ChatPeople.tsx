@@ -67,7 +67,7 @@ export function ChatPeople({
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, flex: 1 }}>
       <Box
         sx={{
-          p: 2,
+          p: 1.5,
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1fr)',
           gap: 1.5,
@@ -133,7 +133,7 @@ export function ChatPeople({
         ))}
         {sent.length > 0 && <Campaigns campaigns={sent} openId={openCampaignId} />}
         {groups.length === 0 && sent.length === 0 && (
-          <Typography color="textSecondary" sx={{ p: 2 }}>
+          <Typography color="textSecondary" sx={{ p: 1.5 }}>
             {shown === 'all' || text ? 'Nobody matches.' : 'You are all caught up.'}
           </Typography>
         )}

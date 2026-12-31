@@ -39,7 +39,7 @@ export function ResourcePreviewDialog({ resource, open, onClose, onDownload }: R
           <CloseIcon />
         </IconButton>
       </Box>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <Typography color="textSecondary">
           {resource.fileFormat}, uploaded {formatDate(resource.uploadDate)}
         </Typography>
@@ -49,7 +49,7 @@ export function ResourcePreviewDialog({ resource, open, onClose, onDownload }: R
             flexDirection: 'column',
             alignItems: 'center',
             gap: 1.5,
-            px: 2.5,
+            px: 2,
             py: 8,
             textAlign: 'center',
             bgcolor: 'background.default',

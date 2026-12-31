@@ -129,7 +129,7 @@ export function RequestsView({ requests, me, onView, onStart, onAssign, onCancel
     requests.filter((r) => (t.statuses as readonly string[]).includes(r.status))
   const tab = tabs.find((t) => t.value === picked)!
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <PageHeader title="Request" count={requests.length} />
       <PageTabs
         label="Request status"

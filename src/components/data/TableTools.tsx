@@ -235,7 +235,7 @@ function ChipGroup({ id, label, children }: { id: string; label: string; childre
 const popoverPaper = (label: string) => ({
   role: 'dialog',
   'aria-label': label,
-  sx: { mt: 1, p: 2, width: layout.tablePopoverWidth, maxWidth: 'calc(100vw - 32px)' },
+  sx: { mt: 1, p: 1.5, width: layout.tablePopoverWidth, maxWidth: 'calc(100vw - 32px)' },
 })
 
 export interface FilterToolProps<T> {
@@ -275,7 +275,7 @@ export function FilterTool<T>({ label, filters, rows, state, onChange, compact }
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         slotProps={{ paper: popoverPaper(`Filter ${label.toLowerCase()}`) }}
       >
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {filters.map((f) => {
             // Counted with the other filters applied, so each number is what picking it would show.
             const pool = applyFilters(rows, filters, state, f.id)
@@ -422,7 +422,7 @@ export function SortTool({ label, columns, sort, initial, onChange, compact }: S
         anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
         slotProps={{ paper: popoverPaper(`Sort ${label.toLowerCase()}`) }}
       >
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           <ChipGroup id={`${id}-by`} label="Sort by">
             {columns.map((c) => (
               <ChoiceChip

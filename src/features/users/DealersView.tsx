@@ -57,7 +57,7 @@ export function DealersView({ dealers, office }: DealersViewProps) {
   const navigate = useNavigate()
   const byStatus = useUserStatusFilter(dealers)
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <PageHeader title="Users" count={dealers.length} />
       <DataTable
         label="Users"

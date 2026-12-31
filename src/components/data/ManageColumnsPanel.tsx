@@ -194,7 +194,7 @@ function PanelBody({
           <CloseIcon />
         </IconButton>
       </Box>
-      <Typography variant="body2" color="textSecondary" sx={{ px: 2.5, pt: 0.5, pb: 1.5 }}>
+      <Typography variant="body2" color="textSecondary" sx={{ px: 2, pt: 0.5, pb: 1.5 }}>
         Check a column to show it, or drag to reorder.
         <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
           {' '}
@@ -235,7 +235,7 @@ function PanelBody({
           </SortableContext>
         </DndContext>
       </Box>
-      <Box sx={{ display: 'flex', gap: 1, p: 2, borderTop: 1, borderColor: 'divider' }}>
+      <Box sx={{ display: 'flex', gap: 1, p: 1.5, borderTop: 1, borderColor: 'divider' }}>
         <Button color="info" onClick={() => setDraft(defaults)} sx={{ mr: 'auto', px: 1 }}>
           Reset to Default
         </Button>

@@ -74,7 +74,7 @@ export function TransferDialog({ accounts, users, onConfirm, onClose }: Transfer
   return (
     <Dialog open onClose={() => !saving && onClose()} aria-labelledby={titleId} fullWidth maxWidth="sm">
       <DialogTitle id={titleId}>Transfer {countAccounts(accounts.length)}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <AccountNames accounts={accounts} />
         {users.isError ? (
           <Alert

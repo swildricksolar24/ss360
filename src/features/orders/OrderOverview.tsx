@@ -13,7 +13,7 @@ import { FactGrid } from './FactGrid'
 const documents: ProposalDocument[] = ['utilityPacket', 'agreement']
 
 const chip = (label: string | null) => <StatusChip label={label} />
-const columnSx = { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }
+const columnSx = { display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }
 
 /** "utility-bill.pdf" is "utility-bill", a PDF. */
 function fileParts(name: string) {
@@ -52,7 +52,7 @@ export function OrderOverview({ detail, saved, onUpload }: OrderOverviewProps) {
         sx={{
           display: 'grid',
           alignItems: 'start',
-          gap: 2,
+          gap: 1.5,
           gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
         }}
       >

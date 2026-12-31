@@ -155,7 +155,7 @@ export function AddAccountDialog({
             sx={{
               display: 'flex',
               alignItems: 'center',
-              gap: 2,
+              gap: 1.5,
               px: 2,
               py: 1.5,
               bgcolor: 'background.paper',

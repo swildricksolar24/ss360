@@ -16,7 +16,7 @@ import { sectionShortcut, toggleSectionMenu, useMenuFocus } from './useMenuFocus
 
 /**
  * Signed-in layout, as in House Cue: the full-height left menu, then the page, with no top bar. The
- * page starts with its breadcrumb and keeps 20px from each side. An open account has a menu of its
+ * page starts with its breadcrumb and keeps 16px from each side. An open account has a menu of its
  * own, 8px from the main one, and so has an open proposal, in place of its account's; only one of the two is open at a time (useMenuFocus). Phones and small
  * tablets have no room for two menus, so there it goes under Accounts in the left menu. A page's
  * right side panel (SidePanel) sits at the window's right edge.
@@ -103,8 +103,8 @@ export function AppShell() {
             position: 'relative',
             // Keeps the page the same width whether or not it needs a scrollbar.
             scrollbarGutter: 'stable',
-            px: { xs: 2, sm: 2.5 },
-            pt: 2,
+            px: { xs: 1.5, sm: 2 },
+            pt: 1.5,
             pb: 'var(--page-pad-bottom)',
             '--page-pad-bottom': '64px',
             // A page that fills the window (fillPageSx) takes the room left under the breadcrumb.

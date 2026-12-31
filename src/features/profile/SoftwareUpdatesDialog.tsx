@@ -47,7 +47,7 @@ function Updates() {
   return (
     <QueryState query={useSoftwareUpdates()} label="software updates">
       {(updates) => (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {updates.map((update) => (
             <Box component="section" key={update.releasedOn}>
               <Typography variant="h3">Updated on {formatDate(update.releasedOn)}</Typography>

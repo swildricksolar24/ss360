@@ -61,7 +61,7 @@ export function DeleteSiteDialog({ site, detail, onConfirm, onMarkLost, onClose 
       <DialogTitle id={titleId}>
         {stays ? "This Site Can't Be Deleted" : `Delete Site ${site.siteNumber}?`}
       </DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {stays ? (
           <>
             <Typography>

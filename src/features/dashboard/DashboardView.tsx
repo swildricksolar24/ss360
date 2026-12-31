@@ -236,8 +236,8 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
     : []
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Box component="section" sx={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+      <Box component="section" sx={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 1.5 }}>
         <Box sx={{ flex: 1, minWidth: 240 }}>
           <Typography variant="h1">
             {partOfDay()}

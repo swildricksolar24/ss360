@@ -24,7 +24,7 @@ export function QueueBoard({ search, queues }: QueueBoardProps) {
   const [picked, setPicked] = useState(queues[0].id)
   const queue = queues.find((q) => q.id === picked)!
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <PageHeader title="Dashboard" />
       {search}
       <Box sx={statGridSx}>

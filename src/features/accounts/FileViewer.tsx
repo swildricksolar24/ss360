@@ -117,9 +117,7 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
   return (
     <>
       <Dialog open onClose={close} aria-labelledby={titleId} fullWidth maxWidth="lg" fullScreen={expanded}>
-        <Box
-          sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', px: 2.5, pt: 2, pb: 1.5 }}
-        >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', px: 2, pt: 2, pb: 1.5 }}>
           <Box sx={{ flex: '1 1 240px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
             {renaming && actions ? (
               <RenameFile
@@ -160,8 +158,8 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
             minHeight: 0,
             display: 'flex',
             flexDirection: { xs: 'column', md: 'row' },
-            gap: 2,
-            px: 2.5,
+            gap: 1.5,
+            px: 2,
           }}
         >
           <Box
@@ -173,7 +171,7 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              p: 2,
+              p: 1.5,
               borderRadius: 1,
               bgcolor: 'background.default',
               overflow: 'hidden',
@@ -208,7 +206,7 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
             </Box>
           )}
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2.5, pt: 2, pb: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 2, pb: 2 }}>
           {actions && (
             <Button variant="contained" color="error" onClick={() => setDeleting(true)}>
               Delete

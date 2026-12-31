@@ -275,7 +275,7 @@ const Cover = ({ label, children }: { label: string; children: ReactNode }) => (
   <Box
     component="section"
     aria-label={label}
-    sx={{ position: 'absolute', inset: 0, overflowY: 'auto', p: 2, bgcolor: 'background.default' }}
+    sx={{ position: 'absolute', inset: 0, overflowY: 'auto', p: 1.5, bgcolor: 'background.default' }}
   >
     {children}
   </Box>

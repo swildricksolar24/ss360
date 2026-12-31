@@ -58,7 +58,7 @@ export function ProposalSection({
 const bodySx = {
   display: 'flex',
   flexDirection: 'column',
-  gap: 2,
+  gap: 1.5,
   minWidth: 0,
   containerType: 'inline-size',
 } as const

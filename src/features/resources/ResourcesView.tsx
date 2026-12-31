@@ -66,7 +66,7 @@ export function ResourcesView({ resources }: { resources: Resource[] }) {
   const download = (resource: Resource) => setDownloaded(`${downloadResource(resource)} downloaded`)
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <PageHeader title="Resources" count={resources.length} />
       <PageTabs
         label="Resource type"

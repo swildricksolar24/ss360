@@ -69,7 +69,7 @@ export function OfficeOrderView({
         display: 'flex',
         flexDirection: 'column',
         flexGrow: 1,
-        gap: 2,
+        gap: 1.5,
         minWidth: 0,
         mb: 'calc(-1 * var(--page-pad-bottom, 0px))',
       }}

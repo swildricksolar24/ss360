@@ -5,7 +5,7 @@ import { layout, textStyle } from '../../theme'
 import { AccountSection } from '../accounts/AccountSection'
 import { answeredIn, asked, picked, reviewParts, type ReviewGroup, type ReviewPart } from './orderReview'
 
-const columnSx = { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }
+const columnSx = { display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }
 
 /** What the office has checked on the order so far, to read. The dealer's own checklist is on the proposal. */
 export function OrderChecklist({ review, financed }: { review: OrderReview; financed: boolean }) {
@@ -15,7 +15,7 @@ export function OrderChecklist({ review, financed }: { review: OrderReview; fina
       sx={{
         display: 'grid',
         alignItems: 'start',
-        gap: 2,
+        gap: 1.5,
         gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
       }}
     >
@@ -48,7 +48,7 @@ function Part({ part, review }: { part: ReviewPart; review: OrderReview }) {
               <Box
                 key={id}
                 component="li"
-                sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 1.25 }}
+                sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, py: 1.25 }}
               >
                 <span>{text}</span>
                 <Box

@@ -64,7 +64,7 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
 
   return (
     <>
-      <Card sx={{ p: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+      <Card sx={{ p: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
         <Box sx={{ flex: '1 1 300px', minWidth: 0 }}>
           <FactGrid
             label="Project"
@@ -90,7 +90,7 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
           </Button>
         </Box>
       </Card>
-      <Card sx={{ p: 2 }}>
+      <Card sx={{ p: 1.5 }}>
         <StepTimeline
           label="Order progress"
           steps={orderPhases.map((phase, i) => ({
@@ -104,7 +104,7 @@ export function OrderProject({ detail, onRefresh }: OrderProjectProps) {
         sx={{
           display: 'grid',
           alignItems: 'start',
-          gap: 2,
+          gap: 1.5,
           gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.phaseMinWidth}px), 1fr))`,
         }}
       >
@@ -203,7 +203,7 @@ function Task({ task, progress, open, onToggle }: TaskProps) {
           {task.facts.map(([id, label]) => (
             <Box
               key={id}
-              sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, typography: 'body2' }}
+              sx={{ display: 'flex', justifyContent: 'space-between', gap: 1.5, typography: 'body2' }}
             >
               <Box component="dt" sx={{ color: 'text.secondary' }}>
                 {label}

@@ -67,7 +67,7 @@ export function ProposalWorkspace({
     ...(order ? [{ value: 'order' as const, label: 'Order' }] : []),
   ]
   return (
-    <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+    <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
       <PageTabs label="Proposal" tabs={tabs} value={tab} onChange={onTab} />
       <Box
         role="tabpanel"
@@ -79,7 +79,7 @@ export function ProposalWorkspace({
           <Box
             sx={{
               display: 'grid',
-              gap: 2,
+              gap: 1.5,
               alignItems: 'start',
               gridTemplateColumns: {
                 xs: 'minmax(0, 1fr)',
@@ -87,7 +87,7 @@ export function ProposalWorkspace({
               },
             }}
           >
-            <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+            <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
               <DesignCard
                 saved={saved}
                 site={site}
@@ -96,7 +96,7 @@ export function ProposalWorkspace({
               />
               <PartTiles saved={saved} editing={editing} />
             </Box>
-            <Box sx={{ display: 'grid', gap: 2, minWidth: 0 }}>
+            <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
               <SystemSummary saved={saved} site={site} />
               <CostBar
                 saved={saved}
@@ -123,7 +123,7 @@ function DesignCard({
   onDesignRequest,
 }: Pick<ProposalWorkspaceProps, 'saved' | 'site' | 'onDownloadDesign' | 'onDesignRequest'>) {
   return (
-    <Card component="section" aria-label="Design" sx={{ p: 2, display: 'grid', gap: 1.5 }}>
+    <Card component="section" aria-label="Design" sx={{ p: 1.5, display: 'grid', gap: 1.5 }}>
       <MapPreview address={site.address} height={size.proposalMapHeight} />
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
         <StatusChip label={saved.proposal.designStatus} />
@@ -284,7 +284,7 @@ function SystemSummary({ saved, site }: { saved: SavedProposal; site: Site }) {
   ]
   const cell = { py: 1.25, borderBottom: 1, borderColor: 'divider' }
   return (
-    <Card component="section" aria-label="System summary" sx={{ p: 2, display: 'grid', gap: 2 }}>
+    <Card component="section" aria-label="System summary" sx={{ p: 1.5, display: 'grid', gap: 1.5 }}>
       <Box
         component="dl"
         aria-label="Usage"
@@ -388,7 +388,7 @@ function CostBar({
     <Card
       component="section"
       aria-label="Cost"
-      sx={{ p: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}
+      sx={{ p: 1.5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}
     >
       <Box component="dl" sx={{ m: 0, display: 'flex', flexWrap: 'wrap', gap: 3, flex: '1 1 auto' }}>
         {figure('System PPW', money(breakdown.systemPpw))}
@@ -405,7 +405,7 @@ function CostBar({
           borderRadius: `${radius.control}px`,
         }}
       >
-        <Box component="dl" aria-label="Commission" sx={{ m: 0, display: 'flex', gap: 2 }}>
+        <Box component="dl" aria-label="Commission" sx={{ m: 0, display: 'flex', gap: 1.5 }}>
           {figure('COS per watt', commission ? money(content.commissionPerWatt) : '••••')}
           {figure('COS amount', commission ? money(breakdown.commission) : '••••')}
         </Box>

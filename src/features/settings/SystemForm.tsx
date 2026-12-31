@@ -50,7 +50,7 @@ export function SystemForm({ settings, standard, choices, onSave }: SystemFormPr
 
   return (
     <SettingsForm title="System" form={form} standard={toForm(standard)}>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, justifyContent: 'space-between' }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, justifyContent: 'space-between' }}>
         <SwitchBetween label="Whose defaults" options={scopes} value={scope} onChange={setScope} />
         <KindSwitch value={kind} onChange={setKind} />
       </Box>

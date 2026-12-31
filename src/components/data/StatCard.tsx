@@ -32,7 +32,7 @@ export function StatCard({ value, label, note, selected = false, tone = 'default
         justifyContent: 'flex-start',
         gap: 0.25,
         px: 1.5,
-        py: 1.25,
+        py: 1,
         minWidth: 0,
         width: '100%',
         textAlign: 'left',

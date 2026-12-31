@@ -44,7 +44,7 @@ export function DesignDrawing({ design, large = false }: { design: Design; large
         ...(large
           ? { minHeight: layout.chatPictureHeight, overflowX: 'auto' }
           : { height: layout.chatPictureHeight, overflow: 'hidden' }),
-        p: 2,
+        p: 1.5,
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',

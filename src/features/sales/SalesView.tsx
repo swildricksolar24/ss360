@@ -219,7 +219,7 @@ export function SalesView({ data, forOffice = false, forDrm = false }: SalesView
   const rangeSet = range.from !== '' || range.to !== ''
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <PageHeader
         title="Sales"
         subtitle={
@@ -231,7 +231,11 @@ export function SalesView({ data, forOffice = false, forDrm = false }: SalesView
         }
       />
       <Box
-        sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' } }}
+        sx={{
+          display: 'grid',
+          gap: 1.5,
+          gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
+        }}
       >
         <StatCard value={formatCurrency(total('netCommission'))} label="Net commission" />
         <StatCard value={formatCurrency(total('paid'))} label="Paid" />

@@ -38,7 +38,7 @@ export function ConditionalField<T>({ value, showWhen, title, children }: Condit
           pl: { xs: 1.5, sm: 2 },
           display: 'flex',
           flexDirection: 'column',
-          gap: 2,
+          gap: 1.5,
         }}
       >
         {title && (

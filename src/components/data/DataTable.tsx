@@ -551,7 +551,7 @@ export function DataTable<T>({
         flexWrap: { xs: 'wrap', sm: 'nowrap' },
         alignItems: 'center',
         gap: 1.5,
-        ...(strip && { px: 2, py: 1.25, bgcolor: 'st.toolStrip', borderBottom: 1, borderColor: 'divider' }),
+        ...(strip && { px: 1.5, py: 1, bgcolor: 'st.toolStrip', borderBottom: 1, borderColor: 'divider' }),
       }}
     >
       {searchField}
@@ -663,7 +663,7 @@ export function DataTable<T>({
             flexWrap: 'wrap',
             alignItems: 'center',
             gap: 1.5,
-            p: 2,
+            p: 1.5,
           }}
         >
           {searchField}
@@ -812,7 +812,7 @@ export function DataTable<T>({
                       width: fit ? undefined : columnWidth(c),
                       bgcolor: 'background.paper',
                       whiteSpace: c.wrapLabel || fit ? 'normal' : 'nowrap',
-                      py: 1,
+                      py: 0.75,
                       ...frozenSx(i),
                       ...pinnedHeadSx(i < frozenCount),
                     }}

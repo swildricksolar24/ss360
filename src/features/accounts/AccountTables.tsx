@@ -871,7 +871,7 @@ function SitesTab({ detail, onAddSite }: AccountTableProps) {
     needsYou: siteNeedsYou(detail, s.siteNumber),
   }))
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minHeight: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, flex: 1, minHeight: 0 }}>
       {/* The account's name is the page's h1. */}
       <Typography variant="h2" sx={{ px: accountCardPadding }}>
         Site List

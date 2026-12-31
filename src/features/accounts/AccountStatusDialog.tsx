@@ -49,7 +49,7 @@ export function AccountStatusDialog({ accounts, status, onConfirm, onClose }: Ac
       <DialogTitle id={titleId}>
         {verb} {countAccounts(changing.length)}?
       </DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         <AccountNames accounts={changing} />
         {unchanged > 0 && (
           <Typography variant="body2" color="textSecondary">

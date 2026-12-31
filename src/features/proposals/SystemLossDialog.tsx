@@ -68,7 +68,7 @@ export function SystemLossDialog({ array, losses, clearsPlans, onSave, onClose }
             />
           ))}
         </FieldGrid>
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
           <Typography variant="h3" component="p" sx={{ flex: 1 }} aria-live="polite">
             Estimated System Losses: {read.wrong.length ? '--' : formatLoss(read.losses)}
           </Typography>

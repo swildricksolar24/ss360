@@ -444,13 +444,13 @@ export function SavedProposalView({
         sx={{
           display: 'grid',
           alignItems: 'start',
-          gap: 2,
+          gap: 1.5,
           gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
         }}
       >
         {!asOrder && plansSection}
         <Box id="proposal-documents" {...place}>
-          <Box sx={{ display: 'grid', gap: 2 }}>
+          <Box sx={{ display: 'grid', gap: 1.5 }}>
             <ProposalSection title="Documents and order">
               <RowList label="Documents and order">
                 {documents.map((document) => {
@@ -658,12 +658,12 @@ export function SavedProposalView({
       component="section"
       aria-label="Next step"
       sx={{
-        p: 2,
+        p: 1.5,
         display: 'flex',
         flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 2,
+        gap: 1.5,
       }}
     >
       <Box sx={{ flex: '1 1 280px', display: 'grid', justifyItems: 'start', gap: 0.5 }}>
@@ -709,7 +709,7 @@ export function SavedProposalView({
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        gap: 2,
+        gap: 1.5,
         minWidth: 0,
         mb: ownPage || readOnly ? undefined : 'calc(-1 * var(--page-pad-bottom, 0px))',
       }}
@@ -798,7 +798,7 @@ export function SavedProposalView({
           sx={{
             display: 'grid',
             gridTemplateColumns: 'minmax(0, 1fr)',
-            gap: 2,
+            gap: 1.5,
             // The cards go by the room beside the menus, not the window's.
             containerType: 'inline-size',
           }}

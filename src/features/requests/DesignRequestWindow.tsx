@@ -55,7 +55,7 @@ export function DesignRequestWindow({
         sx={{
           display: 'flex',
           alignItems: 'flex-start',
-          gap: 2,
+          gap: 1.5,
           px: { xs: 2, sm: 2.5 },
           py: 2,
           bgcolor: 'background.paper',
@@ -93,7 +93,7 @@ export function DesignRequestWindow({
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
-          gap: 2,
+          gap: 1.5,
           p: { xs: 1.5, sm: 2 },
           bgcolor: 'background.default',
           '& > *': { flexShrink: 0 },

@@ -7,4 +7,4 @@ export const accountCard = {
   borderColor: 'divider',
   borderRadius: `${radius.card}px`,
 }
-export const accountCardPadding = 2
+export const accountCardPadding = 1.5

@@ -247,8 +247,9 @@ export const shadow = {
 export const size = {
   /** Not in Round 12: the dot on the folded site switch when another site needs you. */
   dot: 8,
-  control: 36,
+  control: 32,
   touchControl: 44,
+  touchControlSmall: 40,
   icon: 20,
   iconSmall: 18,
   /** Not in Round 12: the phone type beside each number in Add Account. */
@@ -259,19 +260,19 @@ export const size = {
   proposalMapHeight: 260,
   /** Not in Round 12: the map preview under the property address in Add Account. */
   mapPreviewHeight: 168,
-  controlSmall: 32,
+  controlSmall: 28,
   /** Not in Round 12: the green top of a plan, with its name and its status under it. */
-  planTop: 60,
-  input: 40,
+  planTop: 56,
+  input: 36,
   /** Not in Round 12: list table rows, with room for one to three lines of text. */
-  tableRow: 36,
-  tableRowTwoLines: 52,
-  tableRowThreeLines: 72,
+  tableRow: 32,
+  tableRowTwoLines: 46,
+  tableRowThreeLines: 64,
   /** Not in Round 12: a menu item's count, as a notification badge. Small is for an icon's corner. */
   countBadge: 20,
   countBadgeSmall: 16,
   /** Not in Round 12: an icon button in the left menu's top and bottom rows, from House Cue. */
-  menuIcon: 36,
+  menuIcon: 32,
   /** Not in Round 12: the column at the right of an account's menu, for a count or a fill circle. */
   menuMark: 24,
   /** Not in Round 12: a step's circle on a timeline (an order's phases), from House Cue. */
@@ -321,11 +322,11 @@ export const layout = {
   /** Not in Round 12: an account's own menu, beside its page. Wide enough for "Install Agreement" on one line. */
   accountMenuWidth: 224,
   /** Not in Round 12: a proposal's right side panel, with Design Studio and the build. */
-  buildPanelWidth: 280,
+  buildPanelWidth: 290,
   /** Not in Round 12: the Install Agreement and Utility Packet info notes, wide enough to read easily. */
   signeeNoteWidth: 400,
   /** Not in Round 12: the bar that shows with unsaved changes, as tall as the side menus' bottom bar. */
-  changesBarHeight: 58,
+  changesBarHeight: 54,
   /** Not in Round 12: cards that sit side by side stack when they would be narrower than this. */
   pairedCardMinWidth: 400,
   /** Not in Round 12: how wide a proposal has to be for its cards to go two, then three, to a row. */

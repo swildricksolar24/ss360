@@ -46,7 +46,7 @@ export function NotePopups({
   return (
     <Dialog open={open} onClose={() => setOpen(false)} aria-labelledby={titleId} fullWidth maxWidth="xs">
       <DialogTitle id={titleId}>{shown.length > 1 ? 'Notes to Remember' : 'Note to Remember'}</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {shown.map((note) => (
           <Box key={note.id}>
             <Typography sx={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{note.note}</Typography>

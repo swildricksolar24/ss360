@@ -26,7 +26,7 @@ export function FieldGrid({ children, columns = 3 }: FieldGridProps) {
           lg: repeat(columns),
         },
         columnGap: 2,
-        rowGap: 2,
+        rowGap: 1.5,
         alignItems: 'start',
       }}
     >

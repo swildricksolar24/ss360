@@ -51,7 +51,7 @@ export function TilePicker({ label, tiles, value, onChange, tileWidth, children 
         onChange={(event) => onChange(event.target.value)}
         sx={{
           display: 'grid',
-          gap: 2,
+          gap: 1.5,
           gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${tileWidth}px), 1fr))`,
         }}
       >

@@ -71,7 +71,7 @@ export function ChatMessages({ chat, messages, firstUnreadId, target, ...actions
         sx={{ position: 'relative', flex: 1, overflowY: 'auto', pb: 1.5, bgcolor: 'background.default' }}
       >
         {messages.length === 0 && (
-          <Typography variant="body2" color="textSecondary" sx={{ p: 2, textAlign: 'center' }}>
+          <Typography variant="body2" color="textSecondary" sx={{ p: 1.5, textAlign: 'center' }}>
             No messages yet. Write to the Solar Topps team below.
           </Typography>
         )}

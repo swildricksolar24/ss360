@@ -219,7 +219,7 @@ export function ReportIssue({ page, onSend, onClose, tools = captureTools }: Rep
               sx={{
                 display: 'grid',
                 gridTemplateColumns: { xs: '1fr', sm: picture && video ? '1fr 1fr' : '1fr' },
-                gap: 2,
+                gap: 1.5,
               }}
             >
               {picture && (

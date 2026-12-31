@@ -94,7 +94,7 @@ export const theme = createTheme({
           [touch]: { minHeight: size.touchControl },
           '&.MuiButton-sizeSmall': {
             minHeight: size.controlSmall,
-            [touch]: { minHeight: size.input },
+            [touch]: { minHeight: size.touchControlSmall },
             padding: '0 12px',
             fontSize: fontSize.small,
           },
@@ -143,10 +143,10 @@ export const theme = createTheme({
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: st(theme).accent, borderWidth: 1 },
         }),
         input: {
-          padding: '10px 12px',
+          padding: '8px 12px',
           fontSize: fontSize.small,
           [touch]: { fontSize: fontSize.section },
-          '&.MuiInputBase-inputSizeSmall': { paddingTop: 8, paddingBottom: 8 },
+          '&.MuiInputBase-inputSizeSmall': { paddingTop: 6, paddingBottom: 6 },
         },
       },
     },
@@ -213,13 +213,13 @@ export const theme = createTheme({
       },
     },
     MuiDialogTitle: {
-      styleOverrides: { root: { ...textStyle.sectionTitle, padding: '16px 20px 8px' } },
+      styleOverrides: { root: { ...textStyle.sectionTitle, padding: '12px 16px 8px' } },
     },
     MuiDialogContent: {
-      styleOverrides: { root: { padding: '16px 20px' } },
+      styleOverrides: { root: { padding: '12px 16px' } },
     },
     MuiDialogActions: {
-      styleOverrides: { root: { padding: '12px 20px 16px' } },
+      styleOverrides: { root: { padding: '8px 16px 12px' } },
     },
     MuiTabs: {
       defaultProps: { textColor: 'secondary', indicatorColor: 'secondary' },
@@ -230,7 +230,7 @@ export const theme = createTheme({
         root: ({ theme }) => ({
           ...textStyle.label,
           minHeight: size.control,
-          padding: '8px 12px',
+          padding: '6px 12px',
           textTransform: 'none',
           color: st(theme).soft,
         }),
@@ -240,8 +240,8 @@ export const theme = createTheme({
       styleOverrides: {
         root: ({ theme }) => ({
           ...textStyle.button,
-          padding: '8px 12px',
-          '&.MuiToggleButton-sizeSmall': { padding: '6px 10px' },
+          padding: '6px 12px',
+          '&.MuiToggleButton-sizeSmall': { padding: '4px 10px' },
           textTransform: 'none',
           color: st(theme).soft,
           borderColor: st(theme).line,

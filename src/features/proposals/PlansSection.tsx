@@ -115,7 +115,7 @@ function useScrolledPast() {
 }
 
 /** Right under the proposal's card where that stays at the top, or else at the very top. Up through the page's padding. */
-const pinnedTop = (theme: Theme) => `calc(var(${headerSpaceVar}, 0px) - ${theme.spacing(2)})`
+const pinnedTop = (theme: Theme) => `calc(var(${headerSpaceVar}, 0px) - ${theme.spacing(1.5)})`
 
 /** A row's place in its section, and whether it's one to choose by. */
 const rowClass = (label: string, i: number, count: number) =>
@@ -760,7 +760,7 @@ export function PlansSection({
       }
     >
       {columns.length === 1 ? (
-        <Box role="group" aria-label={`Plan ${plans[0].letter}`} sx={{ display: 'grid', gap: 2 }}>
+        <Box role="group" aria-label={`Plan ${plans[0].letter}`} sx={{ display: 'grid', gap: 1.5 }}>
           {heading(plans[0])}
           {groups.map(([title, rows]) => (
             <Box key={title} sx={{ display: 'grid', gap: 0.5 }}>
@@ -790,8 +790,8 @@ export function PlansSection({
               sx={{
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 2,
-                p: 2,
+                gap: 1.5,
+                p: 1.5,
                 border: 1,
                 borderColor: 'st.accentLine',
                 borderRadius: `${radius.card}px`,

@@ -108,7 +108,7 @@ export function OrderChecklist({
           description={`${answered} of ${questions.length} answered. Every question needs an answer before the order can be submitted.`}
         >
           {groups.map((group) => (
-            <Box key={group.title} sx={{ display: 'grid', gap: 2 }}>
+            <Box key={group.title} sx={{ display: 'grid', gap: 1.5 }}>
               <Typography variant="h3">{group.title}</Typography>
               {group.questions.map((q) => (
                 <FormControl key={q.id} component="fieldset" disabled={locked} sx={{ minWidth: 0 }}>

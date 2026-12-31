@@ -35,14 +35,14 @@ export function StickyCard({ children }: { children: ReactNode }) {
         [theme.breakpoints.up('md')]: {
           position: 'sticky',
           // Up through the page's top padding, to the very top of the window.
-          top: theme.spacing(-2),
+          top: theme.spacing(-1.5),
           zIndex: theme.zIndex.appBar,
           bgcolor: 'st.page',
           // The breadcrumb's gap above it, and the page's gap under it.
-          pt: 1.5,
-          mt: -1.5,
-          pb: 2,
-          mb: -2,
+          pt: 1,
+          mt: -1,
+          pb: 1.5,
+          mb: -1.5,
         },
       })}
     >

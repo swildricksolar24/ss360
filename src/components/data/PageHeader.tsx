@@ -20,7 +20,7 @@ export function PageHeader({ title, count, subtitle, actions }: PageHeaderProps)
         flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
-        gap: 2,
+        gap: 1.5,
       }}
     >
       <Box sx={{ minWidth: 0 }}>

@@ -200,7 +200,7 @@ export function DealerInfoForm({ info, onSave }: DealerInfoFormProps) {
         description="What a new proposal shows, unless you change it there."
       >
         <KindSwitch value={kind} onChange={setKind} />
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { md: 'repeat(2, minmax(0, 1fr))' } }}>
+        <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { md: 'repeat(2, minmax(0, 1fr))' } }}>
           {proposalParts.map((part) => (
             <SwitchRow
               key={part.id}

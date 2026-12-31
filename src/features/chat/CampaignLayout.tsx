@@ -97,7 +97,7 @@ export function CampaignLayout({
         <Box
           sx={{
             gridArea: 'message',
-            p: 2,
+            p: 1.5,
             overflowY: 'auto',
             // Leaves room for the contacts under a long message.
             maxHeight: { xs: layout.chatHeight / 2, lg: 'none' },
@@ -111,7 +111,7 @@ export function CampaignLayout({
           sx={{
             gridArea: 'contacts',
             minHeight: 0,
-            p: 2,
+            p: 1.5,
             overflowY: 'auto',
             borderLeft: { lg: 1 },
             borderTop: { xs: 1, lg: 0 },

@@ -67,14 +67,14 @@ function Panel({ open, title, kind, onClose, actions, children }: PanelProps) {
           <CloseIcon />
         </IconButton>
       </Box>
-      <Box sx={{ flex: 1, overflowY: 'auto', px: 2.5, pb: 2 }}>{children}</Box>
+      <Box sx={{ flex: 1, overflowY: 'auto', px: 2, pb: 2 }}>{children}</Box>
       {actions && (
         <Box
           sx={{
             display: 'flex',
             flexWrap: 'wrap',
             gap: 1,
-            px: 2.5,
+            px: 2,
             py: 2,
             borderTop: 1,
             borderColor: 'divider',
@@ -90,7 +90,7 @@ function Panel({ open, title, kind, onClose, actions, children }: PanelProps) {
 /** Label over value, one under the other. An empty value says "Not given". */
 export function Facts({ items }: { items: [label: string, value: ReactNode][] }) {
   return (
-    <Box component="dl" sx={{ m: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box component="dl" sx={{ m: 0, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {items.map(([label, value]) => {
         const missing = value === '' || value === null || value === undefined
         return (

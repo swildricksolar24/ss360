@@ -45,7 +45,7 @@ export function ImageField({
       <FormLabel component="legend" sx={legendSx}>
         <FieldLabel label={label} required={false} />
       </FormLabel>
-      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 2 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5 }}>
         <Box
           sx={{
             width: wide ? size.logoPreviewWidth : size.photo,

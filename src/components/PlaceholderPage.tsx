@@ -12,7 +12,7 @@ export interface PlaceholderPageProps {
 /** Stand-in for a portal page that hasn't been redesigned yet. */
 export function PlaceholderPage({ title, description, children }: PlaceholderPageProps) {
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       <Box>
         <Typography variant="h1">{title}</Typography>
         {description && (

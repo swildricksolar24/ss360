@@ -23,7 +23,7 @@ export function RepButton({ accountNumber, name }: RepButtonProps) {
   return (
     <ContactButton name={name} label="Account Rep" onOpen={setOpen}>
       {info ? (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
           {info.rep ? (
             <>
               <Contact heading="Account Rep" person={info.rep} />

@@ -16,7 +16,7 @@ export function Facts({ facts, note = "These can't be changed here." }: FactsPro
         sx={{
           m: 0,
           display: 'grid',
-          gap: 2,
+          gap: 1.5,
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
         }}
       >

@@ -103,7 +103,7 @@ export function RadioCards({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 1.5,
-                p: 2,
+                p: 1.5,
                 borderRadius: `${radius.card}px`,
                 border: 1,
                 borderColor: selected ? 'st.accentLine' : 'st.line',

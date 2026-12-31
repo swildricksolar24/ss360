@@ -76,8 +76,8 @@ export function SidePanel({ title, open, onToggle, action, rail, footer, childre
           justifyContent: open || inPage ? 'space-between' : 'center',
           minHeight: size.menuIcon,
           gap: 0.5,
-          px: 2,
-          py: 1.5,
+          px: 1.5,
+          py: 1,
           borderBottom: open ? 1 : 0,
           borderColor: 'divider',
         }}
@@ -102,15 +102,15 @@ export function SidePanel({ title, open, onToggle, action, rail, footer, childre
               minHeight: 0,
               overflowY: inPage ? 'visible' : 'auto',
               scrollbarWidth: 'thin',
-              p: 2,
+              p: 1.5,
               display: 'flex',
               flexDirection: 'column',
-              gap: 2,
+              gap: 1.5,
             }}
           >
             {children}
           </Box>
-          {footer && <Box sx={{ flexShrink: 0, p: 2, borderTop: 1, borderColor: 'divider' }}>{footer}</Box>}
+          {footer && <Box sx={{ flexShrink: 0, p: 1.5, borderTop: 1, borderColor: 'divider' }}>{footer}</Box>}
         </>
       ) : (
         !inPage && (

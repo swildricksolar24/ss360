@@ -125,7 +125,7 @@ export function FormDialog({
             sx={{
               display: 'flex',
               alignItems: 'flex-start',
-              gap: 2,
+              gap: 1.5,
               px: 2,
               // A form in steps gets more room over its title and step line.
               py: steps ? 2 : 1.5,
@@ -194,7 +194,7 @@ export function FormDialog({
               overflowY: 'auto',
               display: 'flex',
               flexDirection: 'column',
-              gap: 2,
+              gap: 1.5,
               p: { xs: 1.5, sm: 2 },
               bgcolor: 'background.default',
               // Cards keep their height and the list scrolls, instead of squeezing to fit.

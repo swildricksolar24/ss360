@@ -24,7 +24,7 @@ export function NameList({ label, items }: NameListProps) {
           sx={{
             display: 'flex',
             justifyContent: 'space-between',
-            gap: 2,
+            gap: 1.5,
             py: 0.75,
             borderBottom: 1,
             borderColor: 'divider',

@@ -63,7 +63,7 @@ export function Breadcrumb() {
       component="nav"
       aria-label="Breadcrumb"
       sx={{
-        mb: 1.5,
+        mb: 1,
         minWidth: 0,
         displayPrint: 'none',
         display: 'flex',
