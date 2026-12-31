@@ -146,7 +146,10 @@ const emptyTop = {
 } as const
 
 /** Between the columns, in the theme's spacing. */
-const columnGap = 1
+const columnGap = 0.75
+
+/** The table goes by its own width, not the window's: small text, and normal text where there's room. */
+const wide = `@container (min-width: ${layout.proposalThreeColumns}px)`
 
 /**
  * Each plan is one white card from top to bottom, on the pale green around it: a solid green top with its
@@ -171,9 +174,18 @@ const planCards = {
     bgcolor: 'st.toolStrip',
     verticalAlign: 'top',
   },
+  // Narrow columns only have room for the name and the button to remove it.
+  [`@container (max-width: ${layout.planTiles - 1}px)`]: { '& thead .tile': { display: 'none' } },
   // The names it brings along lie over the other tops.
   '& thead > tr > td': { zIndex: 2 },
-  '& tbody tr > *': { borderBottom: 0, py: 0.625 },
+  '& tbody tr > *': {
+    borderBottom: 0,
+    py: 0.5,
+    ...textStyle.tiny,
+    fontWeight: 'fontWeightRegular',
+    [wide]: { ...textStyle.small },
+  },
+  '& .figure-main': { ...textStyle.label, [wide]: { ...textStyle.bodyStrong } },
   '& tbody td.plan': {
     px: columnPadding,
     bgcolor: 'background.paper',
@@ -203,12 +215,12 @@ const planCards = {
     borderTop: 1,
     borderColor: 'st.accentLine',
   },
-  '& tbody .last > *': { pb: 1 },
+  '& tbody .last > *': { pb: 0.75 },
   // A row lights up under the pointer, to read it across the plans.
   '& tbody tr:not(.group):not(.net):hover > .plan': { bgcolor: 'st.hover' },
   '& tbody .main > th, & tbody .net > th': { color: 'text.primary', fontWeight: 600 },
   '& tbody .main.main > .plan': { color: 'secondary.main' },
-  '& tbody .net.net > *': { py: 1.25 },
+  '& tbody .net.net > *': { py: 0.75 },
   '& tbody .net.net > .plan': {
     bgcolor: 'primary.main',
     color: 'primary.contrastText',
@@ -218,6 +230,8 @@ const planCards = {
   },
   // Stays inside the outline when the columns are narrow.
   '& tbody .MuiButton-root:not(.add)': {
+    minHeight: size.planControl,
+    fontSize: 'inherit',
     px: { xs: 1, [`@${layout.proposalThreeColumns}`]: 1.5 },
     minWidth: 0,
     whiteSpace: 'normal',
@@ -272,7 +286,20 @@ function PlanCell({ plan, choices, disabled, onPick, part }: PlanPickerProps & {
         htmlInput: { 'aria-label': `${part === 'company' ? 'Plan Type' : 'Plan Name'} for Plan ${letter}` },
       }}
       // Nearly up to the outline, so "Dividend" fits on a small laptop.
-      sx={{ ...wrappingSelect, mx: -0.5, width: (theme) => `calc(100% + ${theme.spacing(1)})` }}
+      sx={{
+        ...wrappingSelect,
+        '& .MuiInputBase-root': { height: 'auto', minHeight: size.planControl },
+        '& .MuiSelect-select.MuiInputBase-input': {
+          ...wrappingSelect['& .MuiSelect-select.MuiInputBase-input'],
+          typography: undefined,
+          ...textStyle.tiny,
+          fontWeight: 'fontWeightRegular',
+          [wide]: { ...textStyle.small },
+          py: 0.5,
+        },
+        mx: -0.5,
+        width: (theme) => `calc(100% + ${theme.spacing(1)})`,
+      }}
     >
       {options.map((option) => (
         <MenuItem key={option} value={option}>
@@ -381,18 +408,19 @@ const GroupHeading = ({ title, line = true }: { title: string; line?: boolean })
 const LetterTile = ({ letter, there }: { letter: string; there: boolean }) => (
   <Box
     component="span"
+    className="tile"
     // The plan's name beside it says it already.
     aria-hidden
     sx={{
-      width: size.timelineMarker,
-      height: size.timelineMarker,
+      width: (theme) => theme.spacing(2.5),
+      height: (theme) => theme.spacing(2.5),
       flex: 'none',
       display: 'grid',
       placeItems: 'center',
       borderRadius: `${radius.control}px`,
       bgcolor: there ? color.brand.orange : 'st.pill',
       color: there ? 'st.onCallToAction' : 'text.secondary',
-      ...textStyle.label,
+      ...textStyle.chip,
     }}
   >
     {letter}
@@ -420,6 +448,7 @@ function Figure({ value, main: isMain = false }: { value: string; main?: boolean
       // A new one each time, so it flashes again.
       key={changes}
       component="span"
+      className={isMain ? 'figure-main' : undefined}
       sx={{
         fontWeight: isMain ? 600 : 500,
         typography: isMain ? 'subtitle1' : undefined,
@@ -545,7 +574,7 @@ export function PlansSection({
             disabled={off}
             // On the solid green top.
             color="inherit"
-            sx={{ '&.Mui-disabled': { color: 'inherit', opacity: 0.5 } }}
+            sx={{ p: 0.25, '&.Mui-disabled': { color: 'inherit', opacity: 0.5 } }}
             autoFocus={clicked === plan.letter}
             onClick={() => {
               if (editing.busy) return
@@ -560,9 +589,9 @@ export function PlansSection({
     )
   }
   const name = (letter: string, there = true) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, whiteSpace: 'nowrap' }}>
       <LetterTile letter={letter} there={there} />
-      <Typography variant="h3" component="p" color={there ? 'inherit' : 'textSecondary'}>
+      <Typography variant="subtitle2" component="p" color={there ? 'inherit' : 'textSecondary'}>
         Plan {letter}
       </Typography>
     </Box>
@@ -810,7 +839,7 @@ export function PlansSection({
                 component="col"
                 sx={{
                   width: layout.planLabels,
-                  [`@container (min-width: ${layout.proposalThreeColumns}px)`]: {
+                  [wide]: {
                     width: layout.planLabelsWide,
                   },
                 }}
@@ -829,18 +858,19 @@ export function PlansSection({
                       sx={{
                         position: 'absolute',
                         // Over the statuses, so the names take up less of the screen.
-                        top: size.control,
+                        top: size.planControl,
+                        minHeight: size.planTop - size.planControl,
                         left: 0,
                         // As wide as the table.
                         width: '100cqw',
                         display: 'grid',
                         gridTemplateColumns: `${layout.planLabels}px repeat(${columns.length}, minmax(0, 1fr))`,
-                        [`@container (min-width: ${layout.proposalThreeColumns}px)`]: {
+                        [wide]: {
                           gridTemplateColumns: `${layout.planLabelsWide}px repeat(${columns.length}, minmax(0, 1fr))`,
                         },
                         columnGap,
                         bgcolor: 'st.toolStrip',
-                        ...textStyle.small,
+                        ...textStyle.tiny,
                       }}
                     >
                       <span />
@@ -849,7 +879,7 @@ export function PlansSection({
                           key={letter}
                           sx={{
                             ...(plan ? planTop : emptyTop),
-                            pb: 1,
+                            pb: 0.75,
                             overflowWrap: 'anywhere',
                           }}
                         >
@@ -876,7 +906,7 @@ export function PlansSection({
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          height: size.control,
+                          height: size.planControl,
                         }}
                       >
                         {name(letter, Boolean(plan))}

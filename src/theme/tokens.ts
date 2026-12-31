@@ -255,7 +255,9 @@ export const size = {
   mapPreviewHeight: 168,
   controlSmall: 38,
   /** Not in Round 12: the green top of a plan, with its name and its status under it. */
-  planTop: 80,
+  planTop: 60,
+  /** Not in Round 12: the line with a plan's name, and the lists and buttons in the plans' table. */
+  planControl: 32,
   input: 48,
   /** Not in Round 12: list table rows, with room for one to three lines of text. */
   tableRow: 40,
@@ -340,8 +342,10 @@ export const layout = {
   /** From this window width the plans fit side by side. Below it each is a card. */
   planColumns: 1000,
   /** Not in Round 12: the rows' labels beside the plans' columns. "Promotional Discount" fits on one line. */
-  planLabels: 144,
-  planLabelsWide: 208,
+  planLabels: 120,
+  planLabelsWide: 200,
+  /** Not in Round 12: from this width on, the plans' names have their letter's tile beside them. */
+  planTiles: 600,
   /** Not in Round 12: the widest a plan's Company and Plan lists get, on a phone's wide card. */
   planPickerWidth: 320,
   /** Not in Round 12: the page of a proposal or document as it prints, on screen, and its production chart. */
