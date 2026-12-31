@@ -195,7 +195,7 @@ function tilesFor({ content, breakdown, equipment }: SavedProposal) {
       summary: allowances ? `${content.allowances.length} · ${formatCurrency(allowances)}` : '',
     },
     { title: 'Down Payment + Rebates', part: 'payment', summary: payment.join(' · ') },
-    { title: 'Proposal Information', part: 'name', summary: content.proposalName.trim() },
+    { title: 'Proposal Name', part: 'name', summary: content.proposalName.trim() },
   ]
   return tiles
 }

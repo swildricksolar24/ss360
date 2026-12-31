@@ -35,7 +35,7 @@ const meta = {
     designChanges: { address: '1507 Ironwood Pl, Gilbert, AZ 85234', onLocation: fn(), onImage: fn() },
     costsShown: true,
     onCommission: fn(),
-    generate: { onGenerate: fn(), busy: false, note: 'Saves the proposal first.' },
+    generate: { onGenerate: fn(), busy: false, state: 'ready', note: 'Saves the proposal first.' },
   },
 } satisfies Meta<typeof BuildPanel>
 
@@ -43,6 +43,20 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 export const Filled: Story = {}
+/** Gray, but a click shows what is missing. */
+export const FieldsMissing: Story = {
+  args: {
+    generate: {
+      onGenerate: fn(),
+      busy: false,
+      state: 'missing',
+      note: 'Fill in the required fields first.',
+    },
+  },
+}
+export const PlansGenerated: Story = {
+  args: { generate: { onGenerate: fn(), busy: false, state: 'off', note: 'Plans are up to date.' } },
+}
 export const CostsHidden: Story = { args: { costsShown: false } }
 export const Empty: Story = {
   args: {
@@ -59,6 +73,6 @@ export const Empty: Story = {
       usageKwh: 12000,
     },
     designStatus: undefined,
-    generate: { onGenerate: fn(), busy: false, disabledReason: 'Add equipment first.' },
+    generate: { onGenerate: fn(), busy: false, state: 'off', note: 'Add panels first.' },
   },
 }

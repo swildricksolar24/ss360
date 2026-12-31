@@ -28,7 +28,7 @@ export const proposalSections = [
   { id: 'mainService', label: 'Main Service', icon: ElectricalServicesOutlined },
   { id: 'warranty', label: 'Warranty', icon: VerifiedUserOutlined },
   { id: 'price', label: priceTitle, icon: PaymentsOutlined },
-  { id: 'display', label: 'Display in Proposal', icon: VisibilityOutlined },
+  { id: 'display', label: 'Proposal Information', icon: VisibilityOutlined },
   { id: 'notes', label: 'Internal Notes', icon: StickyNote2Outlined },
   { id: 'plans', label: 'Plans', icon: ViewColumnOutlined },
   { id: 'documents', label: 'Documents', icon: DescriptionOutlined },

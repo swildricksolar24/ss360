@@ -11,8 +11,14 @@ export const isOpen = ({ status }: Proposal) => status !== 'Accepted' && status 
 export const orderWithDealer = ({ orderStatus }: Proposal) =>
   orderStatus === 'Pending Submission' || orderStatus === 'Attention Required'
 
-export const canGeneratePlans = ({ proposal, equipment }: Pick<SavedProposal, 'proposal' | 'equipment'>) =>
-  isOpen(proposal) && equipment.length > 0
+/** Solar needs panels. The other types can be a battery or another item alone. */
+export const canGeneratePlans = ({
+  proposal,
+  content,
+  equipment,
+}: Pick<SavedProposal, 'proposal' | 'content' | 'equipment'>) =>
+  isOpen(proposal) &&
+  (content.kind === 'solar' ? equipment.some((e) => e.part === 'Panel') : equipment.length > 0)
 
 export const canSubmitOrder = ({
   proposal,
@@ -34,7 +40,7 @@ export interface ProposalStep {
 
 /** The one thing to do about this proposal right now, for the top of its page. */
 export function proposalStep(saved: SavedProposal): ProposalStep {
-  const { proposal, content, equipment, submittedOn } = saved
+  const { proposal, content, submittedOn } = saved
   if (proposal.status === 'Canceled')
     return {
       tone: 'done',
@@ -43,7 +49,7 @@ export function proposalStep(saved: SavedProposal): ProposalStep {
       text: "It stays here for your records and can't be changed.",
     }
   if (proposal.status === 'Draft')
-    return equipment.length
+    return canGeneratePlans(saved)
       ? {
           tone: 'need',
           kind: 'Next step',
@@ -55,7 +61,10 @@ export function proposalStep(saved: SavedProposal): ProposalStep {
           tone: 'need',
           kind: 'Next step',
           title: 'Add equipment',
-          text: `Plans can be generated once the proposal has ${hasSystem(content.kind) ? 'panels, ' : ''}a battery or another item.`,
+          text:
+            content.kind === 'solar'
+              ? 'Plans can be generated once the proposal has panels.'
+              : `Plans can be generated once the proposal has ${hasSystem(content.kind) ? 'panels, ' : ''}a battery or another item.`,
           action: 'edit',
         }
   if (proposal.status === 'Created')

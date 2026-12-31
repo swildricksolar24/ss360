@@ -154,13 +154,15 @@ export function AccountMenu({
               <Box component="span" sx={{ flexGrow: 1, minWidth: 0, whiteSpace: 'normal', py: 0.5 }}>
                 {label}
               </Box>
-              {/* As wide as a circle, so circles and counts line up. */}
-              <Box
-                component="span"
-                sx={{ display: 'flex', justifyContent: 'center', minWidth: size.menuMark, flexShrink: 0 }}
-              >
-                {mark}
-              </Box>
+              {/* As wide as a circle, so circles and counts line up. Without one, the name gets the room. */}
+              {mark && (
+                <Box
+                  component="span"
+                  sx={{ display: 'flex', justifyContent: 'center', minWidth: size.menuMark, flexShrink: 0 }}
+                >
+                  {mark}
+                </Box>
+              )}
             </>
           )}
         </Box>

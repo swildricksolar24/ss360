@@ -113,8 +113,8 @@ describe('Saved proposal', () => {
       'Adders',
       'Main Service',
       'Warranty',
-      'Allowances + Rebates',
-      'Display in Proposal',
+      'Adjustments',
+      'Proposal Information',
       'Internal Notes',
     ]
     const { unmount } = await open(created)
@@ -171,20 +171,29 @@ describe('Saved proposal', () => {
     expect(build().getByText(equipment[0].name)).toBeInTheDocument()
   })
 
-  it('asks before the build panel replaces the plans', async () => {
+  it('has nothing to generate until a price changes, then asks before replacing the plans', async () => {
     await open(created)
-    await userEvent.click(build().getByRole('button', { name: 'Generate Plans' }))
+    // The tests' window is narrow, so it starts folded.
+    await userEvent.click(build().getByRole('button', { name: 'Expand Your Build' }))
+    const generate = () => build().getByRole('button', { name: 'Generate Plans' })
+    expect(generate()).toBeDisabled()
+    expect(build().getByText('Plans are up to date.')).toBeInTheDocument()
+    const qty = screen.getByRole('textbox', { name: /^Qty/ })
+    await userEvent.clear(qty)
+    await userEvent.type(qty, '30')
+    expect(build().getByText('Replaces the current plans.')).toBeInTheDocument()
+    await userEvent.click(generate())
     expect(await screen.findByRole('dialog', { name: 'Generate the plans again?' })).toBeInTheDocument()
   })
 
   it('switches the price and warranty tabs', async () => {
     await open(accepted)
     const pick = (name: string, tab: string) => userEvent.click(card(name).getByRole('tab', { name: tab }))
-    await pick('Allowances + Rebates', 'Extra')
-    expect(card('Allowances + Rebates').getByRole('row', { name: /^Permit Fees/ })).toBeInTheDocument()
-    await pick('Allowances + Rebates', 'Allowances')
-    expect(card('Allowances + Rebates').getByText('No allowances.')).toBeInTheDocument()
-    expect(card('Display in Proposal').getByRole('list')).toHaveTextContent('Proposal Name: shown')
+    await pick('Adjustments', 'Extra')
+    expect(card('Adjustments').getByRole('row', { name: /^Permit Fees/ })).toBeInTheDocument()
+    await pick('Adjustments', 'Allowances')
+    expect(card('Adjustments').getByText('No allowances.')).toBeInTheDocument()
+    expect(card('Proposal Information').getByRole('list')).toHaveTextContent('Proposal Name: shown')
     expect(card('Warranty').getByRole('row', { name: /^Panel/ })).toHaveTextContent('25')
     await pick('Warranty', 'Installer Warranty')
     expect(card('Warranty').getByRole('row', { name: /^Racking/ })).toBeInTheDocument()
@@ -435,7 +444,7 @@ describe("The cards' options", () => {
     await userEvent.click(name.getByRole('button', { name: 'Save' }))
     await closed()
     expect(screen.getByRole('heading', { level: 1, name: 'With a new name' })).toBeInTheDocument()
-    await userEvent.click(card('Display in Proposal').getByRole('checkbox', { name: 'STF Buyout' }))
+    await userEvent.click(card('Proposal Information').getByRole('checkbox', { name: 'STF Buyout' }))
     expect(screen.queryByText(/clears the current plans/)).not.toBeInTheDocument()
     await openBuild()
     await userEvent.upload(
@@ -517,9 +526,9 @@ describe("The cards' options", () => {
     const options =
       /^(Edit (?!Details|account)|Add \/ Modify|Add (Array|Notes|Allowance|Discount|Plan)|Remove|Generate)/
     expect(screen.queryAllByRole('button', { name: options })).toEqual([])
-    expect(card('Display in Proposal').getByRole('list', { name: 'Display in Proposal' })).toHaveTextContent(
-      'Proposal Name: shown',
-    )
+    expect(
+      card('Proposal Information').getByRole('list', { name: 'Proposal Information' }),
+    ).toHaveTextContent('Proposal Name: shown')
     expect(button('View Proposal for Plan A')).toBeInTheDocument()
   })
 })
@@ -570,6 +579,10 @@ describe('The rules', () => {
     }
     expect(proposalStep(draft).action).toBe('generate')
     expect(proposalStep({ ...draft, equipment: [] }).action).toBe('edit')
+    // Solar needs its panels, not only a battery.
+    const solar = { ...draft, content: { ...draft.content, kind: 'solar' as const } }
+    const battery = { part: 'Battery', name: 'Home battery', qty: 1 }
+    expect(proposalStep({ ...solar, equipment: [battery] }).action).toBe('edit')
     const addOn = { ...draft, equipment: [], content: { ...draft.content, kind: 'addOn' as const } }
     expect(proposalStep(addOn).text).not.toContain('panels')
   })
@@ -597,7 +610,7 @@ describe('The new layout', () => {
       'Warranties',
       'Allowances',
       'Down Payment + Rebates',
-      'Proposal Information',
+      'Proposal Name',
     ])
     expect(region('System summary')).toHaveTextContent('Annual Usage')
     expect(region('Cost')).toHaveTextContent('System PPW')

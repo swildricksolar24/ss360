@@ -12,7 +12,7 @@ export interface DisplayCardsProps {
   onChange: (parts: ProposalPart[]) => void
 }
 
-/** Display in Proposal: a card for each optional part, saying what the customer sees. A click anywhere on one turns it on or off. */
+/** Proposal Information: a card for each optional part, saying what the customer sees. A click anywhere on one turns it on or off. */
 export function DisplayCards({ value, onChange }: DisplayCardsProps) {
   const id = useId()
   return (

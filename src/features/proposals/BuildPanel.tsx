@@ -18,6 +18,7 @@ import { goToSection } from '../accounts/useSectionOnScreen'
 import { DesignDrawing } from './DesignDrawing'
 import type { Design } from './designPicture'
 import { DesignTools, type DesignToolsProps } from './DesignTools'
+import { GeneratePlansButton, type GenerateState } from './GeneratePlansButton'
 import { itemLists, listTitles, systemTitle } from './newProposal'
 import type { ProposalBuild } from './proposalBuild'
 import { proposalAnchor, type ProposalSectionId } from './proposalMenu'
@@ -69,9 +70,8 @@ export interface BuildPanelProps {
   generate?: {
     onGenerate: () => void
     busy: boolean
-    /** Why it's off. */
-    disabledReason?: string
-    /** What else it does, e.g. that it saves first. */
+    state: GenerateState
+    /** What is missing, or what else it does, e.g. that it saves first. */
     note?: string
   }
 }
@@ -127,13 +127,18 @@ export function BuildPanel({
               <OpenInNew fontSize="small" />
             </IconButton>
           </Tooltip>
-          {generate && !generate.disabledReason && (
+          {generate && generate.state !== 'off' && (
             <Tooltip title="Generate Plans" placement="left">
               <IconButton
                 aria-label="Generate Plans"
                 disabled={generate.busy}
                 onClick={generate.onGenerate}
-                sx={navIconButtonSx}
+                sx={[
+                  navIconButtonSx,
+                  generate.state === 'ready' && {
+                    '&, &:hover': { bgcolor: 'st.callToAction', color: 'st.onCallToAction' },
+                  },
+                ]}
               >
                 <CheckIcon fontSize="small" />
               </IconButton>
@@ -144,19 +149,15 @@ export function BuildPanel({
       footer={
         generate && (
           <Box sx={{ display: 'grid', gap: 1 }}>
-            <Button
-              variant="contained"
-              fullWidth
-              startIcon={<CheckIcon />}
-              disabled={Boolean(generate.disabledReason)}
-              loading={generate.busy}
+            <GeneratePlansButton
+              state={generate.state}
+              busy={generate.busy}
               onClick={generate.onGenerate}
-            >
-              Generate Plans
-            </Button>
-            {(generate.disabledReason ?? generate.note) && (
+              fullWidth
+            />
+            {generate.note && (
               <Typography variant="caption" color="textSecondary" sx={{ textAlign: 'center' }}>
-                {generate.disabledReason ?? generate.note}
+                {generate.note}
               </Typography>
             )}
           </Box>

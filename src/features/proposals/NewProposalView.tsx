@@ -31,6 +31,7 @@ import { goToFirstError } from '../../components/form/firstError'
 import { DisplayCards } from './DisplayCards'
 import { CatalogDialog } from './CatalogDialog'
 import { CommissionDialog } from './CommissionDialog'
+import type { GenerateState } from './GeneratePlansButton'
 import { ItemsSection } from './ItemsSection'
 import {
   formFromProposal,
@@ -50,7 +51,7 @@ import { BackfeedDialog } from './BackfeedDialog'
 import { BuildPanel } from './BuildPanel'
 import { PlansLater } from './LaterSections'
 import { PowerOutputButton } from './PowerOutput'
-import { buildFromForm, hasEquipment } from './proposalBuild'
+import { buildFromForm, hasEnoughForPlans } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
 import { ProposalNameDialog } from './ProposalNameDialog'
 import type { ProposalKind } from './proposalKinds'
@@ -180,7 +181,8 @@ export function NewProposalView({
   }, [isNew])
 
   const set = (update: Partial<ProposalForm>) => setForm((f) => ({ ...f, ...update }))
-  const errors = tried ? proposalErrors(form, catalog) : {}
+  const found = proposalErrors(form, catalog)
+  const errors = tried ? found : {}
   const { totals, inverter, backfeed, recommendation } = proposalFigures(form, setup, site)
   const [costsHere, setCostsHere] = useCostsShown()
   const costsShown = page?.costsShown ?? costsHere
@@ -190,7 +192,6 @@ export function NewProposalView({
 
   /** Checks and saves. Answers whether it was saved. */
   async function save() {
-    const found = proposalErrors(form, catalog)
     setTried(true)
     if (Object.keys(found).length) return false
     const done = await send(async () => {
@@ -259,6 +260,16 @@ export function NewProposalView({
   }
 
   const build = buildFromForm(form, totals, inverter, catalog, site)
+  const enough = hasEnoughForPlans(form.kind, build)
+  /** What there is to generate: orange when it's the step to take, gray before and after. */
+  function plansNow(): { state: GenerateState; note?: string } {
+    if (typeLocked && samePrices(form, start)) return { state: 'off', note: 'Plans are up to date.' }
+    if (Object.keys(found).length) return { state: 'missing', note: 'Fill in the required fields first.' }
+    if (!enough)
+      return { state: 'off', note: form.kind === 'solar' ? 'Add panels first.' : 'Add equipment first.' }
+    if (typeLocked) return { state: 'ready', note: 'Replaces the current plans.' }
+    return { state: 'ready', note: dirty || !page ? 'Saves the proposal first.' : undefined }
+  }
   useShowInProposalMenu({
     entries: [
       ...(build.hasSystem
@@ -353,12 +364,7 @@ export function NewProposalView({
         generate={{
           onGenerate: askToGenerate,
           busy: generating,
-          disabledReason: hasEquipment(build) ? undefined : 'Add equipment first.',
-          note: typeLocked
-            ? 'Replaces the current plans.'
-            : dirty || !page
-              ? 'Saves the proposal first.'
-              : undefined,
+          ...plansNow(),
         }}
       />
       {page?.nextStep}
@@ -441,7 +447,7 @@ export function NewProposalView({
           hideCosts={hideCosts}
         />
 
-        <ProposalSection part="display" title="Display in Proposal">
+        <ProposalSection part="display" title="Proposal Information">
           <DisplayCards value={form.show} onChange={(show) => set({ show })} />
         </ProposalSection>
 
@@ -449,8 +455,8 @@ export function NewProposalView({
 
         {page?.plans ?? (
           <PlansLater>
-            No plans yet. {hasEquipment(build) ? 'Generate them' : 'Add equipment, then generate them'} to
-            compare the ways to pay, with a company and plan of your choice in each.
+            No plans yet. {enough ? 'Generate them' : 'Add equipment, then generate them'} to compare the ways
+            to pay, with a company and plan of your choice in each.
           </PlansLater>
         )}
       </FormPage>

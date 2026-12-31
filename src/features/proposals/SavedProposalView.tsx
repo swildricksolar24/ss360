@@ -49,6 +49,7 @@ import {
 import { UploadDocumentsDialog } from './UploadDocumentsDialog'
 import { ProposalSection } from './ProposalSection'
 import { BuildPanel } from './BuildPanel'
+import { GeneratePlansButton } from './GeneratePlansButton'
 import { PlansLater } from './LaterSections'
 import { buildFromSaved } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
@@ -247,14 +248,11 @@ export function SavedProposalView({
       )
     if (action === 'generate')
       return (
-        <Button
-          variant="contained"
-          disabled={!canGeneratePlans(saved)}
-          loading={generating}
+        <GeneratePlansButton
+          state={canGeneratePlans(saved) ? 'ready' : 'off'}
+          busy={generating}
           onClick={startGenerating}
-        >
-          Generate Plans
-        </Button>
+        />
       )
     if (action === 'submit')
       return (

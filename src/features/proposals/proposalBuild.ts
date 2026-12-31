@@ -85,5 +85,6 @@ export function buildFromSaved(
   }
 }
 
-export const hasEquipment = (build: ProposalBuild) =>
-  build.panels !== null || itemLists.some((list) => build.items[list].length > 0)
+/** Whether there is enough to make plans for: panels for solar, anything at all for the other types. */
+export const hasEnoughForPlans = (kind: ProposalForm['kind'], build: ProposalBuild) =>
+  build.panels !== null || (kind !== 'solar' && itemLists.some((list) => build.items[list].length > 0))

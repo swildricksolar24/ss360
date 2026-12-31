@@ -193,11 +193,14 @@ interface Line {
   amount: number
   /** The two results stand out, the last one most. */
   result?: 'base' | 'system'
+  /** A PPW is a price per watt, so it has no amount beside it. */
+  ppw?: boolean
 }
 
 /**
  * How the price comes about, to read from the top down: the costs make the base price, and the
- * commission on top of it the system's. Each line is in dollars and, for a system with panels, per watt.
+ * commission on top of it the system's. What goes in is in dollars and, for a system with panels, per watt;
+ * the two PPWs are per watt only.
  */
 function Breakdown({
   totals: { baseCost, extraCost, kw },
@@ -209,7 +212,7 @@ function Breakdown({
   const cost = baseCost + extraCost
   const added: Line = {
     label: 'Commission',
-    info: 'What you earn. It is added on top of the cost.',
+    info: 'Added on top of the cost. The commission you actually earn depends on the plan type chosen.',
     sign: only ? undefined : '+',
     amount: commission,
   }
@@ -237,6 +240,7 @@ function Breakdown({
           sign: '=',
           amount: cost,
           result: 'base',
+          ppw: hasSystem,
         },
         added,
         {
@@ -247,6 +251,7 @@ function Breakdown({
           sign: '=',
           amount: cost + commission,
           result: 'system',
+          ppw: hasSystem,
         },
       ]
   return (
@@ -275,9 +280,9 @@ function Breakdown({
           </TableRow>
         </TableHead>
         <TableBody>
-          {lines.map(({ label, info, sign, amount, result }) => (
+          {lines.map(({ label, info, sign, amount, result, ppw }) => (
             <TableRow key={label} className={result}>
-              <TableCell component="th" scope="row">
+              <TableCell component="th" scope="row" colSpan={ppw ? 2 : undefined}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                   {!only && (
                     <Box
@@ -292,7 +297,7 @@ function Breakdown({
                   {info && <InfoTip label={`About ${label}`}>{info}</InfoTip>}
                 </Box>
               </TableCell>
-              <TableCell align="right">{formatCurrency(amount)}</TableCell>
+              {!ppw && <TableCell align="right">{formatCurrency(amount)}</TableCell>}
               {hasSystem && (
                 <TableCell align="right">{watts ? formatCurrency(amount / watts) : '--'}</TableCell>
               )}

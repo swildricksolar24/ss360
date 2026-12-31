@@ -196,7 +196,7 @@ export function DealerInfoForm({ info, onSave }: DealerInfoFormProps) {
       </FormSection>
 
       <FormSection
-        title="Display in Proposal"
+        title="Proposal Information"
         description="What a new proposal shows, unless you change it there."
       >
         <KindSwitch value={kind} onChange={setKind} />

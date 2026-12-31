@@ -67,6 +67,11 @@ export interface SchemeColors {
   scrim: string
   /** "360" in the logo. */
   logo360: string
+  /** Not in Round 12: the logo's orange, for the one button that is the step to take now (Generate Plans). */
+  callToAction: string
+  callToActionHover: string
+  /** Not in Round 12: dark, as white is too faint on the orange. */
+  onCallToAction: string
 }
 
 export const color: {
@@ -104,6 +109,9 @@ export const color: {
     focus: '#015030',
     scrim: 'rgba(18, 19, 25, 0.3)',
     logo360: '#d96a00',
+    callToAction: '#f89839',
+    callToActionHover: '#ea8522',
+    onCallToAction: '#121319',
   },
   dark: {
     bg: '#0e1210',
@@ -136,6 +144,9 @@ export const color: {
     focus: '#eef2ef',
     scrim: 'rgba(0, 0, 0, 0.6)',
     logo360: '#f89839',
+    callToAction: '#f89839',
+    callToActionHover: '#ea8522',
+    onCallToAction: '#121319',
   },
   /** Fixed brand colors that don't change with the mode: the logo tile and its sun. */
   brand: { green: '#015030', orange: '#f89839', cream: '#f7f3ea' },

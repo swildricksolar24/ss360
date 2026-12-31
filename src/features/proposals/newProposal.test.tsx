@@ -145,7 +145,7 @@ describe('Add Proposal', () => {
     await fill(box(/^Amount of Down Payment/), '900')
     expect(button('Save Proposal')).toBeInTheDocument()
     await userEvent.click(button('Cancel'))
-    expect(screen.queryByRole('table', { name: 'Allowances + Rebates' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Adjustments' })).not.toBeInTheDocument()
     expect(screen.queryByRole('group', { name: 'Form actions' })).not.toBeInTheDocument()
   })
 
@@ -448,9 +448,11 @@ describe('Add Proposal', () => {
         .map((c) => c.textContent)
     expect(line('Base Cost')).toEqual(['$12,900.00', '$1.57'])
     expect(line('Extra Cost')).toEqual(['$0.00', '$0.00'])
-    expect(line('Base PPW')).toEqual(['$12,900.00', '$1.57'])
+    expect(line('Base PPW')).toEqual(['$1.57'])
     expect(line('Commission')).toEqual(['$4,100.00', '$0.50'])
-    expect(line('System PPW')).toEqual(['$17,000.00', '$2.07'])
+    expect(line('System PPW')).toEqual(['$2.07'])
+    await userEvent.click(dialog.getByRole('button', { name: 'About Commission' }))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/depends on the plan type/)
     await userEvent.click(dialog.getByRole('button', { name: 'About Base PPW' }))
     expect(await screen.findByRole('tooltip', { name: /before commission/ })).toBeInTheDocument()
     await save(dialog)
@@ -467,11 +469,11 @@ describe('Add Proposal', () => {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Dealer Discount' }))
     await waitFor(() => expect(box(/^Amount of Dealer Discount/)).toHaveFocus())
     await fill(box(/^Amount of Dealer Discount/), '820')
-    const table = within(screen.getByRole('table', { name: 'Allowances + Rebates' }))
+    const table = within(screen.getByRole('table', { name: 'Adjustments' }))
     expect(table.getByRole('row', { name: /^Discount Dealer/ })).toHaveTextContent('$0.10 per watt')
     await userEvent.click(button('Add Down Payment'))
     await userEvent.click(
-      within(screen.getByRole('group', { name: 'Show Allowances + Rebates as' })).getByRole('button', {
+      within(screen.getByRole('group', { name: 'Show Adjustments as' })).getByRole('button', {
         name: 'Cards',
       }),
     )
@@ -707,6 +709,22 @@ describe('Add Proposal', () => {
     expect(screen.queryByRole('navigation', { name: 'Account' })).not.toBeInTheDocument()
     await userEvent.click(menu.getByRole('link', { name: 'Back to Account' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/accounts/C1000130/proposals'))
+  })
+
+  it('has Generate Plans ready only once the build is', async () => {
+    await open()
+    // The adder every proposal starts with isn't enough for a solar one.
+    expect(button('Generate Plans')).toBeDisabled()
+    expect(screen.getByText('Add panels first.')).toBeInTheDocument()
+    await userEvent.click(button('Add Array'))
+    // A click shows what is missing.
+    expect(screen.getByText('Fill in the required fields first.')).toBeInTheDocument()
+    await userEvent.click(button('Generate Plans'))
+    expect(await screen.findByText('Enter how many panels')).toBeInTheDocument()
+    await fill(box(/^Qty/), '20')
+    await pick(/^Install Type/, 'Concrete Tile')
+    expect(button('Generate Plans')).toBeEnabled()
+    expect(screen.getByText('Saves the proposal first.')).toBeInTheDocument()
   })
 
   it('saves and generates the plans in one go from the build panel', async () => {

@@ -134,7 +134,7 @@ export const Priced: Story = {
     await userEvent.click(await screen.findByRole('button', { name: 'Add Allowance' }))
     await userEvent.click(screen.getByRole('button', { name: 'Add Down Payment' }))
     await userEvent.click(screen.getByRole('button', { name: 'Add Rebate' }))
-    await expect(await screen.findByRole('table', { name: 'Allowances + Rebates' })).toBeInTheDocument()
+    await expect(await screen.findByRole('table', { name: 'Adjustments' })).toBeInTheDocument()
   },
 }
 /** Settings → System → "Hide All Equipment Costs from User" is on. */

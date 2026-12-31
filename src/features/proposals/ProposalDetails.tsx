@@ -136,7 +136,7 @@ export function ProposalDetails({ saved, site, hideCosts, notes, commission }: P
 
       <WarrantyCard saved={saved} money={money} />
       <PriceCard saved={saved} money={money} commission={commission} />
-      <ProposalSection part="display" title="Display in Proposal">
+      <ProposalSection part="display" title="Proposal Information">
         <ShownList parts={content.show} />
       </ProposalSection>
       {notes}
@@ -358,7 +358,7 @@ function ShownList({ parts }: { parts: ProposalPart[] }) {
   return (
     <Box
       component="ul"
-      aria-label="Display in Proposal"
+      aria-label="Proposal Information"
       sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexWrap: 'wrap', gap: '8px 20px' }}
     >
       {proposalParts.map((part) => {
