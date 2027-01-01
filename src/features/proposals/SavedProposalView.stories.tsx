@@ -57,6 +57,7 @@ const meta = {
       addFiles: unchanged,
       linkFiles: unchanged,
       addOrderNote: unchanged,
+      setFixed: unchanged,
       submitOrder: unchanged,
       completeDesign: unchanged,
       cancel: unchanged,

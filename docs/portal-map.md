@@ -437,6 +437,7 @@ The rep side was walked through on 2026-12-31, signed in as a Dealer, with a tes
 
 - It appears on the dashboard's "Order submitted requires attention" card.
 - The row menu there lists Install Agreement, Utility Packet, Submit Order, Cancel Proposal and View Proposal, but the code behind each one is empty.
+- **The redesign** gives the dealer a list of what to fix and a Submit Again button instead (`src/features/orders/fixReasons.ts` has the reasons).
 - The checklist stays locked and Submit Order does nothing, since the order already exists. No "submit again" was found in the code. The only ways to answer the office seem to be Order Documents, Files, Notes, Chat and Request Addendum.
 
 ## Order page

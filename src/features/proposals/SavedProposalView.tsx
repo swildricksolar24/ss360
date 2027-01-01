@@ -29,6 +29,7 @@ import { layout } from '../../theme'
 import { useAccountRequests } from '../accounts/accountRequests'
 import { RecordFooter } from '../accounts/RecordFooter'
 import { RecordHeading } from '../accounts/RecordHeading'
+import { OrderFixes } from '../orders/OrderFixes'
 import { OrderHeading } from '../orders/OrderHeading'
 import { OrderSteps } from './OrderSteps'
 import { SubmitOrderDialog } from './SubmitOrderDialog'
@@ -59,6 +60,7 @@ import {
   documentNames,
   hasCreditCheck,
   isOpen,
+  isSentBack,
   orderWithDealer,
   proposalStep,
   type ProposalStep,
@@ -137,6 +139,7 @@ export function SavedProposalView({
   const number = proposal.proposalNumber
   const open = !readOnly && isOpen(proposal)
   const withDealer = !readOnly && orderWithDealer(proposal)
+  const sentBack = withDealer && isSentBack(proposal)
   const accepted = proposal.status === 'Accepted'
   const step = proposalStep(saved)
 
@@ -208,7 +211,9 @@ export function SavedProposalView({
           ...(files ? [{ id: 'files' as const, count: saved.files.length }] : []),
           { id: 'plans', count: plans.length },
           // An order starts once a plan is accepted.
-          ...(accepted ? [{ id: 'order' as const, label: withDealer ? 'Submit Order' : 'Order' }] : []),
+          ...(accepted
+            ? [{ id: 'order' as const, label: withDealer && !sentBack ? 'Submit Order' : 'Order' }]
+            : []),
         ],
       }
   // The form says what is on it itself.
@@ -554,7 +559,7 @@ export function SavedProposalView({
     <>
       {withDealer && (
         <Button size="small" variant="contained" onClick={() => setAsking({ what: 'submit' })}>
-          Submit Order
+          {sentBack ? 'Submit Again' : 'Submit Order'}
         </Button>
       )}
       <FormControlLabel
@@ -643,6 +648,16 @@ export function SavedProposalView({
       )}
 
       {!readOnly && !onForm && nextStep}
+
+      {/* The one thing to do, so it comes before the proposal itself. */}
+      {sentBack && (
+        <OrderFixes
+          saved={saved}
+          customer={account.name}
+          actions={actions}
+          onSubmit={() => setAsking({ what: 'submit' })}
+        />
+      )}
 
       {workspace && (
         <ProposalWorkspace

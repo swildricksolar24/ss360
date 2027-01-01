@@ -25,6 +25,7 @@ import type {
   Site,
   SiteStatus,
 } from '../../api/types'
+import { fixText, openFixes } from '../../features/orders/fixReasons'
 import { reviewStatuses } from '../../features/orders/orderReview'
 import { entriesFor } from './commissionEntries'
 import { dealershipOf } from './dealerships'
@@ -571,13 +572,14 @@ export function makeOrder(p: Proposal, planName: string): Order {
 /** What the lists show of the office's work on an order. */
 export function officeColumns(
   order: Pick<Order, 'planName' | 'submittedOn'>,
-  { review, assignments }: Pick<OrderWork, 'review' | 'assignments'>,
-): Pick<Order, 'documentStatus' | 'engineeringStatus' | 'processor'> {
+  { review, assignments, fixes }: Pick<OrderWork, 'review' | 'assignments' | 'fixes'>,
+): Pick<Order, 'documentStatus' | 'engineeringStatus' | 'processor' | 'fixes'> {
   return {
     ...(order.submittedOn
       ? reviewStatuses(review, isFinanced(order))
       : { documentStatus: null, engineeringStatus: null }),
     processor: assignments.at(-1)?.to ?? null,
+    fixes,
   }
 }
 
@@ -589,15 +591,15 @@ function dashboardFilters(p: Proposal): DashboardFilter[] {
   const filters: DashboardFilter[] = []
   if (p.status === 'Accepted' && (p.agreement === 'Not Sent' || p.utilityPacket === 'Not Sent'))
     filters.push('documentsNotSent')
-  if (p.orderStatus === 'Pending Submission' && p.agreement === 'Signed' && p.utilityPacket === 'Signed')
-    filters.push('readyToSubmit')
+  // Documents can follow, so nothing keeps an accepted one from going in.
+  if (p.orderStatus === 'Pending Submission') filters.push('readyToSubmit')
   if (p.orderStatus === 'Attention Required') filters.push('requiresAttention')
   if (p.status === 'Sent') filters.push('manualAccept')
   return filters
 }
 
 /** The proposals waiting on something, for the dashboard's cards. */
-export const dashboardRows = (all: Proposal[]): DashboardRow[] =>
+export const dashboardRows = (all: Proposal[], itsOrders: Order[]): DashboardRow[] =>
   all
     .map((p) => ({
       proposalNumber: p.proposalNumber,
@@ -608,6 +610,12 @@ export const dashboardRows = (all: Proposal[]): DashboardRow[] =>
       acceptedOn: p.acceptedOn,
       agreement: p.agreement,
       utilityPacket: p.utilityPacket,
+      toFix:
+        p.orderStatus === 'Attention Required'
+          ? openFixes(itsOrders.find((o) => o.proposalNumber === p.proposalNumber)?.fixes ?? []).map(
+              (fix) => fixText(fix).title,
+            )
+          : [],
       filters: dashboardFilters(p),
     }))
     .filter((r) => r.filters.length > 0)
@@ -650,14 +658,14 @@ const paidOn: string[][] = commissions.map((c) => {
   return times.map((time) => new Date(time).toISOString())
 })
 
-export const dashboardFor = (earned: Commission[], all: Proposal[]): DashboardData => ({
+export const dashboardFor = (earned: Commission[], all: Proposal[], itsOrders: Order[]): DashboardData => ({
   commissionsLast30Days: earned
     .filter((c) => new Date(c.approvedOn) >= new Date('2026-11-21'))
     .reduce((sum, c) => sum + c.netCommission, 0),
-  rows: dashboardRows(all),
+  rows: dashboardRows(all, itsOrders),
 })
 
-export const dashboard: DashboardData = dashboardFor(commissions, proposals)
+export const dashboard: DashboardData = dashboardFor(commissions, proposals, orders)
 
 /** Made up, and low enough for the sample months to reach. The live tiers are set by Solar Topps. */
 const bonusTiers: BonusTier[] = [

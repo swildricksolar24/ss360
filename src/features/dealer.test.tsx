@@ -12,6 +12,7 @@ import {
   users,
 } from '../mocks/data/dealer'
 import { formatDollars } from '../lib/format'
+import { orderPath } from '../lib/paths'
 import { server } from '../mocks/node'
 import { designRequestsOf } from '../mocks/data/designRequests'
 import { accountLink, pickSite, siteSwitch } from '../test/accountMenu'
@@ -63,10 +64,9 @@ describe('Dealer dashboard', () => {
     expect(
       screen.getByRole('heading', { level: 3, name: `Fix the order for ${first.accountName}` }),
     ).toBeInTheDocument()
-    expect(screen.getAllByRole('link', { name: 'Fix order' })[0]).toHaveAttribute(
-      'href',
-      `/accounts/${first.accountNumber}/proposals/${first.proposalNumber}`,
-    )
+    expect(screen.getAllByRole('link', { name: 'Fix Order' })[0]).toHaveAttribute('href', orderPath(first))
+    expect(first.toFix.length).toBeGreaterThan(0)
+    expect(screen.getAllByText(`${first.toFix.join('. ')}.`)[0]).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: 'Send Documents' }).length).toBeGreaterThan(0)
   })
 

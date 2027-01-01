@@ -80,10 +80,15 @@ test('an order sent back by the office is fixed by the dealer, and reviewed agai
   await signInAs(page, office)
   const number = await openReview(page)
   await page.getByRole('tab', { name: 'Processing Checklist' }).click()
-  await answer(page, /Is this order approved/, 'No')
-  await answer(page, /require attention from the Account Rep/, 'Yes')
-  await footer(page).getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByText('Order sent back to the Account Rep.')).toBeVisible()
+  // A "No" is already picked when the order goes back. Anything else is one check away.
+  await answer(page, /^Has the Utility Packet been signed/, 'No')
+  await footer(page).getByRole('button', { name: 'Send Back' }).click()
+  const sendBack = page.getByRole('dialog', { name: 'Send Back to Dealer' })
+  await expect(sendBack.getByRole('checkbox', { name: /^Get the utility packet signed/ })).toBeChecked()
+  await sendBack.getByRole('checkbox', { name: 'Add a copy of the deed' }).check()
+  await sendBack.getByRole('textbox', { name: 'Note' }).last().fill('Bought in October.')
+  await sendBack.getByRole('button', { name: 'Send Back 2 Items' }).click()
+  await expect(page.getByRole('region', { name: /^Sent Back to the Dealer/ })).toContainText('0 of 2 done')
 
   await signInAs(page, dealer)
   await page
@@ -91,16 +96,21 @@ test('an order sent back by the office is fixed by the dealer, and reviewed agai
     .first()
     .click()
   await page.getByRole('link', { name: number }).first().click()
-  // It opens on its proposal, where it can be sent in again.
-  const actions = page.getByRole('group', { name: 'Proposal actions' })
-  await actions.getByRole('button', { name: 'Submit Order' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Acknowledge and Submit' }).click()
+  // It opens on what to fix, where it can be sent in again.
+  const fixes = page.getByRole('region', { name: /^Fix and Submit Again/ })
+  await expect(fixes).toContainText('Bought in October.')
+  await fixes.getByRole('button', { name: /^Send Utility Packet/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(fixes).toContainText('1 of 2 done')
+  await fixes.getByRole('button', { name: 'Submit Again' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Submit Again' }).click()
   await expect(page.getByText('Order submitted.')).toBeVisible()
 
   await signInAs(page, office)
   await page.getByRole('searchbox', { name: 'Search the dashboard' }).fill(number)
   await page.getByRole('button', { name: /Orders Under Review/ }).click()
-  await expect(page.getByRole('link', { name: number })).toBeVisible()
+  await page.getByRole('link', { name: number }).click()
+  await expect(page.getByRole('region', { name: /^Back from the Dealer/ })).toContainText('1 of 2 done')
 })
 
 test("the office's pages fit a phone", async ({ page }) => {

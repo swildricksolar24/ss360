@@ -220,6 +220,35 @@ describe('an order, for the office', () => {
     await waitFor(() => expect(now(order).orderStatus).toBe('Under Review'))
   })
 
+  it('goes back to the dealer from any tab, and needs at least one thing to fix', async () => {
+    const [order] = withStatus('Under Review')
+    renderRoute(orderPath(order))
+    await userEvent.click((await footer()).getByRole('button', { name: 'Send Back' }))
+    const window = within(await dialog('Send Back to Dealer'))
+    await userEvent.click(window.getByRole('button', { name: 'Send Back' }))
+    expect(window.getByText('Check at least one thing to fix.')).toBeInTheDocument()
+    await userEvent.click(window.getByRole('checkbox', { name: 'Add a copy of the deed' }))
+    await userEvent.type(window.getByRole('textbox', { name: /^Note/ }), 'Bought in October')
+    await userEvent.click(window.getByRole('button', { name: 'Send Back' }))
+    expect(await screen.findByText('Bought in October')).toBeInTheDocument()
+    expect(now(order)).toMatchObject({
+      orderStatus: 'Attention Required',
+      fixes: [{ reason: 'deed', note: 'Bought in October', done: null }],
+    })
+  })
+
+  it('says so when it could not be sent back', async () => {
+    server.use(http.post('/api/orders/:number/send-back', () => new HttpResponse(null, { status: 500 })))
+    const [order] = withStatus('Under Review')
+    renderRoute(orderPath(order))
+    await userEvent.click((await footer()).getByRole('button', { name: 'Send Back' }))
+    const window = within(await dialog('Send Back to Dealer'))
+    await userEvent.click(window.getByRole('checkbox', { name: 'Add a copy of the deed' }))
+    await userEvent.click(window.getByRole('button', { name: 'Send Back' }))
+    expect(await window.findByText(/Couldn't send the order back/)).toBeInTheDocument()
+    expect(now(order).orderStatus).toBe('Under Review')
+  })
+
   it('can be canceled, and is locked after that', async () => {
     const [order] = withStatus('Under Review')
     renderRoute(orderPath(order, 'checklist'))
@@ -227,7 +256,7 @@ describe('an order, for the office', () => {
     await userEvent.click(within(await dialog('Cancel Order')).getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByText('This order was canceled')).toBeInTheDocument()
     expect(now(order).orderStatus).toBe('Canceled')
-    for (const name of ['Assign To', 'Cancel', 'Hold'])
+    for (const name of ['Assign To', 'Cancel', 'Hold', 'Send Back'])
       expect((await footer()).getByRole('button', { name })).toBeDisabled()
     expect(screen.getAllByRole('radio').every((r) => r.matches(':disabled'))).toBe(true)
   })
@@ -290,15 +319,48 @@ describe('the processing checklist, for the office', () => {
     expect(approved.getByRole('radio', { name: 'Yes' })).not.toBeChecked()
   })
 
-  it.each([
-    ['Yes', 'Attention Required'],
-    ['No', 'Rejected'],
-  ] as const)('not approved, and needs the rep: %s makes it %s', async (needsRep, status) => {
+  it('rejects an order that the rep has nothing to do for', async () => {
     await open(order)
     await answer('Is this order approved?', 'No')
-    await answer(/require attention from the Account Rep/, needsRep)
+    await answer(/require attention from the Account Rep/, 'No')
     await save()
-    await waitFor(() => expect(now(order).orderStatus).toBe(status))
+    await waitFor(() => expect(now(order).orderStatus).toBe('Rejected'))
+  })
+
+  it('asks what to fix when the rep has to do something, starting with the "No" answers', async () => {
+    await open(order)
+    await answer(/^Has the Utility Packet been signed/, 'No')
+    expect(screen.getByText(/^Dealer to-do: Get the utility packet signed/)).toBeInTheDocument()
+    await answer('Is this order approved?', 'No')
+    await answer(/require attention from the Account Rep/, 'Yes')
+    await save()
+    const window = within(await dialog('Send Back to Dealer'))
+    expect(window.getByRole('checkbox', { name: /^Get the utility packet signed/ })).toBeChecked()
+    expect(window.getAllByRole('checkbox', { checked: true })).toHaveLength(1)
+    expect(now(order).orderStatus).toBe('Under Review')
+    await userEvent.click(window.getByRole('button', { name: 'Send Back' }))
+    expect(await screen.findByText('Order sent back to the dealer.')).toBeInTheDocument()
+    expect(now(order)).toMatchObject({ orderStatus: 'Attention Required', documentStatus: 'Rejected' })
+    expect(now(order).fixes.map((f) => f.reason)).toEqual(['packet'])
+    // Nothing is left to save.
+    expect((await footer()).getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('sends it back from the footer, with what was just filled in', async () => {
+    await open(order)
+    await answer(/^Has the Agreement been signed/, 'No')
+    await userEvent.click((await footer()).getByRole('button', { name: 'Send Back' }))
+    const window = within(await dialog('Send Back to Dealer'))
+    await userEvent.click(window.getByRole('checkbox', { name: 'Something else' }))
+    await userEvent.click(window.getByRole('button', { name: 'Send Back 2 Items' }))
+    expect(window.getByText('Say what needs fixing')).toBeInTheDocument()
+    await userEvent.type(window.getByRole('textbox', { name: /^What needs fixing/ }), 'Call the HOA')
+    await userEvent.click(window.getByRole('button', { name: 'Send Back 2 Items' }))
+    const card = within(await screen.findByRole('region', { name: /^Sent Back to the Dealer/ }))
+    expect(card.getByText('Call the HOA')).toBeInTheDocument()
+    expect(card.getAllByText('Not Done')).toHaveLength(2)
+    expect(workOf(now(order)).review.answers).toMatchObject({ agreementSigned: 'No', needsRep: 'Yes' })
+    expect(lastEvent(order)).toBe('Order sent back to the dealer with 2 things to fix')
   })
 
   it('stays open until needed notes and follow-ups are there', async () => {

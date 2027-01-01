@@ -38,13 +38,10 @@ const submitColumns: Column<Order>[] = [
   officeColumns.agreement,
   officeColumns.utility,
 ]
-const readyColumn: Column<Order> = { ...officeColumns.ready, label: 'Order' }
 
 interface ToSubmitProps extends QueueTableProps<Order> {
   /** The names of the actions that send the documents, on lists that have them. */
   sending?: { agreement: string; utilityPacket: string }
-  /** Whether each order is ready to submit. Left out where none are. */
-  withReady?: boolean
 }
 
 /** Accepted proposals whose order hasn't been submitted. */
@@ -56,7 +53,6 @@ export function ToSubmit({
   proposalOffice,
   filterBy = [],
   sending,
-  withReady = true,
 }: ToSubmitProps) {
   const navigate = useNavigate()
   const picks = useSelectFilters(rows, filterBy)
@@ -66,7 +62,7 @@ export function ToSubmit({
       getRowId={byProposal}
       tableId={tableId}
       label={label}
-      columns={withReady ? [...submitColumns, readyColumn] : submitColumns}
+      columns={submitColumns}
       rows={picks.rows}
       allRows={rows}
       filters={filterBy.length > 0 && picks.filters}

@@ -9,7 +9,15 @@ import { withLeaveRouter } from '../../test/withRouter'
 import { OrderView } from './OrderView'
 
 const unchanged = () => Promise.reject(new Error('Not in Storybook'))
-const paperStubs = { addFiles: unchanged, linkFiles: unchanged, addOrderNote: unchanged, cancel: unchanged }
+const paperStubs = {
+  addFiles: unchanged,
+  linkFiles: unchanged,
+  addOrderNote: unchanged,
+  cancel: unchanged,
+  sendDocument: unchanged,
+  setFixed: unchanged,
+  submitOrder: unchanged,
+}
 
 /** The first sample order like this, and the proposal it came from. */
 function sample(test: (o: Order) => boolean) {
@@ -66,5 +74,5 @@ export const ProjectManagementEarly: Story = {
   args: { ...sample((o) => o.orderStatus === 'Under Review'), tab: 'project' },
 }
 export const Commission: Story = { args: { tab: 'commission' } }
-/** A card at the top leads to the proposal, where the order is fixed. */
+/** Sent back: what to fix is at the top, each with its button, and the order is submitted again from there. */
 export const RequiresAttention: Story = { args: sample((o) => o.orderStatus === 'Attention Required') }

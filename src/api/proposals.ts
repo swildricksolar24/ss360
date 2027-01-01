@@ -146,6 +146,8 @@ export function useProposalActions(proposalNumber: string) {
     /** Makes exactly these of the site's files part of the proposal. */
     linkFiles: (ids: string[]) => act('link-files', { ids }),
     addOrderNote: (note: string) => act('notes', { note }),
+    /** Checks off something the office sent the order back for, or opens it again. */
+    setFixed: (id: string, done: boolean) => act('fixed', { id, done }),
     submitOrder: () => act('submit'),
     /** The office's: the design team is done with it. */
     completeDesign: () => act('design-complete'),

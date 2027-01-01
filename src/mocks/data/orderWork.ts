@@ -1,4 +1,5 @@
-import type { Order, OrderAssignment, OrderEvent, OrderReview, OrderStop } from '../../api/types'
+import type { Order, OrderAssignment, OrderEvent, OrderFix, OrderReview, OrderStop } from '../../api/types'
+import { suggestedFixes } from '../../features/orders/fixReasons'
 import { noAnswers } from '../../features/orders/orderReview'
 import { processors } from './processors'
 import { today } from './today'
@@ -8,6 +9,8 @@ export interface OrderWork {
   /** Newest last. */
   assignments: OrderAssignment[]
   review: OrderReview
+  /** What it was last sent back to the dealer for. */
+  fixes: OrderFix[]
   /** Why it is on hold or canceled, while it is. */
   stop: OrderStop | null
   history: OrderEvent[]
@@ -96,7 +99,7 @@ function sampleReview(order: Basics): OrderReview {
 
 const statusEvents: Partial<Record<Order['orderStatus'], string>> = {
   Approved: 'Order approved',
-  'Attention Required': 'Order marked Attention Required',
+  'Attention Required': 'Order sent back to the dealer',
   Rejected: 'Order rejected',
   Hold: 'Order placed on hold',
   Canceled: 'Order canceled',
@@ -105,7 +108,7 @@ const statusEvents: Partial<Record<Order['orderStatus'], string>> = {
 /** The office's side of a sample order. Worked out from its number, so it is the same every time. */
 export function sampleWork(order: Basics): OrderWork {
   const { orderStatus, submittedOn } = order
-  if (!submittedOn) return { assignments: [], review: noAnswers, stop: null, history: [] }
+  if (!submittedOn) return { assignments: [], review: noAnswers, fixes: [], stop: null, history: [] }
   const digits = digitsOf(order)
   const [admin] = processors
   const after = (hours: number) =>
@@ -122,9 +125,20 @@ export function sampleWork(order: Basics): OrderWork {
     })
   const stopped = orderStatus === 'Hold' || orderStatus === 'Canceled'
   const change = statusEvents[orderStatus]
+  const review = sampleReview(order)
   return {
     assignments,
-    review: sampleReview(order),
+    review,
+    fixes:
+      orderStatus === 'Attention Required'
+        ? suggestedFixes(review, isFinanced(order)).map((fix) => ({
+            ...fix,
+            id: `${order.proposalNumber}-${fix.reason}`,
+            by: processor,
+            on: after(44),
+            done: null,
+          }))
+        : [],
     stop: stopped
       ? {
           by: processor,

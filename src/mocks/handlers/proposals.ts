@@ -4,6 +4,7 @@ import type {
   CustomerProposal,
   NewFiles,
   NewProposal,
+  OrderFix,
   PlanChoice,
   PlanShare,
   ProposalDocument,
@@ -20,6 +21,7 @@ import {
   isOpen,
   orderWithDealer,
 } from '../../features/proposals/savedProposal'
+import { readyToCheckAgain, reasonOf, type FixAction } from '../../features/orders/fixReasons'
 import { noAnswers, withoutDecision } from '../../features/orders/orderReview'
 import { orderDetail } from '../data/orderDetail'
 import { keepWork, workOf } from '../data/orderWork'
@@ -67,11 +69,26 @@ const answer = ({ fileLinks = {}, ...record }: ProposalRecord, status = 200) => 
       agreement: details.installationAgreement.signeeEmails[0] ?? email,
       utilityPacket: details.utilityPacket.signeeEmails[0] ?? email,
     },
+    fixes: findOrder(record.proposal.proposalNumber)?.fixes ?? [],
   }
   return HttpResponse.json(saved, { status })
 }
 
 const now = () => new Date().toISOString()
+
+/** Checks off what the office sent the order back for, or opens it again. */
+function setFixed({ proposal }: ProposalRecord, which: (fix: OrderFix) => boolean, done = true) {
+  const order = findOrder(proposal.proposalNumber)
+  if (order?.orderStatus !== 'Attention Required' || !order.fixes.some(which)) return false
+  const work = workOf(order)
+  keepWork(order.proposalNumber, {
+    ...work,
+    fixes: work.fixes.map((f) => (which(f) ? { ...f, done: done ? { by: author(), on: now() } : null } : f)),
+  })
+  return true
+}
+const asksFor = (action: FixAction) => (fix: OrderFix) => reasonOf(fix.reason)?.action === action
+
 const documentNames = { agreement: 'Installation agreement', utilityPacket: 'Utility packet' }
 const kindOf = (site: Site) => (site.type === 'Commercial' ? 'commercial' : 'residential')
 
@@ -358,17 +375,22 @@ export const proposalHandlers = [
       activity: `accepted, plan ${plan}`,
     }
   }),
-  action<{ document: ProposalDocument }>('documents', (record, { document }) => ({
-    record:
-      record.proposal.status === 'Accepted' && record.proposal[document] !== 'Signed'
-        ? { ...record, proposal: { ...record.proposal, [document]: 'Sent' } }
-        : undefined,
-    activity: `${documentNames[document].toLowerCase()} sent`,
-  })),
+  action<{ document: ProposalDocument }>('documents', (record, { document }) => {
+    // One that was signed by the wrong person goes out again.
+    const fixing = setFixed(record, asksFor(document))
+    return {
+      record:
+        record.proposal.status === 'Accepted' && (fixing || record.proposal[document] !== 'Signed')
+          ? { ...record, proposal: { ...record.proposal, [document]: 'Sent' } }
+          : undefined,
+      activity: `${documentNames[document].toLowerCase()} sent`,
+    }
+  }),
   action<{ files: NewFiles['files'] }>('files', (record, { files }) => {
     const { accountNumber, siteNumber, status } = record.proposal
     if (status === 'Canceled') return { activity: '' }
     const added = addFiles(accountNumber, { siteNumber, files })
+    if (files.some((f) => f.utility)) setFixed(record, asksFor('bill'))
     return {
       record: {
         ...record,
@@ -404,6 +426,10 @@ export const proposalHandlers = [
         : undefined,
     activity: 'order note added',
   })),
+  action<{ id: string; done: boolean }>('fixed', (record, { id, done }) => ({
+    record: setFixed(record, (f) => f.id === id, done) ? record : undefined,
+    activity: done ? 'order fix done' : 'order fix opened again',
+  })),
   action('submit', (record) => {
     if (!orderWithDealer(record.proposal)) return { activity: '' }
     const { proposalNumber, orderStatus } = record.proposal
@@ -412,7 +438,7 @@ export const proposalHandlers = [
     const work = workOf(findOrder(proposalNumber)!)
     keepWork(proposalNumber, {
       ...work,
-      review: again ? withoutDecision(work.review) : noAnswers,
+      review: again ? readyToCheckAgain(withoutDecision(work.review), work.fixes) : noAnswers,
       history: [
         ...work.history,
         { activity: again ? 'Order submitted again' : 'Order submitted', on: now(), by: author() },
@@ -422,11 +448,11 @@ export const proposalHandlers = [
       record: {
         ...record,
         submittedOn: now(),
-        // The window it's submitted from says what approval takes.
-        acknowledgement: { by: author(), on: now() },
+        // The window it's first submitted from says what approval takes.
+        acknowledgement: record.acknowledgement ?? { by: author(), on: now() },
         proposal: { ...record.proposal, orderStatus: again ? 'Under Review' : 'Pending Review' },
       },
-      activity: 'order submitted',
+      activity: again ? 'order submitted again' : 'order submitted',
     }
   }),
   action('design-complete', (record) => {

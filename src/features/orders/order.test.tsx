@@ -7,7 +7,8 @@ import { formatCurrency } from '../../lib/format'
 import { accountPath, orderPath, pendingOrderPath, proposalPath } from '../../lib/paths'
 import { accounts, orders, proposals, sales, today } from '../../mocks/data/dealer'
 import { orderDetail } from '../../mocks/data/orderDetail'
-import { findProposal } from '../../mocks/data/proposalStore'
+import { workOf } from '../../mocks/data/orderWork'
+import { findOrder, findProposal } from '../../mocks/data/proposalStore'
 import { server } from '../../mocks/node'
 import { accountLink } from '../../test/accountMenu'
 import { renderRoute } from '../../test/renderRoute'
@@ -94,7 +95,8 @@ describe('Order page', () => {
   it('says what the office wants changed', async () => {
     renderRoute(orderPath(flagged, 'checklist'))
     await heading(flagged)
-    expect(screen.getByText(/The last page of the bill is missing/)).toBeInTheDocument()
+    // At the top as something to fix, and beside the question it's about.
+    expect(screen.getAllByText(/The last page of the bill is missing/)).toHaveLength(2)
   })
 
   it('shows the four phases, and opens a task to its dates', async () => {
@@ -157,11 +159,61 @@ describe('Order page', () => {
     expect(await screen.findByRole('heading', { name: 'No commission yet' })).toBeInTheDocument()
   })
 
-  it('points to the proposal when the order needs changes', async () => {
+  it('says what to fix when it was sent back, and goes in again from here', async () => {
     renderRoute(orderPath(flagged))
     await heading(flagged)
-    const step = within(screen.getByRole('region', { name: 'Next step' }))
-    expect(step.getByRole('link', { name: 'Fix Order' })).toHaveAttribute('href', proposalPath(flagged))
+    const card = () => within(screen.getByRole('region', { name: /^Fix and Submit Again/ }))
+    const [bill, packet] = flagged.fixes
+    expect(flagged.fixes.map((f) => f.reason)).toEqual(['billAddress', 'packet'])
+    expect(card().getByText(bill.note)).toBeInTheDocument()
+    expect(card().getByText('0 of 2 done')).toBeInTheDocument()
+
+    // Its own button does it and checks it off.
+    await userEvent.click(card().getByRole('button', { name: /^Send Utility Packet/ }))
+    const send = within(await screen.findByRole('dialog', { name: 'Send the Utility Packet?' }))
+    await userEvent.click(send.getByRole('button', { name: 'Send' }))
+    expect(await card().findByText('1 of 2 done')).toBeInTheDocument()
+    expect(card().getByRole('checkbox', { name: /^Done: Get the utility packet/ })).toBeChecked()
+
+    await userEvent.click(card().getByRole('button', { name: /^Add Utility Bill/ }))
+    const add = await screen.findByRole('dialog', { name: 'Add Utility Bill' })
+    await userEvent.upload(
+      add.querySelector<HTMLInputElement>('input[type=file]')!,
+      new File(['x'], 'whole-bill.pdf', { type: 'application/pdf' }),
+    )
+    await userEvent.click(within(add).getByRole('button', { name: 'Add File' }))
+    expect(await card().findByText('2 of 2 done')).toBeInTheDocument()
+
+    // It can be opened again, and that doesn't keep the order from going in.
+    await userEvent.click(card().getByRole('checkbox', { name: /^Done: Get the utility packet/ }))
+    expect(await card().findByText('1 of 2 done')).toBeInTheDocument()
+    await userEvent.click(card().getByRole('button', { name: 'Submit Again' }))
+    const again = within(await screen.findByRole('dialog', { name: 'Submit the order again?' }))
+    expect(again.getByText(/Get the utility packet signed/)).toBeInTheDocument()
+    expect(again.queryByText(/matches the site address/)).not.toBeInTheDocument()
+    await userEvent.click(again.getByRole('button', { name: 'Submit Again' }))
+    expect(await screen.findByText('Order submitted.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /^Fix and Submit Again/ })).not.toBeInTheDocument()
+
+    const order = findOrder(flagged.proposalNumber)!
+    expect(order.orderStatus).toBe('Under Review')
+    expect(order.fixes.map((f) => f.done !== null)).toEqual([true, false])
+    expect(packet.done).toBeNull()
+    // The office checks the new bill again.
+    const { answers } = workOf(order).review
+    expect(answers).toMatchObject({ packetSigned: 'No', agreementSigned: 'Yes' })
+    expect(answers).not.toHaveProperty('billAddress')
+    expect(answers).not.toHaveProperty('orderApproved')
+  }, 20_000)
+
+  it('stays as it was, and says so, when checking something off fails', async () => {
+    server.use(http.post('/api/proposals/:number/fixed', () => new HttpResponse(null, { status: 500 })))
+    renderRoute(orderPath(flagged))
+    await heading(flagged)
+    const [box] = screen.getAllByRole('checkbox', { name: /^Done:/ })
+    await userEvent.click(box)
+    expect(await screen.findByText(/Couldn't save that/)).toBeInTheDocument()
+    expect(box).not.toBeChecked()
   })
 
   it('goes to the proposal when no plan is accepted, so there is no order', async () => {

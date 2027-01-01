@@ -85,7 +85,7 @@ function Order({ accountNumber, proposalNumber, tab }: OrderProps) {
           return processesOrders(role) ? (
             <OfficeLoaded saved={saved} tab={tab} />
           ) : (
-            <Loaded saved={saved} tab={tab} />
+            <Loaded saved={saved} tab={tab} onSubmitted={() => setSubmitted(true)} />
           )
         }}
       </QueryState>
@@ -144,7 +144,13 @@ function Pending({ saved, onSubmitted }: { saved: SavedProposal; onSubmitted: ()
   )
 }
 
-function Loaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
+interface LoadedProps {
+  saved: SavedProposal
+  tab: OrderTab
+  onSubmitted: () => void
+}
+
+function Loaded({ saved, tab, onSubmitted }: LoadedProps) {
   const navigate = useNavigate()
   const { accountNumber, proposalNumber } = saved.proposal
   const order = useOrder(proposalNumber)
@@ -161,6 +167,7 @@ function Loaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
           onRefresh={() => order.refetch({ throwOnError: true })}
           customer={customer}
           actions={actions}
+          onSubmitted={onSubmitted}
         />
       )}
     </QueryState>
@@ -191,7 +198,7 @@ function OfficeLoaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
   const navigate = useNavigate()
   const order = useOrder(proposalNumber)
   const actions = useProposalActions(proposalNumber)
-  const { saveReview } = useOfficeActions()
+  const { saveReview, sendBack } = useOfficeActions()
   const { office, windows } = useOrderOffice()
   const { data: account } = useAccount(accountNumber)
   const site = account?.sites.find((s) => s.siteNumber === siteNumber)
@@ -207,6 +214,7 @@ function OfficeLoaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
             onRefresh={() => order.refetch({ throwOnError: true })}
             office={office}
             onSaveReview={(review) => saveReview(proposalNumber, review)}
+            onSendBack={(review, fixes) => sendBack(proposalNumber, review, fixes)}
             customer={account?.account.name ?? ''}
             actions={actions}
             proposal={

@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import type {
   CommissionPayment,
   DrmDashboard,
+  NewOrderFix,
   NewOrderStop,
   OfficeDashboard,
   Order,
@@ -18,6 +19,7 @@ import {
   isHeld,
   statusAfter,
 } from '../../features/orders/officeRules'
+import { canSendBack, sentBack } from '../../features/orders/fixReasons'
 import { missingNotes, openFollowUps } from '../../features/orders/orderReview'
 import { dealershipOf, isMine } from '../data/dealerships'
 import { isKept } from '../data/deletedSites'
@@ -79,7 +81,6 @@ const stop = ({ reason }: NewOrderStop) => ({ by: author(), on: now(), reason: r
 
 const statusEvents: Partial<Record<Order['orderStatus'], string>> = {
   Approved: 'Order approved',
-  'Attention Required': 'Order marked Attention Required',
   Rejected: 'Order rejected',
 }
 
@@ -178,10 +179,35 @@ export const orderHandlers = [
     const financed = isFinanced(order)
     if (missingNotes(review, financed).length || openFollowUps(review, financed).length) return answer(409)
     const status = statusAfter(order.orderStatus, review, workOf(order).assignments.length > 0)
+    // The dealer has to know what to fix, so that goes through send-back.
+    if (status === 'Attention Required' && order.orderStatus !== status) return answer(409)
     keep(order, {
       work: { review },
       status,
       activity: (status !== order.orderStatus && statusEvents[status]) || 'Processing checklist saved',
+    })
+    return answer(204)
+  }),
+  http.post('/api/orders/:proposalNumber/send-back', async ({ params, request }) => {
+    if (!forOffice()) return answer(403)
+    const order = findOrder(params.proposalNumber)
+    if (!order) return answer(404)
+    const sent = (await request.json()) as { review: OrderReview; fixes: NewOrderFix[] }
+    const review = sentBack(sent.review)
+    const financed = isFinanced(order)
+    const unfinished = missingNotes(review, financed).length || openFollowUps(review, financed).length
+    if (!canReview(order.orderStatus) || unfinished || !canSendBack(sent.fixes)) return answer(409)
+    const again = order.orderStatus === 'Attention Required'
+    const fixes = sent.fixes.map(({ reason, note: typed }) => {
+      const note = typed.trim()
+      // One that was asked for before and is still waiting stays as it was.
+      const before = order.fixes.find((f) => f.reason === reason && f.note === note && (again || !f.done))
+      return before ?? { id: crypto.randomUUID(), reason, note, by: author(), on: now(), done: null }
+    })
+    keep(order, {
+      work: { review, fixes },
+      status: 'Attention Required',
+      activity: `Order sent back to the dealer with ${fixes.length === 1 ? '1 thing' : `${fixes.length} things`} to fix`,
     })
     return answer(204)
   }),

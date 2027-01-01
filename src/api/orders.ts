@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiPost } from './client'
 import type {
   DrmDashboard,
+  NewOrderFix,
   NewOrderStop,
   OfficeDashboard,
   Order,
@@ -80,5 +81,8 @@ export function useOfficeActions() {
     hold: (proposalNumbers: string[], stop: NewOrderStop) => act('hold', { proposalNumbers, ...stop }),
     unhold: (proposalNumbers: string[]) => act('unhold', { proposalNumbers }),
     saveReview: (proposalNumber: string, review: OrderReview) => act(`${proposalNumber}/checklist`, review),
+    /** Back to the dealer, with what they have to fix. Saves the checklist too. */
+    sendBack: (proposalNumber: string, review: OrderReview, fixes: NewOrderFix[]) =>
+      act(`${proposalNumber}/send-back`, { review, fixes }),
   }
 }

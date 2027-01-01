@@ -14,7 +14,7 @@ import {
 } from '../../components/data'
 import { formatCurrency, formatDate } from '../../lib/format'
 import { radius } from '../../theme'
-import { proposalPath } from '../../lib/paths'
+import { orderPath, proposalPath } from '../../lib/paths'
 
 interface Queue {
   id: DashboardFilter
@@ -47,7 +47,7 @@ const queues: Queue[] = [
   {
     id: 'readyToSubmit',
     label: 'Orders ready to submit',
-    hint: 'Accepted proposals with everything in place to submit.',
+    hint: 'Accepted proposals whose order has not been submitted. The documents can be sent before or after.',
     urgent: false,
     chip: { label: 'Ready to submit', tone: 'success' },
     empty: 'No orders are ready to submit.',
@@ -87,9 +87,11 @@ function needsFrom(rows: DashboardRow[]): Need[] {
       id: `a-${r.proposalNumber}`,
       kind: 'Requires attention',
       title: `Fix the order for ${r.accountName}`,
-      text: `Order ${r.proposalNumber} has an issue with Documents or Engineering. Fix it so the order can be approved.`,
-      action: 'Fix order',
-      to: proposalPath(r),
+      text: r.toFix.length
+        ? `${r.toFix.join('. ')}.`
+        : `Everything on order ${r.proposalNumber} is fixed. Submit it again so it can be approved.`,
+      action: 'Fix Order',
+      to: orderPath(r),
       primary: true,
     }))
   const documents = rows
@@ -231,7 +233,8 @@ export function DashboardView({ data, firstName, actions }: DashboardViewProps) 
           detail: `${r.accountRep} · Agreement ${lower(r.agreement)}, utility packet ${lower(r.utilityPacket)}`,
           meta: r.acceptedOn ? `Accepted ${formatDate(r.acceptedOn)}` : 'Not accepted yet',
           status: <StatusChip label={queue.chip.label} tone={queue.chip.tone} />,
-          to: proposalPath(r),
+          // What to fix is on the order.
+          to: queue.id === 'requiresAttention' ? orderPath(r) : proposalPath(r),
         }))
     : []
 

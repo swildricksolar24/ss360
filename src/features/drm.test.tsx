@@ -107,7 +107,8 @@ describe('the DRM dashboard', () => {
     renderRoute('/dashboard')
     const cards: [RegExp, string, number][] = [
       [/Documents not sent/, 'Documents not sent', pending.filter((o) => !documentsSent(o)).length],
-      [/Orders ready to submit/, 'Orders ready to submit', pending.filter(documentsSent).length],
+      // Every accepted one: the documents can follow.
+      [/Orders ready to submit/, 'Orders ready to submit', pending.length],
       [
         /requires attention/,
         'Order submitted requires attention',
@@ -151,7 +152,7 @@ describe('the DRM dashboard', () => {
   })
 
   it('has a row menu on the orders to submit', async () => {
-    const [ready] = pending.filter(documentsSent)
+    const ready = pending.find((o) => !documentsSent(o))!
     renderRoute('/dashboard')
     await press(/Orders ready to submit/)
     const menu = await menuOf(ready.proposalNumber)

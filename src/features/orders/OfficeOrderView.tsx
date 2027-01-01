@@ -3,20 +3,23 @@ import Button from '@mui/material/Button'
 import Snackbar from '@mui/material/Snackbar'
 import { useCallback, useId, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import type { OrderDetail, OrderReview, OrderStatus, SavedProposal } from '../../api/types'
+import type { NewOrderFix, OrderDetail, OrderReview, OrderStatus, SavedProposal } from '../../api/types'
 import { ActionsMenu, PageTabs, useNotYetBuilt } from '../../components/data'
 import { formatDate, formatDateTime } from '../../lib/format'
 import { accountPath, type OrderTab } from '../../lib/paths'
 import { AccountSection } from '../accounts/AccountSection'
 import { RecordFooter } from '../accounts/RecordFooter'
 import { FactGrid } from './FactGrid'
+import { FixList } from './FixList'
 import { canAssign, canCancel, canHold, canReview } from './officeRules'
-import { OrderChecklistForm, type ReviewFormState } from './OrderChecklistForm'
+import { OrderChecklistForm, sendBackValue, type ReviewFormState } from './OrderChecklistForm'
 import { OrderCommissionTab } from './OrderCommissionTab'
 import { OrderOverview, type OrderPaperActions } from './OrderOverview'
+import { fixCount, sentBack } from './fixReasons'
 import { OrderProject } from './OrderProject'
 import { decision } from './orderReview'
 import { orderTabsFor } from './orderTabs'
+import { SendBackDialog } from './SendBackDialog'
 import type { OrderOffice } from './useOrderOffice'
 
 export interface OfficeOrderViewProps {
@@ -29,14 +32,20 @@ export interface OfficeOrderViewProps {
   proposal: ReactNode
   office: OrderOffice
   onSaveReview: (review: OrderReview) => Promise<unknown>
+  onSendBack: (review: OrderReview, fixes: NewOrderFix[]) => Promise<unknown>
   customer: string
   actions: OrderPaperActions
 }
 
 const savedMessages: Partial<Record<OrderStatus, string>> = {
   Approved: 'Order approved.',
-  'Attention Required': 'Order sent back to the Account Rep.',
   Rejected: 'Order rejected.',
+}
+
+/** Over what the order was sent back for, while that matters: with the dealer, then in again. */
+const fixTitles: Partial<Record<OrderStatus, string>> = {
+  'Attention Required': 'Sent Back to the Dealer',
+  'Under Review': 'Back from the Dealer',
 }
 
 /** A submitted order as the office works on it: live's five tabs, and who has it in the footer. */
@@ -49,6 +58,7 @@ export function OfficeOrderView({
   proposal,
   office,
   onSaveReview,
+  onSendBack,
   customer,
   actions,
 }: OfficeOrderViewProps) {
@@ -62,6 +72,12 @@ export function OfficeOrderView({
   const { show, notice } = useNotYetBuilt()
   const navigate = useNavigate()
   const held = orderStatus === 'Hold'
+  const [sending, setSending] = useState(false)
+  const sendBack = async (changed: OrderReview, fixes: NewOrderFix[]) => {
+    await onSendBack(changed, fixes)
+    setDone('Order sent back to the dealer.')
+  }
+  const fixTitle = order.fixes.length ? fixTitles[orderStatus] : undefined
 
   return (
     <Box
@@ -86,6 +102,11 @@ export function OfficeOrderView({
           />
         </AccountSection>
       )}
+      {fixTitle && (
+        <AccountSection title={fixTitle} aside={fixCount(order.fixes)}>
+          <FixList fixes={order.fixes} />
+        </AccountSection>
+      )}
       <PageTabs label="Order" tabs={orderTabsFor('Order Processor Admin')} value={tab} onChange={onTab} />
       {tab === 'overview' && (
         <OrderOverview detail={detail} saved={saved} customer={customer} actions={actions} />
@@ -93,11 +114,13 @@ export function OfficeOrderView({
       {tab === 'proposal' && proposal}
       {tab === 'checklist' && (
         <OrderChecklistForm
+          order={order}
           id={formId}
           saved={review}
           financed={financed}
           locked={!canReview(orderStatus)}
           onState={onState}
+          onSendBack={sendBack}
           onSave={async (changed) => {
             await onSaveReview(changed)
             const status = decision(changed)
@@ -142,6 +165,16 @@ export function OfficeOrderView({
             Hold
           </Button>
         )}
+        {/* On the checklist it sends what is filled in there too. */}
+        <Button
+          variant="outlined"
+          disabled={!canReview(orderStatus) || form.saving}
+          {...(tab === 'checklist'
+            ? { type: 'submit', form: formId, value: sendBackValue }
+            : { onClick: () => setSending(true) })}
+        >
+          Send Back
+        </Button>
         {tab === 'proposal' && (
           <ActionsMenu
             label="More"
@@ -176,6 +209,15 @@ export function OfficeOrderView({
         )}
       </RecordFooter>
 
+      {sending && (
+        <SendBackDialog
+          order={order}
+          review={review}
+          financed={financed}
+          onSend={(fixes) => sendBack(sentBack(review), fixes)}
+          onClose={() => setSending(false)}
+        />
+      )}
       <Snackbar
         open={done !== null}
         autoHideDuration={4000}

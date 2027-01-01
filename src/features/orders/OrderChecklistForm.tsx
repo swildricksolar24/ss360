@@ -11,7 +11,7 @@ import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import type { OrderReview } from '../../api/types'
+import type { NewOrderFix, Order, OrderReview } from '../../api/types'
 import { ConfirmDialog } from '../../components/data'
 import {
   goToFirstError,
@@ -22,10 +22,12 @@ import {
 } from '../../components/form'
 import { layout, textStyle } from '../../theme'
 import { AccountSection } from '../accounts/AccountSection'
+import { reasonFor, sentBack } from './fixReasons'
 import {
   answeredIn,
   approvalWarning,
   asked,
+  decision,
   missingNotes,
   openFollowUps,
   picked,
@@ -37,6 +39,7 @@ import {
   type ReviewQuestion,
   type ReviewResult,
 } from './orderReview'
+import { SendBackDialog } from './SendBackDialog'
 
 /** The live portal's limit. */
 const maxNotes = 300
@@ -46,7 +49,11 @@ export interface ReviewFormState {
   saving: boolean
 }
 
+/** A submit button with this value, e.g. in the page's footer, sends the order back to the dealer. */
+export const sendBackValue = 'sendBack'
+
 export interface OrderChecklistFormProps {
+  order: Order
   /** The form's id, for the Save button in the page's footer. */
   id: string
   saved: OrderReview
@@ -54,34 +61,53 @@ export interface OrderChecklistFormProps {
   /** The order is approved, canceled or on hold, so the answers can only be read. */
   locked: boolean
   onSave: (review: OrderReview) => Promise<unknown>
+  /** Saves it too, and gives the dealer what to fix. */
+  onSendBack: (review: OrderReview, fixes: NewOrderFix[]) => Promise<unknown>
   /** Tells the footer whether there is something to save, and when it's being saved. */
   onState: (state: ReviewFormState) => void
 }
 
 /**
  * What the office checks on a submitted order. Answers can lead to more questions, and some need a note.
- * The last part decides where the order goes. Can be saved half done; leaving with edits asks first.
+ * The last part decides where the order goes. Sending it back to the dealer asks what they have to fix first.
+ * Can be saved half done; leaving with edits asks first.
  */
 export function OrderChecklistForm({
+  order,
   id,
   saved,
   financed,
   locked,
   onSave,
+  onSendBack,
   onState,
 }: OrderChecklistFormProps) {
   const [review, setReview] = useState(saved)
   const [tried, setTried] = useState(false)
   const [warning, setWarning] = useState<string>()
+  /** The review to send back, while asking what the dealer has to fix. */
+  const [sending, setSending] = useState<OrderReview>()
   const { state, send, reset } = useFormSending()
   const root = useRef<HTMLFormElement>(null)
   const dirty = !sameReview(review, saved)
   const saving = state === 'sending'
   useEffect(() => onState({ dirty, saving }), [onState, dirty, saving])
 
-  const unfinished = new Set([...missingNotes(review, financed), ...openFollowUps(review, financed)])
+  const unfinishedIn = (checked: OrderReview) =>
+    new Set([...missingNotes(checked, financed), ...openFollowUps(checked, financed)])
+  const unfinished = unfinishedIn(review)
+
+  /** Not saved yet: that happens once what to fix is picked. */
+  function askWhatToFix() {
+    const next = sentBack(review)
+    if (unfinishedIn(next).size) setTried(true)
+    else setSending(next)
+    return false
+  }
 
   const save = async () => {
+    if (decision(review) === 'Attention Required' && order.orderStatus !== 'Attention Required')
+      return askWhatToFix()
     if (unfinished.size) {
       setTried(true)
       return false
@@ -127,7 +153,11 @@ export function OrderChecklistForm({
         aria-label="Processing Checklist"
         onSubmit={(event) => {
           event.preventDefault()
-          if (dirty) void save().then((done) => !done && goToFirstError(root.current))
+          const { submitter } = event.nativeEvent as SubmitEvent
+          if ((submitter as HTMLButtonElement | null)?.value === sendBackValue) {
+            askWhatToFix()
+            goToFirstError(root.current)
+          } else if (dirty) void save().then((done) => !done && goToFirstError(root.current))
         }}
         sx={{ containerType: 'inline-size' }}
       >
@@ -171,6 +201,19 @@ export function OrderChecklistForm({
         >
           <Typography>{warning}</Typography>
         </ConfirmDialog>
+      )}
+      {sending && (
+        <SendBackDialog
+          order={order}
+          review={sending}
+          financed={financed}
+          onSend={async (fixes) => {
+            await onSendBack(sending, fixes)
+            setReview(sending)
+            setTried(false)
+          }}
+          onClose={() => setSending(undefined)}
+        />
       )}
       {unsaved.dialog}
     </>
@@ -289,6 +332,7 @@ function Question({ question, value, result, followUp, locked, error, onAnswer }
       </Box>
     )
   const Icon = result && results[result].icon
+  const toFix = value === 'No' ? reasonFor(id) : undefined
   return (
     <FormControl component="fieldset" disabled={locked} error={error} sx={{ minWidth: 0, ...indent }}>
       <FormLabel
@@ -344,6 +388,11 @@ function Question({ question, value, result, followUp, locked, error, onAnswer }
           </Button>
         )}
       </Box>
+      {toFix && (
+        <Typography variant="body2" color="textSecondary">
+          Dealer to-do: {toFix.label}
+        </Typography>
+      )}
       {error && (
         <Typography variant="body2" color="error">
           Please answer this too

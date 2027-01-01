@@ -12,7 +12,7 @@ import { textStyle } from '../../theme'
 import { OrderAcknowledgement } from './OrderAcknowledgement'
 import { OrderNotes } from './OrderNotes'
 import { ProposalSection } from './ProposalSection'
-import { documentNames, orderWithDealer } from './savedProposal'
+import { documentNames, isSentBack, orderWithDealer } from './savedProposal'
 import { StillNeeded } from './StillNeeded'
 
 const documents: ProposalDocument[] = ['agreement', 'utilityPacket']
@@ -107,7 +107,8 @@ export function OrderSteps({
   onSubmit,
 }: OrderStepsProps) {
   const { proposal, files } = saved
-  const withDealer = !readOnly && orderWithDealer(proposal)
+  // One that was sent back has its own steps (orders/OrderFixes).
+  const withDealer = !readOnly && orderWithDealer(proposal) && !isSentBack(proposal)
   const hasBill = files.some((f) => f.type === 'Utility')
   /** Numbered while there are steps to take. */
   const step = (number: number) => (withDealer ? number : undefined)

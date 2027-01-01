@@ -335,9 +335,9 @@ describe('Saved proposal', () => {
 
   it('lets an order that needs changes be submitted again', async () => {
     await open(flagged)
-    expect(steps().getByText('Attention Required')).toBeInTheDocument()
-    await userEvent.click(footer().getByRole('button', { name: 'Submit Order' }))
-    await submitOrder()
+    expect(screen.getByRole('region', { name: /^Fix and Submit Again/ })).toBeInTheDocument()
+    await userEvent.click(footer().getByRole('button', { name: 'Submit Again' }))
+    await confirm('Submit the order again?', 'Submit Again')
     expect((await savedNow(flagged)).proposal.orderStatus).toBe('Under Review')
   })
 

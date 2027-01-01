@@ -7,7 +7,7 @@ import type { OfficeDashboard, Order } from '../../api/types'
 import { ActionsMenu, DataTable, TableLink, useSelectFilters, type Column } from '../../components/data'
 import { orderPath } from '../../lib/paths'
 import { layout } from '../../theme'
-import { documentsSent, officeColumns, orderMenu, unassigned } from '../orders/orderColumns'
+import { officeColumns, orderMenu, unassigned } from '../orders/orderColumns'
 import type { OrderOffice } from '../orders/useOrderOffice'
 import type { ProposalOffice } from '../proposals/useProposalOffice'
 import { QueueBoard, type Queue } from './QueueBoard'
@@ -42,7 +42,8 @@ const queues: { id: QueueId; label: string; description: string; status?: Order[
   {
     id: 'pendingSubmission',
     label: 'Orders Pending Submission',
-    description: 'All required documents have been sent but the Order has not been submitted for processing.',
+    description:
+      'Accepted proposals whose order has not been submitted for processing. The documents can be sent before or after.',
   },
   {
     id: 'manualAccept',
@@ -85,9 +86,7 @@ export function OrderDashboardView({ data, office, proposalOffice }: OrderDashbo
           />
         ),
       }
-    const rows = orders.filter((o) =>
-      status ? o.orderStatus === status : o.orderStatus === 'Pending Submission' && documentsSent(o),
-    )
+    const rows = orders.filter((o) => o.orderStatus === (status ?? 'Pending Submission'))
     return {
       ...queue,
       value: rows.length,
@@ -142,11 +141,13 @@ const reviewColumns: Column<Order>[] = [
     sortValue: (o) => o.name,
   },
   officeColumns.rep,
-  { ...officeColumns.submitted, label: 'Submitted On' },
+  // Wide enough for the date and time on one line beside the fixes.
+  { ...officeColumns.submitted, label: 'Submitted On', width: 172 },
   { ...officeColumns.processor, label: 'Processor Name' },
   officeColumns.documents,
   officeColumns.engineering,
 ]
+const withFixes = [...reviewColumns, officeColumns.fixes]
 
 function ToReview({ label, rows, office }: { label: string; rows: Order[]; office: OrderOffice }) {
   const navigate = useNavigate()
@@ -162,7 +163,8 @@ function ToReview({ label, rows, office }: { label: string; rows: Order[]; offic
       getRowId={byProposal}
       tableId="office-dashboard-review"
       label={label}
-      columns={reviewColumns}
+      // Only once some were sent back: how far the dealer is, or what came back fixed.
+      columns={rows.some((o) => o.fixes.length) ? withFixes : reviewColumns}
       rows={picks.rows}
       allRows={rows}
       initialSort={{ columnId: 'submitted', direction: 'desc' }}

@@ -362,7 +362,7 @@ function makeSite(account: Account, added: NewSite): Site {
 /** Endpoints for the Dealer view (see src/api/<section>.ts). Changes last until the page reloads. */
 export const dealerHandlers = [
   http.get('/api/dashboard', () =>
-    HttpResponse.json(dashboardFor(mine(every.commissions), currentProposals())),
+    HttpResponse.json(dashboardFor(mine(every.commissions), currentProposals(), currentOrders())),
   ),
   http.get('/api/accounts', () => HttpResponse.json(allAccounts().map(current))),
   http.post('/api/accounts', async ({ request }) => {

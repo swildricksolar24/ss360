@@ -348,6 +348,25 @@ export interface Order {
   dealer: string
   /** Who in the office has the order. Null when nobody does. */
   processor: string | null
+  /** What the office last sent it back for. Empty when it never was. */
+  fixes: OrderFix[]
+}
+
+/** One thing the dealer has to fix before an order can be approved. */
+export interface NewOrderFix {
+  /** Its id in features/orders/fixReasons.ts. */
+  reason: string
+  /** What else the office has to say about it. Empty when the reason says it all. */
+  note: string
+}
+
+export interface OrderFix extends NewOrderFix {
+  id: string
+  /** Who in the office asked for it, and when. */
+  by: string
+  on: string
+  /** Who on the dealer's side took care of it. Null until then. */
+  done: { by: string; on: string } | null
 }
 
 /** Someone in the office an order can be assigned to. */
@@ -502,6 +521,8 @@ export interface DashboardRow {
   acceptedOn: string | null
   agreement: DocumentStatus
   utilityPacket: DocumentStatus
+  /** What is still to fix on an order that was sent back, in words. */
+  toFix: string[]
   /** Which stat cards this row is counted in. */
   filters: DashboardFilter[]
 }
@@ -1177,6 +1198,8 @@ export interface SavedProposal {
   siteFiles: AccountFile[]
   /** When the order was last submitted. */
   submittedOn: string | null
+  /** What the office sent the order back for (see Order). */
+  fixes: OrderFix[]
 }
 
 /** A saved settings form, and the portal's standard values for "Reset to Default". */

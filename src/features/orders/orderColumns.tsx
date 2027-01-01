@@ -3,6 +3,7 @@ import { StatusChip, type Column, type FilterField, type MenuAction } from '../.
 import { formatDate, formatDateTime } from '../../lib/format'
 import { DocumentChip } from './DocumentChip'
 import { canAssign, canCancel, canHold } from './officeRules'
+import { fixCount, openFixes } from './fixReasons'
 import type { OrderOffice } from './useOrderOffice'
 
 /** Live's filters on submitted orders. */
@@ -91,17 +92,21 @@ export const officeColumns = {
     id: 'status',
     label: 'Order Status',
     width: 118,
-    render: (o) => <StatusChip label={readiness(o)} />,
-    sortValue: readiness,
+    // Accepted is all it takes: documents, files and notes can follow.
+    render: () => <StatusChip label="Ready" />,
+  },
+  fixes: {
+    id: 'fixes',
+    label: 'Dealer Fixes',
+    width: 106,
+    render: (o) => (o.fixes.length ? fixCount(o.fixes) : '--'),
+    sortValue: (o) => (o.fixes.length ? openFixes(o.fixes).length : null),
   },
 } satisfies Record<string, Column<Order>>
 
-/** Both documents have gone out, so nothing but the checklist keeps the order from going in. */
+/** Both documents have gone out. Approval needs them signed, submitting doesn't. */
 export const documentsSent = (o: Pick<Order, 'agreement' | 'utilityPacket'>) =>
   o.agreement !== 'Not Sent' && o.utilityPacket !== 'Not Sent'
-function readiness(o: Order) {
-  return documentsSent(o) ? 'Ready' : 'Pending'
-}
 
 /** The three dots at the end of a submitted order's row. */
 export const orderMenu = {

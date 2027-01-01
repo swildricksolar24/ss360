@@ -10,6 +10,9 @@ export const isOpen = ({ status }: Proposal) => status !== 'Accepted' && status 
 export const orderWithDealer = ({ orderStatus }: Proposal) =>
   orderStatus === 'Pending Submission' || orderStatus === 'Attention Required'
 
+/** The office wants something fixed first (see orders/OrderFixes). */
+export const isSentBack = ({ orderStatus }: Proposal) => orderStatus === 'Attention Required'
+
 /** Solar needs panels. The other types can be a battery or another item alone. */
 export const canGeneratePlans = ({
   proposal,

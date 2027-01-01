@@ -73,7 +73,7 @@ export function accountStages(detail: AccountDetail): Stage[] {
           : { label: 'Documents', sub: 'Out for signature', state: 'now' },
     order?.submittedOn
       ? { label: 'Submitted', sub: formatDate(order.submittedOn), state: 'done' }
-      : signed
+      : accepted
         ? { label: 'Submitted', sub: 'Ready to submit', state: 'need' }
         : { label: 'Submitted', sub: 'Not yet', state: 'todo' },
     status === 'Attention Required'
@@ -116,7 +116,7 @@ export function nextStep(detail: AccountDetail): NextStep {
       tone: 'need',
       kind: 'Needs you',
       title: 'The order needs changes',
-      text: `Order ${order.proposalNumber}: documents ${order.documentStatus?.toLowerCase()}, engineering ${order.engineeringStatus?.toLowerCase()}. Fix what was flagged so the order can be approved.`,
+      text: `Fix what was flagged on order ${order.proposalNumber}, then submit it again.`,
       action: { label: 'See the order', proposal: p },
     }
   if (order?.orderStatus === 'Approved')
@@ -135,33 +135,14 @@ export function nextStep(detail: AccountDetail): NextStep {
       title: 'Nothing for you right now',
       text: `The office is reviewing order ${order.proposalNumber}. You will hear back here.`,
     }
-  if (p.status === 'Accepted') {
-    const missing = missingDocs(p)
-    if (missing.length)
-      return {
-        tone: 'need',
-        kind: 'Needs you',
-        title: 'Send the documents',
-        text: `Proposal ${p.proposalNumber} was accepted ${formatDate(p.acceptedOn)}. The ${missing.join(' and ')} ${
-          missing.length > 1 ? 'have' : 'has'
-        } not gone out.`,
-        action: { label: 'See the proposal', proposal: p },
-      }
-    if (p.agreement === 'Signed' && p.utilityPacket === 'Signed')
-      return {
-        tone: 'need',
-        kind: 'Ready',
-        title: 'Submit the order',
-        text: `Both documents for proposal ${p.proposalNumber} are signed.`,
-        action: { label: 'See the order', proposal: p },
-      }
+  if (p.status === 'Accepted')
     return {
-      tone: 'wait',
-      kind: 'With the customer',
-      title: 'Waiting on signatures',
-      text: `The documents for proposal ${p.proposalNumber} are out for signature.`,
+      tone: 'need',
+      kind: 'Ready',
+      title: 'Submit the order',
+      text: `Proposal ${p.proposalNumber} was accepted ${formatDate(p.acceptedOn)}. Documents, files and notes can follow.`,
+      action: { label: 'See the order', proposal: p },
     }
-  }
   if (p.status === 'Sent')
     return {
       tone: 'wait',

@@ -33,7 +33,10 @@ interface PlanPick {
 }
 
 /** What the fake API keeps about a proposal. Who signs its documents comes from the site. */
-export type ProposalRecord = Omit<SavedProposal, 'signers' | 'acceptedForSite' | 'files' | 'siteFiles'> & {
+export type ProposalRecord = Omit<
+  SavedProposal,
+  'signers' | 'acceptedForSite' | 'files' | 'siteFiles' | 'fixes'
+> & {
   /** Which of the site's files are part of it, by id. One that isn't here is, if it's a utility bill. */
   fileLinks?: Record<string, boolean>
   /** How the plans were set up when a new price cleared them, for the next ones. */

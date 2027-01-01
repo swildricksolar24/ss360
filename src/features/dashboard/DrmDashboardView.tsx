@@ -22,7 +22,6 @@ export interface DrmDashboardViewProps {
 export function DrmDashboardView({ data, search, office, proposalOffice }: DrmDashboardViewProps) {
   const pending = data.orders.filter((o) => o.orderStatus === 'Pending Submission')
   const notSent = pending.filter((o) => !documentsSent(o))
-  const ready = pending.filter(documentsSent)
   const attention = data.orders.filter((o) => o.orderStatus === 'Attention Required')
   const shared = { office, proposalOffice, filterBy: dealerAndRep }
   // Live's cards, in its order and words.
@@ -43,7 +42,6 @@ export function DrmDashboardView({ data, search, office, proposalOffice }: DrmDa
               tableId="drm-dashboard-not-sent"
               rows={notSent}
               sending={{ agreement: 'Install Agreement', utilityPacket: 'Utility Packet' }}
-              withReady={false}
             />
           ),
         },
@@ -51,10 +49,15 @@ export function DrmDashboardView({ data, search, office, proposalOffice }: DrmDa
           id: 'ready',
           label: 'Orders ready to submit',
           description:
-            'All required documents have been sent but the Order has not been submitted for processing.',
-          value: ready.length,
+            'Accepted proposals whose order has not been submitted for processing. The documents can be sent before or after.',
+          value: pending.length,
           table: (
-            <ToSubmit {...shared} label="Orders ready to submit" tableId="drm-dashboard-ready" rows={ready} />
+            <ToSubmit
+              {...shared}
+              label="Orders ready to submit"
+              tableId="drm-dashboard-ready"
+              rows={pending}
+            />
           ),
         },
         {
@@ -105,6 +108,7 @@ const attentionColumns: Column<Order>[] = [
   officeColumns.submitted,
   officeColumns.documents,
   officeColumns.engineering,
+  officeColumns.fixes,
 ]
 
 function NeedAttention({ rows }: { rows: Order[] }) {
