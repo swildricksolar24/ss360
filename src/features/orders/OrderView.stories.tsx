@@ -9,7 +9,7 @@ import { withLeaveRouter } from '../../test/withRouter'
 import { OrderView } from './OrderView'
 
 const unchanged = () => Promise.reject(new Error('Not in Storybook'))
-const paperStubs = { addFiles: unchanged, linkFiles: unchanged, addOrderNote: unchanged }
+const paperStubs = { addFiles: unchanged, linkFiles: unchanged, addOrderNote: unchanged, cancel: unchanged }
 
 /** The first sample order like this, and the proposal it came from. */
 function sample(test: (o: Order) => boolean) {

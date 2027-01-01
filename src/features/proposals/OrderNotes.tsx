@@ -75,7 +75,7 @@ export function OrderNotes({ notes, draft, onDraft, onAdd }: OrderNotesProps) {
           </Button>
         </Box>
       )}
-      {notes.length > 0 ? (
+      {notes.length > 0 && (
         <RowList label="Order Notes">
           {notes.toReversed().map(({ id, note: text, by, on }) => (
             <ListRow
@@ -96,9 +96,8 @@ export function OrderNotes({ notes, draft, onDraft, onAdd }: OrderNotesProps) {
             />
           ))}
         </RowList>
-      ) : (
-        <Box sx={{ color: 'text.secondary' }}>No notes yet.</Box>
       )}
+      {!notes.length && !onAdd && <Box sx={{ color: 'text.secondary' }}>No notes yet.</Box>}
       {unsaved.dialog}
     </>
   )

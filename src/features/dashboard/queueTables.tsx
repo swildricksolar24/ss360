@@ -10,7 +10,7 @@ import {
   type FilterField,
 } from '../../components/data'
 import { pendingOrderPath, proposalPath } from '../../lib/paths'
-import { documentsSent, officeColumns } from '../orders/orderColumns'
+import { officeColumns } from '../orders/orderColumns'
 import type { OrderOffice } from '../orders/useOrderOffice'
 import type { ProposalOffice } from '../proposals/useProposalOffice'
 import { byProposal, queueTable } from './queueTable'
@@ -97,7 +97,6 @@ export function ToSubmit({
               {
                 label: 'Submit Order',
                 onSelect: () => proposalOffice.submitOrder(o.proposalNumber),
-                disabled: !documentsSent(o),
               },
               { label: 'Cancel Proposal', onSelect: () => proposalOffice.cancel(o.proposalNumber) },
               { label: 'View Proposal', onSelect: () => void navigate(proposalPath(o)) },

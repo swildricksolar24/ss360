@@ -1,7 +1,9 @@
+import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import type { SavedProposal } from '../../api/types'
 import { ConfirmDialog } from '../../components/data'
-import { stillNeeded } from './savedProposal'
+import { OrderAcknowledgement } from './OrderAcknowledgement'
+import { StillNeeded } from './StillNeeded'
 
 export interface SubmitOrderDialogProps {
   saved: SavedProposal
@@ -9,30 +11,28 @@ export interface SubmitOrderDialogProps {
   onClose: () => void
 }
 
-/** Asks before the order goes in, and lists what approval still takes. None of it stops the order. */
+/**
+ * The last step of an order: what approval takes, and one button that both agrees to it and submits.
+ * Nothing that is missing stops the order.
+ */
 export function SubmitOrderDialog({ saved, onSubmit, onClose }: SubmitOrderDialogProps) {
-  const needed = stillNeeded(saved)
   return (
     <ConfirmDialog
-      title="Submit this order?"
-      confirmLabel="Submit Order"
+      title="Order Approval Acknowledgement"
+      confirmLabel="Acknowledge and Submit"
       failedMessage="Couldn't submit the order. Check your connection and try again."
+      maxWidth="sm"
       onConfirm={onSubmit}
       onClose={onClose}
     >
       <Typography>
-        Order {saved.proposal.proposalNumber} goes to the order processing team for review.
+        By submitting order {saved.proposal.proposalNumber}, you confirm you understand what it takes to be
+        approved.
       </Typography>
-      {needed.length > 0 && (
-        <>
-          <Typography sx={{ mt: 1.5 }}>You can submit now. Approval still needs:</Typography>
-          <Typography component="ul" sx={{ m: 0, pl: 3 }}>
-            {needed.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
-          </Typography>
-        </>
-      )}
+      <Box sx={{ display: 'grid', gap: 1.5 }}>
+        <OrderAcknowledgement plan={saved.plans[0]} />
+      </Box>
+      <StillNeeded saved={saved} />
     </ConfirmDialog>
   )
 }

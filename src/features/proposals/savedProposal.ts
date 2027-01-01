@@ -1,13 +1,12 @@
 import type { Proposal, ProposalPlan, SavedProposal } from '../../api/types'
 import { formatDate } from '../../lib/format'
 import { officeStops } from '../orders/officeStops'
-import { isAcknowledged } from './acknowledgements'
 import { hasSystem } from './newProposal'
 
 /** Can still be edited, sent and accepted. */
 export const isOpen = ({ status }: Proposal) => status !== 'Accepted' && status !== 'Canceled'
 
-/** The order is with the dealer, so its acknowledgement and files can change. */
+/** The order is with the dealer. It can be submitted at any time: what is missing can follow after it's in. */
 export const orderWithDealer = ({ orderStatus }: Proposal) =>
   orderStatus === 'Pending Submission' || orderStatus === 'Attention Required'
 
@@ -41,19 +40,11 @@ export const canRemovePlan = ({ letter, status }: ProposalPlan) => letter !== 'A
 /** Only Plan A includes one, and only where there is a loan to check it for. */
 export const hasCreditCheck = ({ letter, apr }: ProposalPlan) => letter === 'A' && apr !== null
 
-/** Only the acknowledgement is needed. Whatever is missing can follow after the order is in. */
-export const canSubmitOrder = ({
-  proposal,
-  acknowledgement,
-  plans,
-}: Pick<SavedProposal, 'proposal' | 'acknowledgement' | 'plans'>) =>
-  orderWithDealer(proposal) && isAcknowledged(acknowledgement.checked, plans[0])
-
 /** What the portal can tell is missing for approval. */
 export const stillNeeded = ({ proposal, files }: Pick<SavedProposal, 'proposal' | 'files'>) => [
-  ...(files.some((f) => f.type === 'Utility') ? [] : ['A utility bill']),
-  ...(proposal.utilityPacket === 'Signed' ? [] : ['The signed utility packet']),
-  ...(proposal.agreement === 'Signed' ? [] : ['The signed installation agreement']),
+  ...(files.some((f) => f.type === 'Utility') ? [] : ['utility bill']),
+  ...(proposal.utilityPacket === 'Signed' ? [] : ['signed utility packet']),
+  ...(proposal.agreement === 'Signed' ? [] : ['signed installation agreement']),
 ]
 
 export const documentNames = { agreement: 'Installation Agreement', utilityPacket: 'Utility Packet' } as const
@@ -64,7 +55,7 @@ export interface ProposalStep {
   kind: string
   title: string
   text: string
-  action?: 'edit' | 'generate' | 'plans' | 'acknowledgement' | 'submit'
+  action?: 'edit' | 'generate' | 'plans' | 'submit'
 }
 
 /** The one thing to do about this proposal right now, for the top of its page. */
@@ -137,19 +128,11 @@ export function proposalStep(saved: SavedProposal): ProposalStep {
       text: 'Fix what was flagged, then submit the order again.',
       action: 'submit',
     }
-  if (!canSubmitOrder(saved))
-    return {
-      tone: 'need',
-      kind: 'Needs you',
-      title: 'Get the order ready',
-      text: 'Send the documents, and add files and notes if you have them. Only the acknowledgement is required.',
-      action: 'acknowledgement',
-    }
   return {
     tone: 'need',
     kind: 'Ready',
     title: 'Submit the order',
-    text: 'The order processing team reviews it next.',
+    text: 'You can submit at any time. Documents, files and notes can follow.',
     action: 'submit',
   }
 }

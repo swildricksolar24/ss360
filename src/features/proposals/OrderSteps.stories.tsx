@@ -1,12 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import { useState } from 'react'
-import { expect, screen, userEvent } from 'storybook/test'
+import { expect, screen } from 'storybook/test'
 import type { Proposal, SavedProposal } from '../../api/types'
 import { proposals } from '../../mocks/data/dealer'
 import { findProposal } from '../../mocks/data/proposalStore'
 import { savedSample } from '../../test/savedSample'
 import { withLeaveRouter } from '../../test/withRouter'
-import { acknowledgementIds } from './acknowledgements'
 import { LinkFilesDialog } from './LinkFilesDialog'
 import { OrderSteps } from './OrderSteps'
 import { SubmitOrderDialog } from './SubmitOrderDialog'
@@ -26,10 +25,12 @@ const bill = file('1', 'utility-bill-october.pdf', 'Utility')
 const photos = file('2', 'roof-photos.zip', 'Other')
 const nothing = async () => {}
 
-function Steps({ saved: first, readOnly = false }: { saved: SavedProposal; readOnly?: boolean }) {
-  const [saved, setSaved] = useState(first)
+function Steps({ saved, readOnly = false }: { saved: SavedProposal; readOnly?: boolean }) {
   const [draft, setDraft] = useState('')
-  const files = useProposalFiles({ ...saved, customer: 'Jordan Ellis', onAdd: nothing, onLink: nothing })
+  const files = useProposalFiles(
+    { ...saved, customer: 'Jordan Ellis', onAdd: nothing, onLink: nothing },
+    { quiet: true },
+  )
   return (
     <>
       <OrderSteps
@@ -40,9 +41,6 @@ function Steps({ saved: first, readOnly = false }: { saved: SavedProposal; readO
         noteDraft={draft}
         onNoteDraft={setDraft}
         onAddNote={readOnly ? undefined : nothing}
-        onAcknowledge={async (checked) =>
-          setSaved({ ...saved, acknowledgement: { ...saved.acknowledgement, checked } })
-        }
         onPreview={() => {}}
         onSend={() => {}}
         onSubmit={() => {}}
@@ -52,7 +50,7 @@ function Steps({ saved: first, readOnly = false }: { saved: SavedProposal; readO
   )
 }
 
-/** The way from an accepted proposal to a submitted order. Only the acknowledgement is required. */
+/** The way from an accepted proposal to a submitted order. It can be submitted at any step. */
 const meta = {
   title: 'Pages/Dealer/Account/Order Steps',
   component: Steps,
@@ -63,10 +61,9 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Nothing sent and no files. Checking everything is enough to submit. */
+/** Nothing sent and no files. It can be submitted all the same. */
 export const NothingYet: Story = {
   play: async () => {
-    for (const box of await screen.findAllByRole('checkbox')) await userEvent.click(box)
     await expect(await screen.findByRole('button', { name: 'Submit Order' })).toBeEnabled()
   },
 }
@@ -102,16 +99,7 @@ export const LinkingFiles: Story = {
     <LinkFilesDialog siteFiles={[bill, photos]} linked={[bill]} onSave={nothing} onClose={() => {}} />
   ),
 }
-/** Says what approval still needs, without stopping the order. */
+/** What approval takes, with one button that agrees to it and submits. */
 export const Submitting: Story = {
-  render: ({ saved }) => (
-    <SubmitOrderDialog
-      saved={{
-        ...saved,
-        acknowledgement: { checked: acknowledgementIds(saved.plans[0]), by: 'Casey Nolan', on: null },
-      }}
-      onSubmit={nothing}
-      onClose={() => {}}
-    />
-  ),
+  render: ({ saved }) => <SubmitOrderDialog saved={saved} onSubmit={nothing} onClose={() => {}} />,
 }

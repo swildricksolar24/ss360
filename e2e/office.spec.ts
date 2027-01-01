@@ -94,7 +94,7 @@ test('an order sent back by the office is fixed by the dealer, and reviewed agai
   // It opens on its proposal, where it can be sent in again.
   const actions = page.getByRole('group', { name: 'Proposal actions' })
   await actions.getByRole('button', { name: 'Submit Order' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Submit Order' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Acknowledge and Submit' }).click()
   await expect(page.getByText('Order submitted.')).toBeVisible()
 
   await signInAs(page, office)

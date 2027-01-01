@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiCreate, apiGet, apiPost } from './client'
 import type { SystemSettingsAnswer } from './settings'
 import type {
-  AcknowledgementId,
   CustomerProposal,
   DealerInfo,
   NewFiles,
@@ -142,7 +141,6 @@ export function useProposalActions(proposalNumber: string) {
     /** Sends the customer the finance company's credit application. */
     checkCredit: () => act('credit-check'),
     sendDocument: (document: ProposalDocument) => act('documents', { document }),
-    acknowledge: (checked: AcknowledgementId[]) => act('acknowledgement', { checked }),
     /** Keeps new files with the site, and links them to the proposal. */
     addFiles: (files: NewFiles['files']) => act('files', { files }),
     /** Makes exactly these of the site's files part of the proposal. */

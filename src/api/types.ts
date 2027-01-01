@@ -1090,14 +1090,10 @@ export interface CustomerProposal {
   show: ProposalPart[]
 }
 
-export type AcknowledgementId = 'property' | 'utilityBill' | 'financing' | 'utilityPacket' | 'agreement'
-
-/** What the dealer says they understand before submitting an order. */
+/** The dealer agreed to what approval takes, by submitting the order. */
 export interface Acknowledgement {
-  checked: AcknowledgementId[]
-  /** Who checked the last of them, and when. Null until all are. */
-  by: string | null
-  on: string | null
+  by: string
+  on: string
 }
 
 /** Seen by both the dealer and the order processing team. */
@@ -1163,11 +1159,14 @@ export interface SavedProposal {
   plans: ProposalPlan[]
   /** Taken off, but remembered, so they can be put back as they were. */
   removedPlans: ProposalPlan[]
+  /** Those that were there when another was accepted, to look back at. Empty until then. */
+  otherPlans: ProposalPlan[]
   /** The email each document goes to, from the site's project details. */
   signers: Record<ProposalDocument, string>
   /** Others already accepted for the same site, by number. One of them has to go before this one is accepted. */
   acceptedForSite: string[]
-  acknowledgement: Acknowledgement
+  /** Null until the order is first submitted. */
+  acknowledgement: Acknowledgement | null
   /** Oldest first. */
   orderNotes: OrderNote[]
   /** Null until the first credit check. */

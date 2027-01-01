@@ -2,10 +2,8 @@ import type { SvgIconComponent } from '@mui/icons-material'
 import AttachFileOutlined from '@mui/icons-material/AttachFileOutlined'
 import BatteryChargingFullOutlined from '@mui/icons-material/BatteryChargingFullOutlined'
 import ChecklistOutlined from '@mui/icons-material/ChecklistOutlined'
-import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined'
 import ElectricalServicesOutlined from '@mui/icons-material/ElectricalServicesOutlined'
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined'
-import ForumOutlined from '@mui/icons-material/ForumOutlined'
 import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined'
 import SolarPowerOutlined from '@mui/icons-material/SolarPowerOutlined'
 import StickyNote2Outlined from '@mui/icons-material/StickyNote2Outlined'
@@ -22,7 +20,7 @@ export const proposalMenuSections = [
   { id: 'parts', heading: 'Parts of the proposal', hideHeading: true },
 ] as const
 
-/** Everything a proposal's page has, in its order. The order's parts come once a plan is accepted. */
+/** Everything a proposal's page has, in its order. The order comes once a plan is accepted. */
 export const proposalSections = [
   { id: 'system', label: systemTitle, icon: SolarPowerOutlined },
   { id: 'batteries', label: 'Battery', icon: BatteryChargingFullOutlined },
@@ -34,18 +32,9 @@ export const proposalSections = [
   { id: 'notes', label: 'Internal Notes', icon: StickyNote2Outlined },
   { id: 'files', label: 'Files', icon: AttachFileOutlined },
   { id: 'plans', label: 'Plans', icon: ViewColumnOutlined },
-  { id: 'documents', label: 'Documents to Sign', icon: DescriptionOutlined },
-  { id: 'orderNotes', label: 'Order Notes', icon: ForumOutlined },
-  { id: 'acknowledgement', label: 'Submit Order', icon: ChecklistOutlined },
+  { id: 'order', label: 'Submit Order', icon: ChecklistOutlined },
 ] as const satisfies readonly { id: string; label: string; icon: SvgIconComponent }[]
 export type ProposalSectionId = (typeof proposalSections)[number]['id']
-
-/** These come once a plan is accepted. */
-export const orderSections = [
-  'documents',
-  'orderNotes',
-  'acknowledgement',
-] as const satisfies readonly ProposalSectionId[]
 
 /** Where a part sits on the page, for the menu and the build panel to scroll to. */
 export const proposalAnchor = (id: ProposalSectionId) => `proposal-${id}`

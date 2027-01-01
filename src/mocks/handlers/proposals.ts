@@ -1,7 +1,6 @@
 import { http, HttpResponse } from 'msw'
 import type {
   AccountFile,
-  AcknowledgementId,
   CustomerProposal,
   NewFiles,
   NewProposal,
@@ -17,7 +16,6 @@ import {
   canAddPlan,
   canGeneratePlans,
   canRemovePlan,
-  canSubmitOrder,
   hasCreditCheck,
   isOpen,
   orderWithDealer,
@@ -43,7 +41,6 @@ import {
   type ProposalRecord,
 } from '../data/proposalStore'
 import { onSite } from '../../features/accounts/accountSites'
-import { isAcknowledged } from '../../features/proposals/acknowledgements'
 import { addActivity, addFiles, author, detailsOf, filesOf, findAccount, findSite } from './dealer'
 import { utilitiesFor } from '../data/utilities'
 import { savedBranding, savedDealerInfo, savedSystemSettings } from './settings'
@@ -93,7 +90,8 @@ const withPlans = (
 /** One plan as the customer sees it. */
 export function customerProposal(record: ProposalRecord, letter: string): CustomerProposal | undefined {
   const { proposal, content, breakdown, equipment, productionKwh } = fromFields(record)
-  const found = record.plans.find((p) => p.letter === letter)
+  // A link that was shared still opens its plan after another was accepted.
+  const found = [...record.plans, ...record.otherPlans].find((p) => p.letter === letter)
   const site = findSite(proposal.siteNumber)
   if (!found || !site) return undefined
   // These two are the dealer's own business.
@@ -348,6 +346,7 @@ export const proposalHandlers = [
               ...shown,
               plans: [{ ...picked, status: 'Accepted' }],
               removedPlans: [],
+              otherPlans: record.plans.filter((p) => p !== picked),
               proposal: {
                 ...shown.proposal,
                 status: 'Accepted',
@@ -366,18 +365,6 @@ export const proposalHandlers = [
         : undefined,
     activity: `${documentNames[document].toLowerCase()} sent`,
   })),
-  action<{ checked: AcknowledgementId[] }>('acknowledgement', (record, { checked }) => {
-    const all = isAcknowledged(checked, record.plans[0])
-    return {
-      record: orderWithDealer(record.proposal)
-        ? {
-            ...record,
-            acknowledgement: { checked, by: all ? author() : null, on: all ? now() : null },
-          }
-        : undefined,
-      activity: all ? 'order acknowledged' : 'order acknowledgement changed',
-    }
-  }),
   action<{ files: NewFiles['files'] }>('files', (record, { files }) => {
     const { accountNumber, siteNumber, status } = record.proposal
     if (status === 'Canceled') return { activity: '' }
@@ -418,7 +405,7 @@ export const proposalHandlers = [
     activity: 'order note added',
   })),
   action('submit', (record) => {
-    if (!canSubmitOrder(record)) return { activity: '' }
+    if (!orderWithDealer(record.proposal)) return { activity: '' }
     const { proposalNumber, orderStatus } = record.proposal
     // An order that was sent back returns to whoever was reviewing it.
     const again = orderStatus === 'Attention Required'
@@ -435,6 +422,8 @@ export const proposalHandlers = [
       record: {
         ...record,
         submittedOn: now(),
+        // The window it's submitted from says what approval takes.
+        acknowledgement: { by: author(), on: now() },
         proposal: { ...record.proposal, orderStatus: again ? 'Under Review' : 'Pending Review' },
       },
       activity: 'order submitted',

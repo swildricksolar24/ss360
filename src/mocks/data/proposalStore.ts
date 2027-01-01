@@ -15,7 +15,6 @@ import {
   type ProposalForm,
 } from '../../features/proposals/newProposal'
 import { hasCreditCheck, isOpen } from '../../features/proposals/savedProposal'
-import { acknowledgementIds } from '../../features/proposals/acknowledgements'
 import { powerOutput } from '../../features/proposals/backfeed'
 import { arrayTotals, inverterSize, proposalTotals } from '../../features/proposals/proposalTotals'
 import { warrantyTypeName, type Warranty } from '../../features/proposals/warranties'
@@ -326,6 +325,7 @@ function fromSample(proposal: Proposal): ProposalRecord {
     content,
     plans,
     removedPlans: [],
+    otherPlans: accepted ? all.filter((p) => p.letter !== pickedPlan.letter) : [],
     breakdown: {
       ...breakdown,
       arrays,
@@ -350,9 +350,7 @@ function fromSample(proposal: Proposal): ProposalRecord {
             updatedOn: proposal.lastModified,
           }
         : null,
-    acknowledgement: order?.submittedOn
-      ? { checked: acknowledgementIds(plans[0]), by: order.accountRep, on: order.submittedOn }
-      : { checked: [], by: null, on: null },
+    acknowledgement: order?.submittedOn ? { by: order.accountRep, on: order.submittedOn } : null,
     orderNotes: [],
     submittedOn: order?.submittedOn ?? null,
   }
@@ -451,10 +449,11 @@ export function newRecord(site: Site, content: NewProposal): ProposalRecord {
       content,
       plans: [],
       removedPlans: [],
+      otherPlans: [],
       equipment: [],
       breakdown: breakdownOf(content),
       productionKwh: 0,
-      acknowledgement: { checked: [], by: null, on: null },
+      acknowledgement: null,
       orderNotes: [],
       credit: null,
       submittedOn: null,

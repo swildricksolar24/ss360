@@ -17,6 +17,8 @@ export interface ConfirmDialogProps {
   closeLabel?: string
   /** Shown if `onConfirm` fails. */
   failedMessage: string
+  /** "sm" when there's more to read. */
+  maxWidth?: 'xs' | 'sm'
   onConfirm: () => Promise<unknown>
   /** Also called once `onConfirm` is done. */
   onClose: () => void
@@ -29,6 +31,7 @@ export function ConfirmDialog({
   confirmLabel,
   closeLabel = 'Cancel',
   failedMessage,
+  maxWidth = 'xs',
   onConfirm,
   onClose,
 }: ConfirmDialogProps) {
@@ -47,7 +50,7 @@ export function ConfirmDialog({
   }
 
   return (
-    <Dialog open onClose={() => !busy && onClose()} aria-labelledby={titleId} fullWidth maxWidth="xs">
+    <Dialog open onClose={() => !busy && onClose()} aria-labelledby={titleId} fullWidth maxWidth={maxWidth}>
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
         {children}

@@ -1,13 +1,11 @@
 import Snackbar from '@mui/material/Snackbar'
 import Typography from '@mui/material/Typography'
-import { useNavigate } from 'react-router'
 import { useProposalActions, useSavedProposal } from '../../api/proposals'
-import type { ProposalDocument, SavedProposal } from '../../api/types'
+import type { ProposalDocument } from '../../api/types'
 import { ConfirmDialog } from '../../components/data'
-import { pendingOrderPath } from '../../lib/paths'
 import { SubmitOrderDialog } from './SubmitOrderDialog'
 import { AcceptPlanDialog, CancelProposalDialog } from './PlanWindows'
-import { canSubmitOrder, documentNames } from './savedProposal'
+import { documentNames } from './savedProposal'
 
 export type OpenWindow = { proposalNumber: string } & (
   { what: 'send'; document: ProposalDocument } | { what: 'submit' | 'accept' | 'cancel' }
@@ -77,41 +75,10 @@ export function ProposalWindow({ open, onDone, onClose }: ProposalWindowProps) {
         onClose={onClose}
       />
     )
-  return <SubmitWindow saved={saved} onSubmit={actions.submitOrder} onDone={onDone} onClose={onClose} />
-}
-
-interface SubmitWindowProps {
-  saved: SavedProposal
-  onSubmit: () => Promise<unknown>
-  onDone: (message: string) => void
-  onClose: () => void
-}
-
-function SubmitWindow({ saved, onSubmit, onDone, onClose }: SubmitWindowProps) {
-  const navigate = useNavigate()
-  const ready = canSubmitOrder(saved)
-  const { proposalNumber } = saved.proposal
-  if (!ready)
-    return (
-      <ConfirmDialog
-        title="The order isn't ready yet"
-        confirmLabel="Open the Order"
-        failedMessage="Couldn't open the order."
-        onConfirm={async () => void navigate(pendingOrderPath(saved.proposal))}
-        onClose={onClose}
-      >
-        <Typography>
-          Order {proposalNumber} can be submitted once every item on its acknowledgement is checked.
-        </Typography>
-      </ConfirmDialog>
-    )
   return (
     <SubmitOrderDialog
       saved={saved}
-      onSubmit={async () => {
-        await onSubmit()
-        onDone('Order submitted.')
-      }}
+      onSubmit={() => finish(actions.submitOrder(), 'Order submitted.')}
       onClose={onClose}
     />
   )

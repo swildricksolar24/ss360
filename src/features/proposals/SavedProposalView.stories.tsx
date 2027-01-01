@@ -54,7 +54,6 @@ const meta = {
       acceptPlan: unchanged,
       checkCredit: unchanged,
       sendDocument: unchanged,
-      acknowledge: unchanged,
       addFiles: unchanged,
       linkFiles: unchanged,
       addOrderNote: unchanged,
@@ -90,9 +89,17 @@ export const Draft: Story = {
   },
 }
 export const Sent: Story = { args: sample((p) => p.status === 'Sent') }
-/** What was accepted, and the four steps to the order. Only the acknowledgement is required. */
+/** What was accepted, and the four steps to the order. */
 export const Accepted: Story = {
   args: sample((p) => p.orderStatus === 'Pending Submission' && p.agreement === 'Not Sent'),
+}
+/** Back to every plan, with the steps under them. */
+export const AcceptedWithAllPlans: Story = {
+  ...Accepted,
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Show All Plans' }))
+    await expect(await screen.findByRole('table', { name: 'Plans' })).toBeInTheDocument()
+  },
 }
 export const OrderNeedsChanges: Story = { args: sample((p) => p.orderStatus === 'Attention Required') }
 /** With the office, so the steps can only be read. */

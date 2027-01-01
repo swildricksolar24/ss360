@@ -5,7 +5,6 @@ import { accountPath } from '../../lib/paths'
 import { recordSite, siteToOpen } from '../accounts/accountSites'
 import type { AccountMenuItem } from '../accounts/useAccountMenu'
 import {
-  orderSections,
   proposalAnchor,
   proposalSections,
   useShownProposalMenu,
@@ -15,7 +14,8 @@ import {
 /** Until the page says what it has. */
 const whileLoading: ProposalMenuState = {
   entries: proposalSections
-    .filter(({ id }) => !orderSections.some((part) => part === id))
+    // The order comes once a plan is accepted.
+    .filter(({ id }) => id !== 'order')
     .map(({ id }) => ({ id })),
 }
 

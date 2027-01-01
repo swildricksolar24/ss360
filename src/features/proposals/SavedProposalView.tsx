@@ -56,7 +56,6 @@ import { useCostsShown } from './useCostsShown'
 import { useNewLayout } from './useNewLayout'
 import {
   canGeneratePlans,
-  canSubmitOrder,
   documentNames,
   hasCreditCheck,
   isOpen,
@@ -69,7 +68,7 @@ import { GeneratePlansButton } from './GeneratePlansButton'
 import { PlansLater } from './LaterSections'
 import { buildFromSaved } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
-import { orderSections, proposalAnchor, useShowInProposalMenu, type ProposalMenuState } from './proposalMenu'
+import { proposalAnchor, useShowInProposalMenu, type ProposalMenuState } from './proposalMenu'
 import { formFromProposal, hasSystem, itemLists } from './newProposal'
 import { CommissionDialog } from './CommissionDialog'
 import { belowHeader } from '../accounts/stickyHeader'
@@ -82,7 +81,6 @@ const creditTitle = (company: string) => (company === 'STF' ? 'Credit Check Hist
 /** Where the next step's button scrolls to. */
 const places = {
   plans: ['proposal-plans', 'See the plans'],
-  acknowledgement: ['proposal-acknowledgement', 'Go to the Acknowledgement'],
 } as const
 
 type Asking =
@@ -141,7 +139,6 @@ export function SavedProposalView({
   const withDealer = !readOnly && orderWithDealer(proposal)
   const accepted = proposal.status === 'Accepted'
   const step = proposalStep(saved)
-  const ready = canSubmitOrder(saved)
 
   const [done, setDone] = useState<string | null>(null)
   const [asking, setAsking] = useState<Asking | null>(null)
@@ -152,7 +149,7 @@ export function SavedProposalView({
   const [pickingPlan, setPickingPlan] = useState(false)
   /** An order note that is typed but not added yet. */
   const [noteDraft, setNoteDraft] = useState('')
-  const orderFiles = useProposalFiles(filesOfSaved(saved, account.name, actions))
+  const orderFiles = useProposalFiles(filesOfSaved(saved, account.name, actions), { quiet: true })
   const openRequest = useAccountRequests()
   const navigate = useNavigate()
   const { show, notice } = useNotYetBuilt()
@@ -164,6 +161,8 @@ export function SavedProposalView({
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(accepted ? 'order' : 'proposal')
   // Hidden to start with, in case the customer is looking on.
   const [commissionShown, setCommissionShown] = useState(false)
+  /** Every plan again, after one was accepted. */
+  const [allPlans, setAllPlans] = useState(false)
 
   // On the proposal's own page it has its own card, menu and build panel. Inside an order it's one part.
   const ownPage = !asOrder && !readOnly
@@ -186,10 +185,10 @@ export function SavedProposalView({
         entries: [
           { id: 'system', label: 'Proposal' },
           { id: 'plans', count: plans.length },
-          ...(accepted ? [{ id: 'documents' as const, label: 'Order' }] : []),
+          ...(accepted ? [{ id: 'order' as const, label: 'Order' }] : []),
         ],
-        current: ({ proposal: 'system', plans: 'plans', order: 'documents' } as const)[workspaceTab],
-        onPick: (id) => setWorkspaceTab(id === 'plans' ? 'plans' : id === 'documents' ? 'order' : 'proposal'),
+        current: ({ proposal: 'system', plans: 'plans', order: 'order' } as const)[workspaceTab],
+        onPick: (id) => setWorkspaceTab(id === 'plans' || id === 'order' ? id : 'proposal'),
       }
     : {
         entries: [
@@ -209,7 +208,7 @@ export function SavedProposalView({
           ...(files ? [{ id: 'files' as const, count: saved.files.length }] : []),
           { id: 'plans', count: plans.length },
           // An order starts once a plan is accepted.
-          ...(accepted ? orderSections.map((id) => ({ id })) : []),
+          ...(accepted ? [{ id: 'order' as const, label: withDealer ? 'Submit Order' : 'Order' }] : []),
         ],
       }
   // The form says what is on it itself.
@@ -250,6 +249,7 @@ export function SavedProposalView({
       if (!latest.current || latest.current.plans.some((p) => p.letter === plan)) run()
     })
   }
+  const everyPlan = [...plans, ...saved.otherPlans].toSorted((a, b) => a.letter.localeCompare(b.letter))
   const preview = ({ letter }: ProposalPlan) => withPlan(letter, () => setPreviewing(letter))
   /** From a plan's own column: saves right away, and its figures follow. */
   async function setPlan(action: Promise<unknown>, message: string) {
@@ -305,7 +305,7 @@ export function SavedProposalView({
         onClick={() => {
           if (workspace) {
             // The section is on another tab: open it, then move to the section once it's drawn.
-            setWorkspaceTab(action === 'plans' ? 'plans' : 'order')
+            setWorkspaceTab(action)
             setTimeout(() => document.getElementById(id)?.focus({ preventScroll: true }))
             return
           }
@@ -343,7 +343,8 @@ export function SavedProposalView({
   const planActions = (plan: ProposalPlan): MenuAction[] => {
     const { letter, company } = plan
     const website = lenderSite(company)
-    if (proposal.status === 'Canceled') return []
+    // Those that weren't picked are only to look at.
+    if (proposal.status === 'Canceled' || !plans.includes(plan)) return []
     const service = saved.content.kind === 'service'
     const documentAction = (document: ProposalDocument) => ({
       label: documentNames[document],
@@ -360,7 +361,7 @@ export function SavedProposalView({
       ...(service ? [] : documents.map(documentAction)),
       {
         label: 'Submit Order',
-        disabled: !withDealer || !ready,
+        disabled: !withDealer,
         onSelect: () => setAsking({ what: 'submit' }),
       },
       { label: 'Cancel Proposal', disabled: readOnly, onSelect: () => setAsking({ what: 'cancel' }) },
@@ -394,6 +395,7 @@ export function SavedProposalView({
     <Box id="proposal-plans" {...place}>
       <PlansSection
         plans={plans}
+        others={{ plans: saved.otherPlans, shown: allPlans, onShow: setAllPlans }}
         credit={saved.credit}
         commissionShown={commissionShown}
         onShowCommission={setCommissionShown}
@@ -444,7 +446,10 @@ export function SavedProposalView({
         display: 'grid',
         alignItems: 'start',
         gap: 1.5,
-        gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
+        // All the plans take the full width, and the steps go under them.
+        gridTemplateColumns: allPlans
+          ? 'minmax(0, 1fr)'
+          : `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
       }}
     >
       {/* What was accepted, beside what's left to do about it. */}
@@ -457,14 +462,6 @@ export function SavedProposalView({
         noteDraft={noteDraft}
         onNoteDraft={setNoteDraft}
         onAddNote={readOnly ? undefined : actions.addOrderNote}
-        onAcknowledge={async (checked) => {
-          try {
-            await actions.acknowledge(checked)
-          } catch (error) {
-            setDone("Couldn't save the acknowledgement. Check your connection and try again.")
-            throw error
-          }
-        }}
         onPreview={setReading}
         onSend={(document) => setAsking({ what: 'document', document })}
         onSubmit={() => setAsking({ what: 'submit' })}
@@ -477,6 +474,16 @@ export function SavedProposalView({
       {asOrder && office && (
         <Button variant="outlined" onClick={completeDesign}>
           Design Complete
+        </Button>
+      )}
+      {/* Always in view, for as long as there's something to cancel. */}
+      {proposal.status !== 'Canceled' && (
+        <Button
+          size={ownPage ? 'small' : 'medium'}
+          variant="outlined"
+          onClick={() => setAsking({ what: 'cancel' })}
+        >
+          Cancel Proposal
         </Button>
       )}
       <ActionsMenu
@@ -507,9 +514,6 @@ export function SavedProposalView({
             : []),
           ...(open ? [comingSoon('Request Price Adjustment')] : []),
           comingSoon('Copy Proposal'),
-          ...(proposal.status === 'Canceled' || asOrder
-            ? []
-            : [{ label: 'Cancel Proposal', onSelect: () => setAsking({ what: 'cancel' }) }]),
           office ? { label: 'View History', onSelect: office.onHistory } : comingSoon('View History'),
           comingSoon('View Design Guidelines'),
           comingSoon('View Financing Matrix'),
@@ -549,12 +553,7 @@ export function SavedProposalView({
   const headerActions = (
     <>
       {withDealer && (
-        <Button
-          size="small"
-          variant="contained"
-          disabled={!ready}
-          onClick={() => setAsking({ what: 'submit' })}
-        >
+        <Button size="small" variant="contained" onClick={() => setAsking({ what: 'submit' })}>
           Submit Order
         </Button>
       )}
@@ -715,7 +714,7 @@ export function SavedProposalView({
         >
           {actionButtons}
           {accepted && (
-            <Button variant="contained" disabled={!ready} onClick={() => setAsking({ what: 'submit' })}>
+            <Button variant="contained" onClick={() => setAsking({ what: 'submit' })}>
               Submit Order
             </Button>
           )}
@@ -765,7 +764,7 @@ export function SavedProposalView({
       {previewing && (
         <ProposalPreview
           proposalNumber={number}
-          plans={plans}
+          plans={allPlans ? everyPlan : plans}
           letter={previewing}
           onPick={setPreviewing}
           onShare={open ? () => setAsking({ what: 'share', plan: previewing }) : undefined}

@@ -35,14 +35,11 @@ export const filesOfSaved = (
 })
 
 /** The two ways to put files on a proposal or its order: add new ones, or link the site's. Render `windows` too. */
-export function useProposalFiles({
-  files,
-  siteFiles,
-  customer,
-  addOnly,
-  onAdd,
-  onLink,
-}: ProposalFilesSource) {
+export function useProposalFiles(
+  { files, siteFiles, customer, addOnly, onAdd, onLink }: ProposalFilesSource,
+  /** Where another button is the one to press. */
+  { quiet = false } = {},
+) {
   const [open, setOpen] = useState<'add' | 'bill' | 'link' | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const close = () => setOpen(null)
@@ -60,7 +57,7 @@ export function useProposalFiles({
           </Button>
         )}
         {onAdd && (
-          <Button size="small" variant="contained" onClick={() => setOpen('add')}>
+          <Button size="small" variant={quiet ? 'outlined' : 'contained'} onClick={() => setOpen('add')}>
             Add Files
           </Button>
         )}

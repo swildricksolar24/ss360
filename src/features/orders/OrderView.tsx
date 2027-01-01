@@ -2,10 +2,13 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
 import Typography from '@mui/material/Typography'
+import { useState } from 'react'
 import { Link as RouterLink } from 'react-router'
+import type { ProposalActions } from '../../api/proposals'
 import type { OrderDetail, SavedProposal } from '../../api/types'
 import { PageTabs, StatusChip } from '../../components/data'
 import { proposalPath, type OrderTab } from '../../lib/paths'
+import { CancelProposalDialog } from '../proposals/PlanWindows'
 import { OrderChecklist } from './OrderChecklist'
 import { OrderCommissionTab } from './OrderCommissionTab'
 import { OrderHeading } from './OrderHeading'
@@ -20,7 +23,7 @@ export interface OrderViewProps {
   onTab: (tab: OrderTab) => void
   onRefresh: () => Promise<unknown>
   customer: string
-  actions: OrderPaperActions
+  actions: OrderPaperActions & Pick<ProposalActions, 'cancel'>
 }
 
 /**
@@ -29,9 +32,10 @@ export interface OrderViewProps {
  */
 export function OrderView({ detail, saved, tab, onTab, onRefresh, customer, actions }: OrderViewProps) {
   const { order } = detail
+  const [canceling, setCanceling] = useState(false)
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
-      <OrderHeading order={order} />
+      <OrderHeading order={order} onCancel={() => setCanceling(true)} />
       {order.orderStatus === 'Attention Required' && (
         <Card
           component="section"
@@ -66,6 +70,13 @@ export function OrderView({ detail, saved, tab, onTab, onRefresh, customer, acti
       )}
       {tab === 'checklist' && <OrderChecklist review={detail.review} financed={detail.financed} />}
       {tab === 'project' && <OrderProject detail={detail} onRefresh={onRefresh} />}
+      {canceling && (
+        <CancelProposalDialog
+          proposal={saved.proposal}
+          onCancel={actions.cancel}
+          onClose={() => setCanceling(false)}
+        />
+      )}
     </Box>
   )
 }

@@ -167,7 +167,7 @@ export function OrderOverview({ detail, saved, customer, actions }: OrderOvervie
           />
         </AccountSection>
         <AccountSection title="Order Approval Acknowledgement">
-          <OrderAcknowledgement plan={plan} saved={saved.acknowledgement} files={saved.files} locked />
+          <OrderAcknowledgement plan={plan} saved={saved.acknowledgement} />
         </AccountSection>
       </Box>
       <AccountSection title="Equipment">

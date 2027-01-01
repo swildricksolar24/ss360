@@ -40,6 +40,8 @@ export function AccountSection({
       sx={{
         // Over the card, in line with what's inside it.
         px: titleOutside ? accountCardPadding : undefined,
+        // With or without a button, so cards side by side start level.
+        minHeight: titleOutside ? size.controlSmall : undefined,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',

@@ -128,6 +128,8 @@ const columnPadding = { xs: 1, [`@${layout.proposalThreeColumns}`]: 2 }
 
 /** The solid green top of a plan, with its name. */
 const planTop = { bgcolor: 'primary.main', color: 'primary.contrastText', px: columnPadding } as const
+/** One that wasn't picked, beside the one that was. */
+const otherTop = { bgcolor: 'st.selected', color: 'text.primary', px: columnPadding } as const
 /** The same green at the bottom of a phone's card. */
 const netCostBand = {
   gridColumn: '1 / -1',
@@ -227,6 +229,12 @@ const planCards = {
     borderColor: 'primary.main',
     borderBottomLeftRadius: radius.card,
     borderBottomRightRadius: radius.card,
+  },
+  // One that wasn't picked ends in the same quiet color it starts with.
+  '& tbody .net.net > .plan.other': {
+    bgcolor: 'st.selected',
+    color: 'text.primary',
+    borderColor: 'st.accentLine',
   },
   // Stays inside the outline when the columns are narrow.
   '& tbody .MuiButton-root:not(.add)': {
@@ -370,9 +378,16 @@ export interface PlansSectionProps {
     /** One is being worked out. */
     busy: boolean
   }
-  /** Commission starts hidden, in case the customer is looking on. */
+  /** Commission starts hidden, in case the customer is looking on. An accepted plan always has it. */
   commissionShown: boolean
   onShowCommission: (shown: boolean) => void
+  /** Those that were there when another was accepted, to look back at. */
+  others?: {
+    plans: ProposalPlan[]
+    /** All of them are in the table, not only the accepted one. The page makes room for it. */
+    shown: boolean
+    onShow: (shown: boolean) => void
+  }
 }
 
 /** A section's name with its icon. */
@@ -506,7 +521,8 @@ function EmptySlot(props: {
 
 /** Ways to pay, side by side. Phones get a card per plan, and a lone accepted plan is a list. */
 export function PlansSection({
-  plans,
+  plans: current,
+  others,
   actionsFor,
   onView,
   credit,
@@ -515,17 +531,25 @@ export function PlansSection({
   onShowCommission,
 }: PlansSectionProps) {
   const narrow = useMediaQuery((theme: Theme) => theme.breakpoints.down(layout.planColumns))
-  const accepted = plans.length === 1 && plans[0].status === 'Accepted'
+  const accepted = current.length === 1 && current[0].status === 'Accepted'
+  const plans =
+    accepted && others?.shown
+      ? [...current, ...others.plans].toSorted((a, b) => a.letter.localeCompare(b.letter))
+      : current
+  /** One the customer didn't pick, which steps back beside the one they did. */
+  const passedOver = (plan: ProposalPlan) => accepted && plan.status !== 'Accepted'
+  const topOf = (plan: ProposalPlan) => (passedOver(plan) ? otherTop : planTop)
+  const showCommission = accepted || commissionShown
   const figure = ([label, get]: Row, plan: ProposalPlan) => (
     <Figure
-      value={label === 'Commission' && !commissionShown ? hiddenFigure : get(plan)}
+      value={label === 'Commission' && !showCommission ? hiddenFigure : get(plan)}
       main={main.includes(label)}
     />
   )
   const { names, row: nameRow, past } = useScrolledPast()
   const commissionLabel = commissionShown ? 'Hide Commission' : 'Show Commission'
   const rowLabel = ([label]: Row) =>
-    label === 'Commission' ? (
+    label === 'Commission' && !accepted ? (
       <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, my: -0.25 }}>
         {label}
         <IconButton
@@ -597,7 +621,10 @@ export function PlansSection({
     </Box>
   )
   const chip = (plan: ProposalPlan) => (
-    <StatusChip label={plan.status} tone={plan.status === 'Not Sent' ? 'neutral' : undefined} />
+    <StatusChip
+      label={passedOver(plan) ? 'Not Accepted' : plan.status}
+      tone={passedOver(plan) || plan.status === 'Not Sent' ? 'neutral' : undefined}
+    />
   )
   const buttons = (plan: ProposalPlan) => (
     // Both reach the column's edges, on one line where they fit.
@@ -675,14 +702,14 @@ export function PlansSection({
             top: pinnedTop,
             zIndex: 1,
           }),
-          ...planTop,
+          ...topOf(plan),
           borderRadius: `${radius.control}px`,
           py: 1,
         }}
       >
         <Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-            {name(plan.letter)}
+            {name(plan.letter, !passedOver(plan))}
             {chip(plan)}
           </Box>
           {!editing?.choices && (
@@ -726,26 +753,33 @@ export function PlansSection({
 
   return (
     <ProposalSection
-      title={accepted ? 'Accepted plan' : 'Plans'}
+      title={accepted && !others?.shown ? 'Accepted Plan' : 'Plans'}
       tinted={columns.length > 1}
       description={
         accepted
-          ? undefined
+          ? others?.shown && `Plan ${current[0].letter} was accepted. The others are here to look back at.`
           : 'Only Plan A includes Credit Checks. For best results, use this plan to finalize all proposals.'
       }
       action={
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-          {/* It says nothing about what it shows: the customer may be looking on. */}
-          <Button
-            size="small"
-            variant="outlined"
-            aria-label={commissionLabel}
-            endIcon={<AttachMoney />}
-            onClick={() => onShowCommission(!commissionShown)}
-            sx={{ '& .MuiButton-endIcon': { ml: 0 } }}
-          >
-            {commissionShown ? 'Hide' : 'Show'}
-          </Button>
+          {!accepted && (
+            // It says nothing about what it shows: the customer may be looking on.
+            <Button
+              size="small"
+              variant="outlined"
+              aria-label={commissionLabel}
+              endIcon={<AttachMoney />}
+              onClick={() => onShowCommission(!commissionShown)}
+              sx={{ '& .MuiButton-endIcon': { ml: 0 } }}
+            >
+              {commissionShown ? 'Hide' : 'Show'}
+            </Button>
+          )}
+          {accepted && others && others.plans.length > 0 && (
+            <Button size="small" variant="outlined" onClick={() => others.onShow(!others.shown)}>
+              {others.shown ? 'Show Accepted Plan' : 'Show All Plans'}
+            </Button>
+          )}
           {editing && (editing.removed.length > 0 || plans.some(canRemovePlan)) && (
             <Button
               size="small"
@@ -878,7 +912,7 @@ export function PlansSection({
                         <Box
                           key={letter}
                           sx={{
-                            ...(plan ? planTop : emptyTop),
+                            ...(plan ? topOf(plan) : emptyTop),
                             pb: 0.75,
                             overflowWrap: 'anywhere',
                           }}
@@ -894,7 +928,7 @@ export function PlansSection({
                     <Box
                       sx={{
                         ...(plan
-                          ? planTop
+                          ? topOf(plan)
                           : { ...emptyTop, borderTop: '1px dashed', borderTopColor: 'st.accentLine' }),
                         borderTopLeftRadius: radius.card,
                         borderTopRightRadius: radius.card,
@@ -909,7 +943,7 @@ export function PlansSection({
                           height: size.controlSmall,
                         }}
                       >
-                        {name(letter, Boolean(plan))}
+                        {name(letter, Boolean(plan && !passedOver(plan)))}
                         {plan && removeButton(plan)}
                       </Box>
                       {plan && chip(plan)}
@@ -966,7 +1000,7 @@ export function PlansSection({
                         {rowLabel(row)}
                       </TableCell>
                       {plans.map((plan) => (
-                        <TableCell key={plan.letter} className="plan">
+                        <TableCell key={plan.letter} className={passedOver(plan) ? 'plan other' : 'plan'}>
                           {figure(row, plan)}
                         </TableCell>
                       ))}
