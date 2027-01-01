@@ -1,4 +1,3 @@
-import Box from '@mui/material/Box'
 import Snackbar from '@mui/material/Snackbar'
 import { useState } from 'react'
 import { useAccount, useAddNote, useChangeRecord, useDeleteRecord } from '../../api/accounts'
@@ -7,6 +6,7 @@ import { onSite } from '../accounts/accountSites'
 import { NotesTable } from '../accounts/AccountTables'
 import { AddNoteDialog } from '../accounts/AddNoteDialog'
 import { useRole } from '../auth/signedInUser'
+import { ApartFromForm } from './ApartFromForm'
 import { proposalAnchor } from './proposalMenu'
 
 export interface InternalNotesProps extends Pick<Proposal, 'accountNumber' | 'siteNumber'> {
@@ -27,17 +27,7 @@ export function InternalNotes({ accountNumber, siteNumber, proposalNumber }: Int
   const [adding, setAdding] = useState(false)
   const [done, setDone] = useState(false)
   return (
-    <Box
-      // Inside the proposal's form, which isn't what's being sent here.
-      onSubmit={(event) => event.stopPropagation()}
-      onKeyDown={(event) => {
-        if (
-          event.key === 'Enter' &&
-          (event.target as HTMLElement).matches('input[type="text"], input[type="search"]')
-        )
-          event.preventDefault()
-      }}
-    >
+    <ApartFromForm>
       <NotesTable
         title="Internal Notes"
         id={proposalAnchor('notes')}
@@ -64,6 +54,6 @@ export function InternalNotes({ accountNumber, siteNumber, proposalNumber }: Int
         />
       )}
       <Snackbar open={done} autoHideDuration={4000} onClose={() => setDone(false)} message="Note added." />
-    </Box>
+    </ApartFromForm>
   )
 }

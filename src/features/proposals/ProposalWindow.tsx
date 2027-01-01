@@ -5,6 +5,7 @@ import { useProposalActions, useSavedProposal } from '../../api/proposals'
 import type { ProposalDocument, SavedProposal } from '../../api/types'
 import { ConfirmDialog } from '../../components/data'
 import { pendingOrderPath } from '../../lib/paths'
+import { SubmitOrderDialog } from './SubmitOrderDialog'
 import { AcceptPlanDialog, CancelProposalDialog } from './PlanWindows'
 import { canSubmitOrder, documentNames } from './savedProposal'
 
@@ -89,41 +90,29 @@ interface SubmitWindowProps {
 function SubmitWindow({ saved, onSubmit, onDone, onClose }: SubmitWindowProps) {
   const navigate = useNavigate()
   const ready = canSubmitOrder(saved)
-  const { proposalNumber, utilityPacket } = saved.proposal
+  const { proposalNumber } = saved.proposal
   if (!ready)
     return (
       <ConfirmDialog
-        title="The order checklist isn't finished"
+        title="The order isn't ready yet"
         confirmLabel="Open the Order"
         failedMessage="Couldn't open the order."
         onConfirm={async () => void navigate(pendingOrderPath(saved.proposal))}
         onClose={onClose}
       >
         <Typography>
-          Order {proposalNumber} can be submitted once every question on its checklist is answered.
+          Order {proposalNumber} can be submitted once every item on its acknowledgement is checked.
         </Typography>
       </ConfirmDialog>
     )
-  const unsent = utilityPacket === 'Not Sent'
   return (
-    <ConfirmDialog
-      title={unsent ? 'Utility Packet Not Sent' : 'Submit this order?'}
-      confirmLabel="Submit Order"
-      failedMessage="Couldn't submit the order. Check your connection and try again."
-      onConfirm={async () => {
+    <SubmitOrderDialog
+      saved={saved}
+      onSubmit={async () => {
         await onSubmit()
         onDone('Order submitted.')
       }}
       onClose={onClose}
-    >
-      {unsent ? (
-        <Typography>
-          You have not sent the Utility Packet for this proposal. Although you can submit the order without
-          doing so, it may delay approval by the Order Processing Team.
-        </Typography>
-      ) : (
-        <Typography>Order {proposalNumber} goes to the Order Processing Team for review.</Typography>
-      )}
-    </ConfirmDialog>
+    />
   )
 }

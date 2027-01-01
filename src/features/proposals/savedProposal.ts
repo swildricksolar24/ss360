@@ -1,13 +1,13 @@
 import type { Proposal, ProposalPlan, SavedProposal } from '../../api/types'
 import { formatDate } from '../../lib/format'
 import { officeStops } from '../orders/officeStops'
-import { isComplete } from './checklistQuestions'
+import { isAcknowledged } from './acknowledgements'
 import { hasSystem } from './newProposal'
 
 /** Can still be edited, sent and accepted. */
 export const isOpen = ({ status }: Proposal) => status !== 'Accepted' && status !== 'Canceled'
 
-/** The order is with the dealer, so its checklist and documents can change. */
+/** The order is with the dealer, so its acknowledgement and files can change. */
 export const orderWithDealer = ({ orderStatus }: Proposal) =>
   orderStatus === 'Pending Submission' || orderStatus === 'Attention Required'
 
@@ -41,12 +41,20 @@ export const canRemovePlan = ({ letter, status }: ProposalPlan) => letter !== 'A
 /** Only Plan A includes one, and only where there is a loan to check it for. */
 export const hasCreditCheck = ({ letter, apr }: ProposalPlan) => letter === 'A' && apr !== null
 
+/** Only the acknowledgement is needed. Whatever is missing can follow after the order is in. */
 export const canSubmitOrder = ({
   proposal,
-  checklist,
+  acknowledgement,
   plans,
-}: Pick<SavedProposal, 'proposal' | 'checklist' | 'plans'>) =>
-  orderWithDealer(proposal) && isComplete(checklist.answers, plans[0])
+}: Pick<SavedProposal, 'proposal' | 'acknowledgement' | 'plans'>) =>
+  orderWithDealer(proposal) && isAcknowledged(acknowledgement.checked, plans[0])
+
+/** What the portal can tell is missing for approval. */
+export const stillNeeded = ({ proposal, files }: Pick<SavedProposal, 'proposal' | 'files'>) => [
+  ...(files.some((f) => f.type === 'Utility') ? [] : ['A utility bill']),
+  ...(proposal.utilityPacket === 'Signed' ? [] : ['The signed utility packet']),
+  ...(proposal.agreement === 'Signed' ? [] : ['The signed installation agreement']),
+]
 
 export const documentNames = { agreement: 'Installation Agreement', utilityPacket: 'Utility Packet' } as const
 
@@ -56,7 +64,7 @@ export interface ProposalStep {
   kind: string
   title: string
   text: string
-  action?: 'edit' | 'generate' | 'plans' | 'documents' | 'checklist' | 'submit'
+  action?: 'edit' | 'generate' | 'plans' | 'acknowledgement' | 'submit'
 }
 
 /** The one thing to do about this proposal right now, for the top of its page. */
@@ -127,29 +135,21 @@ export function proposalStep(saved: SavedProposal): ProposalStep {
       kind: 'Needs you',
       title: 'The order needs changes',
       text: 'Fix what was flagged, then submit the order again.',
-      action: 'checklist',
-    }
-  if (proposal.agreement === 'Not Sent' || proposal.utilityPacket === 'Not Sent')
-    return {
-      tone: 'need',
-      kind: 'Needs you',
-      title: 'Send the documents',
-      text: `The proposal was accepted ${formatDate(proposal.acceptedOn)}. The customer signs the installation agreement and the utility packet next.`,
-      action: 'documents',
+      action: 'submit',
     }
   if (!canSubmitOrder(saved))
     return {
       tone: 'need',
       kind: 'Needs you',
-      title: 'Finish the order checklist',
-      text: 'Answer every question and save. Then the order can be submitted.',
-      action: 'checklist',
+      title: 'Get the order ready',
+      text: 'Send the documents, and add files and notes if you have them. Only the acknowledgement is required.',
+      action: 'acknowledgement',
     }
   return {
     tone: 'need',
     kind: 'Ready',
     title: 'Submit the order',
-    text: 'The checklist is complete. The office reviews the order next.',
+    text: 'The order processing team reviews it next.',
     action: 'submit',
   }
 }

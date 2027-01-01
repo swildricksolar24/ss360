@@ -1,7 +1,9 @@
 import { http, HttpResponse } from 'msw'
 import type {
-  Checklist,
+  AccountFile,
+  AcknowledgementId,
   CustomerProposal,
+  NewFiles,
   NewProposal,
   PlanChoice,
   PlanShare,
@@ -40,16 +42,29 @@ import {
   withContent,
   type ProposalRecord,
 } from '../data/proposalStore'
-import { addActivity, author, detailsOf, findAccount, findSite } from './dealer'
+import { onSite } from '../../features/accounts/accountSites'
+import { isAcknowledged } from '../../features/proposals/acknowledgements'
+import { addActivity, addFiles, author, detailsOf, filesOf, findAccount, findSite } from './dealer'
 import { utilitiesFor } from '../data/utilities'
 import { savedBranding, savedDealerInfo, savedSystemSettings } from './settings'
 
-const answer = (record: ProposalRecord, status = 200) => {
+/** What's on file for the proposal's site. */
+const siteFilesOf = ({ proposal }: Pick<ProposalRecord, 'proposal'>) =>
+  filesOf(proposal.accountNumber).filter(onSite(proposal.siteNumber))
+
+const linksTo = (files: AccountFile[], ids: string[]) =>
+  Object.fromEntries(files.map((f) => [f.id, ids.includes(f.id)]))
+
+const answer = ({ fileLinks = {}, ...record }: ProposalRecord, status = 200) => {
   const { accountNumber, siteNumber } = record.proposal
+  const siteFiles = siteFilesOf(record)
   const email = findAccount(accountNumber)?.email ?? ''
   const details = detailsOf(findSite(siteNumber)!)
   const saved: SavedProposal = {
     ...record,
+    // Utility bills are part of it unless they were taken off.
+    files: siteFiles.filter((f) => fileLinks[f.id] ?? f.type === 'Utility'),
+    siteFiles,
     acceptedForSite: acceptedBeside(record).map((p) => p.proposalNumber),
     signers: {
       agreement: details.installationAgreement.signeeEmails[0] ?? email,
@@ -219,8 +234,11 @@ export const proposalHandlers = [
     const account = findAccount(params.accountNumber)
     if (!account || site?.accountNumber !== account.accountNumber)
       return new HttpResponse(null, { status: 404 })
-    const sent = (await request.json()) as NewProposal
-    const { proposal } = keepProposal(newRecord(site, sent))
+    const { fileIds, ...sent } = (await request.json()) as NewProposal & { fileIds?: string[] }
+    const record = newRecord(site, sent)
+    const { proposal } = keepProposal(
+      fileIds ? { ...record, fileLinks: linksTo(siteFilesOf(record), fileIds) } : record,
+    )
     addActivity(account, `Proposal ${proposal.proposalNumber} created`)
     return HttpResponse.json(proposal, { status: 201 })
   }),
@@ -348,16 +366,56 @@ export const proposalHandlers = [
         : undefined,
     activity: `${documentNames[document].toLowerCase()} sent`,
   })),
-  action<Checklist>('checklist', (record, checklist) => ({
-    record: orderWithDealer(record.proposal) ? { ...record, checklist } : undefined,
-    activity: 'order checklist saved',
-  })),
-  action<{ files: string[] }>('files', (record, { files }) => ({
-    record: {
-      ...record,
-      files: [...record.files, ...files.map((name) => ({ name, addedOn: now() }))],
-    },
-    activity: 'order documents uploaded',
+  action<{ checked: AcknowledgementId[] }>('acknowledgement', (record, { checked }) => {
+    const all = isAcknowledged(checked, record.plans[0])
+    return {
+      record: orderWithDealer(record.proposal)
+        ? {
+            ...record,
+            acknowledgement: { checked, by: all ? author() : null, on: all ? now() : null },
+          }
+        : undefined,
+      activity: all ? 'order acknowledged' : 'order acknowledgement changed',
+    }
+  }),
+  action<{ files: NewFiles['files'] }>('files', (record, { files }) => {
+    const { accountNumber, siteNumber, status } = record.proposal
+    if (status === 'Canceled') return { activity: '' }
+    const added = addFiles(accountNumber, { siteNumber, files })
+    return {
+      record: {
+        ...record,
+        fileLinks: { ...record.fileLinks, ...Object.fromEntries(added.map((f) => [f.id, true])) },
+      },
+      activity: files.length > 1 ? `${files.length} files added` : `file ${files[0].name} added`,
+    }
+  }),
+  action<{ ids: string[] }>('link-files', (record, { ids }) => {
+    const { proposal, fileLinks = {} } = record
+    const all = siteFilesOf(record)
+    // Nothing comes off an order the office has.
+    const kept =
+      isOpen(proposal) ||
+      orderWithDealer(proposal) ||
+      all.every((f) => !(fileLinks[f.id] ?? f.type === 'Utility') || ids.includes(f.id))
+    return {
+      record:
+        proposal.status !== 'Canceled' && kept ? { ...record, fileLinks: linksTo(all, ids) } : undefined,
+      activity: 'linked files changed',
+    }
+  }),
+  action<{ note: string }>('notes', (record, { note }) => ({
+    record:
+      record.proposal.status === 'Accepted' && note.trim()
+        ? {
+            ...record,
+            orderNotes: [
+              ...record.orderNotes,
+              { id: crypto.randomUUID(), note: note.trim(), by: author(), on: now() },
+            ],
+          }
+        : undefined,
+    activity: 'order note added',
   })),
   action('submit', (record) => {
     if (!canSubmitOrder(record)) return { activity: '' }

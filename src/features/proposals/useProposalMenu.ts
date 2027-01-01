@@ -5,6 +5,7 @@ import { accountPath } from '../../lib/paths'
 import { recordSite, siteToOpen } from '../accounts/accountSites'
 import type { AccountMenuItem } from '../accounts/useAccountMenu'
 import {
+  orderSections,
   proposalAnchor,
   proposalSections,
   useShownProposalMenu,
@@ -14,7 +15,7 @@ import {
 /** Until the page says what it has. */
 const whileLoading: ProposalMenuState = {
   entries: proposalSections
-    .filter(({ id }) => id !== 'documents' && id !== 'checklist')
+    .filter(({ id }) => !orderSections.some((part) => part === id))
     .map(({ id }) => ({ id })),
 }
 

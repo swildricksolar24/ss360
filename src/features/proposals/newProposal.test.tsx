@@ -215,6 +215,28 @@ describe('Add Proposal', () => {
     expect(saved).toHaveLength(0)
   })
 
+  it('keeps files with the site right away, and links them once it is saved', async () => {
+    const saved = watchSaves()
+    await open()
+    const files = within(screen.getByRole('region', { name: 'Files' }))
+    await userEvent.click(files.getByRole('button', { name: 'Add Files' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Add Files' })
+    await userEvent.upload(
+      dialog.querySelector<HTMLInputElement>('input[type=file]')!,
+      new File(['x'], 'panel-photo.pdf', { type: 'application/pdf' }),
+    )
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add File' }))
+    expect(await files.findByRole('button', { name: 'panel-photo.pdf' })).toBeInTheDocument()
+    // Adding a file doesn't send the proposal.
+    expect(saved).toHaveLength(0)
+    await userEvent.click(button('Add Down Payment'))
+    await fill(box(/^Amount of Down Payment/), '900')
+    await userEvent.click(button('Save Proposal'))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(await screen.findByRole('button', { name: 'panel-photo.pdf' })).toBeInTheDocument()
+    expect(saved[0]).toHaveProperty('fileIds', expect.arrayContaining([expect.any(String)]))
+  }, 20_000)
+
   it('has no panels or inverter on an add-on, and keeps them for when the type goes back', async () => {
     const saved = watchSaves()
     await open()
@@ -323,9 +345,9 @@ describe('Add Proposal', () => {
     const menu = within(screen.getByRole('navigation', { name: 'Proposal' }))
     expect(menu.getByRole('link', { name: /^Plans/ })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Plans' })).toBeInTheDocument()
-    for (const name of ['Documents', 'Order Checklist'])
+    for (const name of ['Documents to Sign', 'Submit Order'])
       expect(menu.queryByRole('link', { name })).not.toBeInTheDocument()
-    for (const name of ['Documents and order', 'Order Checklist'])
+    for (const name of ['1. Documents to Sign', '4. Order Approval Acknowledgement'])
       expect(screen.queryByRole('region', { name })).not.toBeInTheDocument()
     for (const heading of ['Build', 'Price and Terms', 'Plans and Order'])
       expect(menu.queryByText(heading)).not.toBeInTheDocument()

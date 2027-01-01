@@ -9,7 +9,7 @@ export type AccountAddition = 'file' | 'note' | 'contact' | 'referral'
 
 /** Saves each kind of addition. Finishes once the account on screen has it. */
 export interface AccountAdditions {
-  file: (files: NewFiles) => Promise<void>
+  file: (files: NewFiles) => Promise<unknown>
   note: (note: NewNote) => Promise<void>
   contact: (contact: NewContact) => Promise<void>
   referral: (referral: NewReferral) => Promise<void>

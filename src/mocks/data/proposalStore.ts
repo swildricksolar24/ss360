@@ -1,5 +1,4 @@
 import type {
-  ChecklistAnswers,
   NewProposal,
   Order,
   PlanChoice,
@@ -16,7 +15,7 @@ import {
   type ProposalForm,
 } from '../../features/proposals/newProposal'
 import { hasCreditCheck, isOpen } from '../../features/proposals/savedProposal'
-import { checklistGroups } from '../../features/proposals/checklistQuestions'
+import { acknowledgementIds } from '../../features/proposals/acknowledgements'
 import { powerOutput } from '../../features/proposals/backfeed'
 import { arrayTotals, inverterSize, proposalTotals } from '../../features/proposals/proposalTotals'
 import { warrantyTypeName, type Warranty } from '../../features/proposals/warranties'
@@ -35,7 +34,9 @@ interface PlanPick {
 }
 
 /** What the fake API keeps about a proposal. Who signs its documents comes from the site. */
-export type ProposalRecord = Omit<SavedProposal, 'signers' | 'acceptedForSite'> & {
+export type ProposalRecord = Omit<SavedProposal, 'signers' | 'acceptedForSite' | 'files' | 'siteFiles'> & {
+  /** Which of the site's files are part of it, by id. One that isn't here is, if it's a utility bill. */
+  fileLinks?: Record<string, boolean>
   /** How the plans were set up when a new price cleared them, for the next ones. */
   planPicks?: PlanPick[]
 }
@@ -319,9 +320,6 @@ function fromSample(proposal: Proposal): ProposalRecord {
   const plans = accepted
     ? [{ ...pickedPlan, name: named ?? first.name, status: 'Accepted' as const }]
     : [first, ...others]
-  const everyAnswer = Object.fromEntries(
-    checklistGroups(plans[0]).flatMap((g) => g.questions.map((q) => [q.id, q.options[0]])),
-  ) as ChecklistAnswers
 
   return {
     proposal,
@@ -352,11 +350,10 @@ function fromSample(proposal: Proposal): ProposalRecord {
             updatedOn: proposal.lastModified,
           }
         : null,
-    checklist: {
-      answers: order?.submittedOn ? { ...everyAnswer, recentPurchase: 'No' } : {},
-      notes: '',
-    },
-    files: order?.submittedOn ? [{ name: 'utility-bill.pdf', addedOn: order.submittedOn }] : [],
+    acknowledgement: order?.submittedOn
+      ? { checked: acknowledgementIds(plans[0]), by: order.accountRep, on: order.submittedOn }
+      : { checked: [], by: null, on: null },
+    orderNotes: [],
     submittedOn: order?.submittedOn ?? null,
   }
 }
@@ -457,9 +454,9 @@ export function newRecord(site: Site, content: NewProposal): ProposalRecord {
       equipment: [],
       breakdown: breakdownOf(content),
       productionKwh: 0,
-      checklist: { answers: {}, notes: '' },
+      acknowledgement: { checked: [], by: null, on: null },
+      orderNotes: [],
       credit: null,
-      files: [],
       submittedOn: null,
     },
     content,

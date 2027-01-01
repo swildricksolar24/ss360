@@ -2,17 +2,28 @@ import Download from '@mui/icons-material/Download'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
+import { useState } from 'react'
+import type { ProposalActions } from '../../api/proposals'
 import type { OrderDetail, ProposalDocument, SavedProposal } from '../../api/types'
 import { ListRow, PlainTable, RowList, StatusChip, useNotYetBuilt } from '../../components/data'
 import { formatCurrency, formatDate } from '../../lib/format'
 import { layout } from '../../theme'
 import { AccountSection } from '../accounts/AccountSection'
+import { OrderAcknowledgement } from '../proposals/OrderAcknowledgement'
+import { OrderNotes } from '../proposals/OrderNotes'
 import { documentNames } from '../proposals/savedProposal'
+import { filesOfSaved, useProposalFiles } from '../proposals/useProposalFiles'
 import { FactGrid } from './FactGrid'
 
 const documents: ProposalDocument[] = ['utilityPacket', 'agreement']
 
 const chip = (label: string | null) => <StatusChip label={label} />
+const pairSx = {
+  display: 'grid',
+  alignItems: 'start',
+  gap: 1.5,
+  gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
+}
 const columnSx = { display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }
 
 /** "utility-bill.pdf" is "utility-bill", a PDF. */
@@ -26,15 +37,19 @@ function fileParts(name: string) {
 export interface OrderOverviewProps {
   detail: OrderDetail
   saved: SavedProposal
-  /** For the office, which can add papers and sees the dealer's checklist notes. */
-  onUpload?: () => void
+  customer: string
+  /** Files and notes can be added here by the dealer and the office alike. */
+  actions: OrderPaperActions
 }
+export type OrderPaperActions = Pick<ProposalActions, 'addFiles' | 'linkFiles' | 'addOrderNote'>
 
 /** Where the order stands and what was sold on the left, its papers on the right, then the equipment. */
-export function OrderOverview({ detail, saved, onUpload }: OrderOverviewProps) {
+export function OrderOverview({ detail, saved, customer, actions }: OrderOverviewProps) {
   const { order, commission, equipment } = detail
   const { show, notice } = useNotYetBuilt()
   const plan = saved.plans[0]
+  const { buttons, windows } = useProposalFiles(filesOfSaved(saved, customer, actions))
+  const [noteDraft, setNoteDraft] = useState('')
 
   /** Live's download arrow, or "--" when there's no such file. */
   const download = (what: string, name: string, onFile: boolean) =>
@@ -48,14 +63,7 @@ export function OrderOverview({ detail, saved, onUpload }: OrderOverviewProps) {
 
   return (
     <>
-      <Box
-        sx={{
-          display: 'grid',
-          alignItems: 'start',
-          gap: 1.5,
-          gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
-        }}
-      >
+      <Box sx={pairSx}>
         <Box sx={columnSx}>
           <AccountSection title="Order Status">
             <FactGrid
@@ -133,37 +141,35 @@ export function OrderOverview({ detail, saved, onUpload }: OrderOverviewProps) {
           >
             <Box sx={{ color: 'text.secondary' }}>No addendums yet.</Box>
           </AccountSection>
-          <AccountSection
-            title="Order Docs"
-            action={
-              onUpload && (
-                <Button size="small" variant="outlined" onClick={onUpload}>
-                  Upload Documents
-                </Button>
-              )
-            }
-          >
+          <AccountSection title="Order Docs" action={<Box sx={{ display: 'flex', gap: 1 }}>{buttons}</Box>}>
             <PlainTable
               label="Order Docs"
-              rows={saved.files.map((f) => ({ ...fileParts(f.name), addedOn: f.addedOn }))}
-              getRowId={(f, i) => `${f.title}-${i}`}
+              rows={saved.files.map((f) => ({ ...fileParts(f.name), id: f.id, date: f.date }))}
+              getRowId={(f) => f.id}
               emptyText="No documents yet."
               columns={[
                 { label: 'Title', render: (f) => f.title },
                 { label: 'File Format', render: (f) => f.format },
-                { label: 'Upload Date', noWrap: true, render: (f) => formatDate(f.addedOn) },
+                { label: 'Upload Date', noWrap: true, render: (f) => formatDate(f.date) },
               ]}
             />
           </AccountSection>
         </Box>
       </Box>
-      {onUpload && (
-        <AccountSection title="Order Checklist Notes">
-          <Box sx={{ color: saved.checklist.notes ? undefined : 'text.secondary' }}>
-            {saved.checklist.notes || 'The dealer left no notes.'}
-          </Box>
+      <Box sx={pairSx}>
+        <AccountSection title="Order Notes">
+          <Box sx={{ color: 'text.secondary' }}>The dealer and the order processing team both see these.</Box>
+          <OrderNotes
+            notes={saved.orderNotes}
+            draft={noteDraft}
+            onDraft={setNoteDraft}
+            onAdd={actions.addOrderNote}
+          />
         </AccountSection>
-      )}
+        <AccountSection title="Order Approval Acknowledgement">
+          <OrderAcknowledgement plan={plan} saved={saved.acknowledgement} files={saved.files} locked />
+        </AccountSection>
+      </Box>
       <AccountSection title="Equipment">
         <PlainTable
           label="Equipment"
@@ -189,6 +195,7 @@ export function OrderOverview({ detail, saved, onUpload }: OrderOverviewProps) {
           ]}
         />
       </AccountSection>
+      {windows}
       {notice}
     </>
   )

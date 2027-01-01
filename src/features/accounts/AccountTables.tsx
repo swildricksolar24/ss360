@@ -30,7 +30,7 @@ import { accountPath, orderLinkPath, proposalPath } from '../../lib/paths'
 import { OpenRequest } from '../requests/OpenRequest'
 import type { AccountAddition } from './AccountAddDialog'
 import { accountCardPadding } from './accountCard'
-import { FileViewer } from './FileViewer'
+import { FileViewer, type FileViewerProps } from './FileViewer'
 import { NoteViewer } from './NoteViewer'
 import { ActivityPanel, type RecordActions } from './AccountRecordPanel'
 import { ContactWindow, ReferralWindow } from './PersonWindows'
@@ -453,21 +453,42 @@ const fileFilters: TableFilter<AccountFile>[] = [
   { id: 'date', label: 'Date', choices: dateChoices((f) => f.date) },
 ]
 
-function FilesTab({ detail, onAdd, records, sites }: AccountTableProps) {
-  const { files } = detail
+const FilesTab = ({ detail, onAdd, records, sites }: AccountTableProps) => (
+  <FilesTable
+    files={detail.files}
+    sites={sites ?? detail.sites}
+    toolbarEnd={<AddButton label="Add File" onClick={() => onAdd('file')} />}
+    onRename={records && ((id, name) => records.change('files', id, { name }))}
+    onDelete={records && ((id) => records.remove('files', id))}
+  />
+)
+
+export interface FilesTableProps extends Pick<
+  FileViewerProps,
+  'sites' | 'onRename' | 'onDelete' | 'onUnlink'
+> {
+  /** Makes it a section of the page, for a menu to go to. */
+  id?: string
+  files: readonly AccountFile[]
+  /** The buttons that add files. */
+  toolbarEnd: ReactNode
+}
+
+/** Files, and the window that shows one. Also on a site's proposals. */
+export function FilesTable({ id, files, toolbarEnd, ...viewer }: FilesTableProps) {
   const [open, setOpen] = useState<string | null>(null)
   // The arrows in a file's window step through them newest first, as the table starts.
   const newestFirst = [...files].sort((x, y) => y.date.localeCompare(x.date))
   return (
-    <TableTab title="Files">
+    <TableTab title="Files" id={id}>
       <DataTable
         {...shared}
         filterGroups={fileFilters}
-        toolbarEnd={<AddButton label="Add File" onClick={() => onAdd('file')} />}
+        toolbarEnd={toolbarEnd}
         label="Files"
         tableId="account-files"
         columns={fileColumns((f) => setOpen(f.id))}
-        rows={files}
+        rows={[...files]}
         getRowId={(f) => f.id}
         rowLabel={(f) => f.name}
         searchText={(f) => f.name}
@@ -475,13 +496,7 @@ function FilesTab({ detail, onAdd, records, sites }: AccountTableProps) {
         initialSort={{ columnId: 'date', direction: 'desc' }}
         emptyText={whenEmpty(files, 'No files yet.')}
       />
-      <FileViewer
-        files={newestFirst}
-        openId={open}
-        onOpen={setOpen}
-        sites={sites ?? detail.sites}
-        actions={records}
-      />
+      <FileViewer {...viewer} files={newestFirst} openId={open} onOpen={setOpen} />
     </TableTab>
   )
 }

@@ -398,6 +398,47 @@ Opens the proposal builder at `/proposal/new` with an empty "Proposal Name" inpu
 - **Equipment Warranty:** Manufacturer Warranty, panel 25 years, inverter 10. **Installer Warranty:** Roof Penetration and Workmanship (Standard or Extended, 10 years), Racking (Standard, 25 years).
 - **Notes:** an internal note, up to 2,400 characters.
 
+## Order, from accepted to approved
+
+The rep side was walked through on 2026-12-31, signed in as a Dealer, with a test proposal on a purchase plan, up to but not including Submit Order, and again with a loan (ICCU, 20 years). The rest (the office, and orders sent back) was read from the portal's public code and still has to be seen.
+
+**What the rep sees, step by step**
+
+- **Accept Proposal** asks to confirm: the proposal locks, and choosing another plan later means canceling this one and copying it or making a new one.
+- **After accepting**, the other plans are hidden (View Plans) and three cards sit side by side: the plan; a status card with Order Documents under it; and the Order Checklist. The bottom bar has Back, More, Save Checklist and Submit Order.
+- **The status card** lists Installation Agreement (Not Sent) and Utility Packet (Not Sent), each with Preview, then Order Checklist (Not Complete) and Order Submission (Not Ready), then Cancel Proposal and Submit Order.
+- **Preview** opens the document with an Audit Trail tab and Close, Print and Send for Signature. It doesn't say who it will go to: that is the Authorized Signee on the account's Details tab. Once sent, the status is "Out for Signature" and the buttons are Close, Print, Send Reminder and Cancel Install Agreement. The audit trail then shows when it was made and emailed.
+- **The checklist on a purchase plan** has six questions: home bought in the last 3 months (Yes, No); a utility bill that meets three criteria (Yes, No, N/A, Will Submit Later); the account holder's name on the packet, and the packet signed (Yes, No, N/A); the legal name on the agreement, and the agreement signed (Yes, No). Then Notes.
+- **A financed plan has one more question**, first under Document Verification: "Is the customer pre-qualified or approved by the financing company?" (Yes, No). No shows "The Customer must be pre-qualified or approved by the Financing Company in order to submit the order." and the checklist stays Not Complete. Nothing else differs.
+- **What turned Submit Order on:** on the purchase plan, the first two questions. The four document questions were still blank, no file was attached, and the packet wasn't sent. The agreement had already been sent. On the loan, nothing had been sent: with those two and the financing question answered the checklist was Complete, but Order Submission stayed Not Ready and Submit Order off.
+- **A site has one accepted proposal.** Accepting another offers to cancel the first, with or without an email to the customer. A copied proposal has to be saved before its plans can be accepted.
+- **What each utility bill answer does:** Yes and Will Submit Later complete it, without asking for the file. N/A opens a required Reason list. No keeps Submit Order off and says nothing about why.
+- **Document Verification has a green check from the start**, and keeps it when "No" shows a red "must be signed" line.
+- **Upload File(s)** is one drop area (CSV, DOC, DOCX, JPG, PDF, PNG, PPT, PPTX, XLS, XLSX, up to 100 MB) and doesn't ask what the file is.
+- **Save Checklist** saves with "Record Updated Successfully".
+- **Elsewhere:** the order is under Orders, Pending Submission, with Agreement, Utility Packet and Order Status (Ready). On the dashboard it counts under both "Documents Not Sent" and "Orders Ready To Submit".
+
+**The rep, on the accepted proposal (from the code)**
+
+- **Submit Order is on**, by the code, when the checklist is complete and the Installation Agreement has been sent (it doesn't have to be signed). The product owner says neither document has to be sent to submit. The loan walk-through fits the code. The redesign requires neither. Service proposals, and some leases, don't need the agreement. In the row menus, a third-party plan without a printed agreement doesn't either.
+- **The Utility Packet is optional.** Submitting without it opens "Utility Packet Not Sent": it may delay approval. Buttons: Do Not Send Document, Preview and Send Document.
+- **A complete checklist** needs an answer to every question outside the Utility Packet and Installation Agreement groups, which always count as complete. "No" keeps it incomplete for the financing question, and for the utility bill on a third-party plan. An answer can also ask for a note or a file (PDF, PNG or JPG, 10 MB). Our prototype takes any answer to every question instead.
+- **Saving the checklist** also happens by itself on Submit Order.
+- **Once submitted**, the checklist is locked and an order document can't be removed. Order Documents still takes uploads.
+
+**The office, on the order**
+
+- An Order Processor can only save, cancel or hold an order that is assigned to them. An Order Processor Admin can on any. Canceled, approved and held orders are locked.
+- The rep's checklist notes are on the order's Overview, as "Order Checklist Notes". Only the office has Upload Documents beside Order Docs there.
+- **Order Approval:** Yes approves. No asks whether it needs the Account Rep: Yes makes it Attention Required, No rejects it. Approving or rejecting then asks "Would you like to send a notification?" (No / Yes, Notify). Attention Required is saved without that question.
+- Hold and Cancel ask for a reason and who to notify (customer, DRM, dealer, account rep).
+
+**When an order is sent back**
+
+- It appears on the dashboard's "Order submitted requires attention" card.
+- The row menu there lists Install Agreement, Utility Packet, Submit Order, Cancel Proposal and View Proposal, but the code behind each one is empty.
+- The checklist stays locked and Submit Order does nothing, since the order already exists. No "submit again" was found in the code. The only ways to answer the office seem to be Order Documents, Files, Notes, Chat and Request Addendum.
+
 ## Order page
 
 Live: `/accountSetup/:id/site/:siteId/sales/:orderId/:tab` (tabs `commission`, `status`, `orderProcessing`, `projectOverview`). Prototype: `/accounts/:accountNumber/orders/:proposalNumber/:tab`. **Built.** Seen signed in as a Dealer on 2026-12-23.

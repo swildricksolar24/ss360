@@ -1,30 +1,29 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { Order } from '../../api/types'
-import { accountDetail, orders } from '../../mocks/data/dealer'
+import { orders } from '../../mocks/data/dealer'
 import { orderDetail } from '../../mocks/data/orderDetail'
 import { findProposal } from '../../mocks/data/proposalStore'
 import { InsideAccount } from '../../test/InsideAccount'
-import { withRouter } from '../../test/withRouter'
+import { savedSample } from '../../test/savedSample'
+import { withLeaveRouter } from '../../test/withRouter'
 import { OrderView } from './OrderView'
+
+const unchanged = () => Promise.reject(new Error('Not in Storybook'))
+const paperStubs = { addFiles: unchanged, linkFiles: unchanged, addOrderNote: unchanged }
 
 /** The first sample order like this, and the proposal it came from. */
 function sample(test: (o: Order) => boolean) {
   const order = orders.find(test)!
-  const { account } = accountDetail(order.accountNumber)!
   const record = findProposal(order.proposalNumber)!
   return {
     detail: orderDetail(order, record),
-    saved: {
-      ...record,
-      acceptedForSite: [],
-      signers: { agreement: account.email, utilityPacket: account.email },
-    },
+    saved: savedSample(record),
   }
 }
 
 /**
  * A submitted order, which opens inside its account (live: /accountSetup/:id/site/:siteId/sales/:orderId/…).
- * Everything on it is to read. Dates, prices and statuses are made up.
+ * Files and notes can be added. The rest is to read. Dates, prices and statuses are made up.
  */
 const meta = {
   title: 'Pages/Dealer/Account/Order',
@@ -35,8 +34,10 @@ const meta = {
     tab: 'overview',
     onTab: () => {},
     onRefresh: async () => {},
+    customer: 'Jordan Ellis',
+    actions: paperStubs,
   },
-  decorators: [withRouter()],
+  decorators: [withLeaveRouter],
 } satisfies Meta<typeof OrderView>
 
 export default meta

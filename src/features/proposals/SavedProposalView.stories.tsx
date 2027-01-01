@@ -7,6 +7,7 @@ import { proposalCatalog } from '../../mocks/data/proposalCatalog'
 import { findProposal } from '../../mocks/data/proposalStore'
 import { dealerInfo, standardSystemSettings, systemChoices, systemSettings } from '../../mocks/data/settings'
 import { InsideAccount } from '../../test/InsideAccount'
+import { savedSample } from '../../test/savedSample'
 import { withLeaveRouter } from '../../test/withRouter'
 import { SavedProposalView } from './SavedProposalView'
 
@@ -15,9 +16,7 @@ function sample(test: (p: Proposal) => boolean, change: Partial<SavedProposal> =
   const proposal = proposals.find(test)!
   const { account, sites } = accountDetail(proposal.accountNumber)!
   const saved: SavedProposal = {
-    ...findProposal(proposal.proposalNumber)!,
-    acceptedForSite: [],
-    signers: { agreement: account.email, utilityPacket: account.email },
+    ...savedSample(findProposal(proposal.proposalNumber)!),
     ...change,
   }
   return { saved, account, site: sites.find((s) => s.siteNumber === proposal.siteNumber)! }
@@ -55,8 +54,10 @@ const meta = {
       acceptPlan: unchanged,
       checkCredit: unchanged,
       sendDocument: unchanged,
-      saveChecklist: unchanged,
-      uploadFiles: unchanged,
+      acknowledge: unchanged,
+      addFiles: unchanged,
+      linkFiles: unchanged,
+      addOrderNote: unchanged,
       submitOrder: unchanged,
       completeDesign: unchanged,
       cancel: unchanged,
@@ -89,12 +90,12 @@ export const Draft: Story = {
   },
 }
 export const Sent: Story = { args: sample((p) => p.status === 'Sent') }
-/** Documents to send, then the checklist, then the order. */
+/** What was accepted, and the four steps to the order. Only the acknowledgement is required. */
 export const Accepted: Story = {
   args: sample((p) => p.orderStatus === 'Pending Submission' && p.agreement === 'Not Sent'),
 }
 export const OrderNeedsChanges: Story = { args: sample((p) => p.orderStatus === 'Attention Required') }
-/** With the office, so the checklist can only be read. */
+/** With the office, so the steps can only be read. */
 export const OrderSubmitted: Story = { args: sample((p) => p.orderStatus === 'Under Review') }
 export const Canceled: Story = { args: sample((p) => p.status === 'Canceled') }
 export const AcceptFailed: Story = {
@@ -130,11 +131,11 @@ export const PlansRemoved: Story = {
     },
   },
 }
-export const Upload: Story = {
+export const AddingFiles: Story = {
   ...Accepted,
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Upload Documents' }))
-    await expect(await screen.findByRole('dialog', { name: 'Upload Documents' })).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Add Files' }))
+    await expect(await screen.findByRole('dialog', { name: 'Add Files' })).toBeInTheDocument()
   },
 }
 

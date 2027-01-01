@@ -4,16 +4,18 @@ import { every } from '../../mocks/data/everyDealer'
 import { orderDetail } from '../../mocks/data/orderDetail'
 import { recordOf } from '../../mocks/data/proposalStore'
 import { officeStub } from '../../test/officeStubs'
+import { savedSample } from '../../test/savedSample'
 import { withLeaveRouter } from '../../test/withRouter'
 import { OfficeOrderView } from './OfficeOrderView'
+
+const unchanged = () => Promise.reject(new Error('Not in Storybook'))
 
 function sample(status: Order['orderStatus']) {
   const order = every.orders.find((o) => o.orderStatus === status)!
   const record = recordOf(order.proposalNumber)!
-  const { email } = every.accounts.find((a) => a.accountNumber === order.accountNumber)!
   return {
     detail: orderDetail(order, record),
-    saved: { ...record, acceptedForSite: [], signers: { agreement: email, utilityPacket: email } },
+    saved: savedSample(record),
   }
 }
 
@@ -30,7 +32,8 @@ const meta = {
     proposal: null,
     office: officeStub,
     onSaveReview: async () => {},
-    onUpload: async () => {},
+    customer: 'Jordan Ellis',
+    actions: { addFiles: unchanged, linkFiles: unchanged, addOrderNote: unchanged },
   },
   decorators: [withLeaveRouter],
 } satisfies Meta<typeof OfficeOrderView>

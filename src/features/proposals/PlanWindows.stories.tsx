@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite'
 import type { CreditCheck } from '../../api/types'
 import { accountDetail, proposals } from '../../mocks/data/dealer'
 import { findProposal } from '../../mocks/data/proposalStore'
+import { savedSample } from '../../test/savedSample'
 import { withLeaveRouter } from '../../test/withRouter'
 import {
   AcceptPlanDialog,
@@ -12,11 +13,7 @@ import {
 
 const proposal = proposals.find((p) => p.status === 'Created' && p.type === 'Solar')!
 const { account } = accountDetail(proposal.accountNumber)!
-const saved = {
-  ...findProposal(proposal.proposalNumber)!,
-  signers: { agreement: account.email, utilityPacket: account.email },
-  acceptedForSite: [],
-}
+const saved = savedSample(findProposal(proposal.proposalNumber)!)
 const plan = saved.plans[0]
 const credit: CreditCheck = {
   company: plan.company,

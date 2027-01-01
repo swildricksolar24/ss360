@@ -179,8 +179,9 @@ function add<K extends keyof Additions>(
   record: Omit<Additions[K][number], 'id'>,
 ) {
   const earlier = additionsTo(accountNumber)
-  const added = { ...record, id: `new-${earlier[tab].length}` }
+  const added = { ...record, id: `new-${earlier[tab].length}` } as Additions[K][number]
   additions.set(accountNumber, { ...earlier, [tab]: [...earlier[tab], added] })
+  return added
 }
 
 /** A line in the account's activity log, on the site it names, if it names one. */
@@ -195,6 +196,27 @@ export function addActivity(account: Account, activity: string, siteNumber = sit
 
 /** Who is signed in, for the "Created by" column. */
 export const author = () => signedInUser().name ?? signedInUser().email
+
+/** The account's files, with those added, renamed or deleted since the page loaded. */
+export const filesOf = (accountNumber: string) =>
+  asChanged(
+    accountNumber,
+    'files',
+    [...(accountDetail(accountNumber, every)?.files ?? []), ...additionsTo(accountNumber).files].filter(
+      isKept,
+    ),
+  )
+
+export const addFiles = (accountNumber: string, { files, siteNumber = null }: NewFiles) =>
+  files.map(({ name, utility }) =>
+    add(accountNumber, 'files', {
+      siteNumber,
+      name,
+      date: new Date().toISOString(),
+      type: utility ? 'Utility' : 'Other',
+      addedBy: author(),
+    }),
+  )
 
 function changeAccounts(accountNumbers: string[], change: Partial<Account>) {
   for (const n of accountNumbers) accountChanges.set(n, { ...accountChanges.get(n), ...change })
@@ -414,7 +436,7 @@ export const dealerHandlers = [
           proposals: proposalsOf(detail.account.accountNumber),
           designRequests: designRequestsOf(sitesOf(detail.account.accountNumber)),
           orders: ordersOf(detail.account.accountNumber),
-          files: asChanged(accountNumber, 'files', [...detail.files, ...more.files].filter(isKept)),
+          files: filesOf(accountNumber),
           notes: asChanged(accountNumber, 'notes', [...detail.notes, ...more.notes].filter(isKept)),
           activity: [...detail.activity, ...more.activity],
           contacts: asChanged(accountNumber, 'contacts', [...detail.contacts, ...more.contacts]),
@@ -427,16 +449,15 @@ export const dealerHandlers = [
   ),
   siteRequest('survey-requests', 'Site survey request sent'),
   siteRequest('survey-complete', 'Site survey marked complete'),
-  addition<NewFiles>('files', (accountNumber, { files, siteNumber = null }, now) => {
-    for (const { name, utility } of files)
-      add(accountNumber, 'files', {
-        siteNumber,
-        name,
-        date: now,
-        type: utility ? 'Utility' : 'Other',
-        addedBy: author(),
-      })
-    return files.length > 1 ? `${files.length} files added` : `File ${files[0].name} added`
+  http.post('/api/accounts/:accountNumber/files', async ({ params, request }) => {
+    const account = findAccount(params.accountNumber)
+    if (!account) return new HttpResponse(null, { status: 404 })
+    const sent = (await request.json()) as NewFiles
+    const { files, siteNumber } = sent
+    const added = addFiles(account.accountNumber, sent)
+    const said = files.length > 1 ? `${files.length} files added` : `File ${files[0].name} added`
+    addActivity(account, said, siteNumber ?? siteInText(said))
+    return HttpResponse.json(added, { status: 201 })
   }),
   addition<NewNote>(
     'notes',

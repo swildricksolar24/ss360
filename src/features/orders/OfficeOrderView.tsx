@@ -9,12 +9,11 @@ import { formatDate, formatDateTime } from '../../lib/format'
 import { accountPath, type OrderTab } from '../../lib/paths'
 import { AccountSection } from '../accounts/AccountSection'
 import { RecordFooter } from '../accounts/RecordFooter'
-import { UploadDocumentsDialog } from '../proposals/UploadDocumentsDialog'
 import { FactGrid } from './FactGrid'
 import { canAssign, canCancel, canHold, canReview } from './officeRules'
 import { OrderChecklistForm, type ReviewFormState } from './OrderChecklistForm'
 import { OrderCommissionTab } from './OrderCommissionTab'
-import { OrderOverview } from './OrderOverview'
+import { OrderOverview, type OrderPaperActions } from './OrderOverview'
 import { OrderProject } from './OrderProject'
 import { decision } from './orderReview'
 import { orderTabsFor } from './orderTabs'
@@ -30,7 +29,8 @@ export interface OfficeOrderViewProps {
   proposal: ReactNode
   office: OrderOffice
   onSaveReview: (review: OrderReview) => Promise<unknown>
-  onUpload: (files: string[]) => Promise<unknown>
+  customer: string
+  actions: OrderPaperActions
 }
 
 const savedMessages: Partial<Record<OrderStatus, string>> = {
@@ -49,15 +49,15 @@ export function OfficeOrderView({
   proposal,
   office,
   onSaveReview,
-  onUpload,
+  customer,
+  actions,
 }: OfficeOrderViewProps) {
   const { order, assignments, stop, review, financed } = detail
-  const { orderStatus, proposalNumber, accountNumber } = order
+  const { orderStatus, accountNumber } = order
   const assigned = assignments.at(-1)
   const formId = useId()
   const [form, setForm] = useState<ReviewFormState>({ dirty: false, saving: false })
   const onState = useCallback((state: ReviewFormState) => setForm(state), [])
-  const [uploading, setUploading] = useState(false)
   const [done, setDone] = useState<string | null>(null)
   const { show, notice } = useNotYetBuilt()
   const navigate = useNavigate()
@@ -88,7 +88,7 @@ export function OfficeOrderView({
       )}
       <PageTabs label="Order" tabs={orderTabsFor('Order Processor Admin')} value={tab} onChange={onTab} />
       {tab === 'overview' && (
-        <OrderOverview detail={detail} saved={saved} onUpload={() => setUploading(true)} />
+        <OrderOverview detail={detail} saved={saved} customer={customer} actions={actions} />
       )}
       {tab === 'proposal' && proposal}
       {tab === 'checklist' && (
@@ -176,16 +176,6 @@ export function OfficeOrderView({
         )}
       </RecordFooter>
 
-      {uploading && (
-        <UploadDocumentsDialog
-          onUpload={async (files) => {
-            await onUpload(files)
-            setUploading(false)
-            setDone(`Documents added to order ${proposalNumber}.`)
-          }}
-          onClose={() => setUploading(false)}
-        />
-      )}
       <Snackbar
         open={done !== null}
         autoHideDuration={4000}

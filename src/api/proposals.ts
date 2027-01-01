@@ -2,9 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiCreate, apiGet, apiPost } from './client'
 import type { SystemSettingsAnswer } from './settings'
 import type {
-  Checklist,
+  AcknowledgementId,
   CustomerProposal,
   DealerInfo,
+  NewFiles,
   NewProposal,
   PlanChoice,
   PlanShare,
@@ -61,8 +62,9 @@ export function useProposalSetup(accountNumber: string, siteNumber: string, enab
 export function useAddProposal(accountNumber: string, siteNumber: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (proposal: NewProposal) =>
-      apiCreate<Proposal>(`${sitePath(accountNumber, siteNumber)}/proposals`, proposal),
+    /** `fileIds`: the site's files to link to it. Left out, it gets the site's utility bills. */
+    mutationFn: ({ proposal, fileIds }: { proposal: NewProposal; fileIds?: string[] }) =>
+      apiCreate<Proposal>(`${sitePath(accountNumber, siteNumber)}/proposals`, { ...proposal, fileIds }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['proposals'] })
       return queryClient.invalidateQueries({ queryKey: ['accounts'] })
@@ -72,7 +74,7 @@ export function useAddProposal(accountNumber: string, siteNumber: string) {
 
 const savedKey = (proposalNumber: string) => ['proposals', proposalNumber]
 
-/** One proposal, with its plans, documents and order checklist. */
+/** One proposal, with its plans, documents and acknowledgement. */
 export function useSavedProposal(proposalNumber: string) {
   return useQuery({
     queryKey: savedKey(proposalNumber),
@@ -140,8 +142,12 @@ export function useProposalActions(proposalNumber: string) {
     /** Sends the customer the finance company's credit application. */
     checkCredit: () => act('credit-check'),
     sendDocument: (document: ProposalDocument) => act('documents', { document }),
-    saveChecklist: (checklist: Checklist) => act('checklist', checklist),
-    uploadFiles: (files: string[]) => act('files', { files }),
+    acknowledge: (checked: AcknowledgementId[]) => act('acknowledgement', { checked }),
+    /** Keeps new files with the site, and links them to the proposal. */
+    addFiles: (files: NewFiles['files']) => act('files', { files }),
+    /** Makes exactly these of the site's files part of the proposal. */
+    linkFiles: (ids: string[]) => act('link-files', { ids }),
+    addOrderNote: (note: string) => act('notes', { note }),
     submitOrder: () => act('submit'),
     /** The office's: the design team is done with it. */
     completeDesign: () => act('design-complete'),

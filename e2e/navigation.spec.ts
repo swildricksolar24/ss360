@@ -624,25 +624,25 @@ test('an order still to submit opens inside its account, with Orders selected', 
   await expect(page).toHaveURL(/\/accounts\/C\d+\/orders\/[\d-]+$/)
   const menu = page.getByRole('navigation', { name: 'Account' })
   await expect(menu.getByRole('link', { name: /^Orders/ })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('region', { name: 'Documents and order' })).toBeVisible()
+  await expect(page.getByRole('region', { name: '1. Documents to Sign' })).toBeVisible()
   await page.goBack()
   await expect(page.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible()
 })
 
-test('a dealer can finish the checklist and submit an order', async ({ page }) => {
+test('a dealer can acknowledge what an order needs and submit it', async ({ page }) => {
   await page.goto('/accounts/C1000130/proposals?site=130-0030-02')
   await page.getByRole('table', { name: 'Proposals' }).getByRole('link', { name: '130-0030-02-01' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '18 panel system' })).toBeInViewport()
-  // The top card stays in sight, from the top of the page to the checklist.
+  // The top card stays in sight, from the top of the page to the last step.
   const footer = page.getByRole('group', { name: 'Proposal actions' })
   const submit = footer.getByRole('button', { name: 'Submit Order' })
   await expect(submit).toBeInViewport({ ratio: 1 })
   await expect(submit).toBeDisabled()
-  const answers = page.getByRole('radio', { name: 'Yes' })
-  await expect(answers).toHaveCount(7)
-  for (const yes of await answers.all()) await yes.check()
+  const last = page.getByRole('region', { name: '4. Order Approval Acknowledgement' })
+  await expect(last.getByRole('checkbox')).toHaveCount(5)
+  for (const box of await last.getByRole('checkbox').all()) await box.check()
+  await expect(last.getByText('5 of 5 checked')).toBeVisible()
   await expect(submit).toBeInViewport({ ratio: 1 })
-  await page.getByRole('button', { name: 'Save Checklist' }).click()
   await submit.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Submit Order' }).click()
   await expect(page.getByText('Order submitted.')).toBeVisible()

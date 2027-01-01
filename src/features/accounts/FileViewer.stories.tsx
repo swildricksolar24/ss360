@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { screen, userEvent } from 'storybook/test'
+import { expect, screen, userEvent } from 'storybook/test'
 import { accountDetail } from '../../mocks/data/dealer'
 import { withRouter } from '../../test/withRouter'
 import { FileViewer } from './FileViewer'
@@ -15,7 +15,8 @@ const meta = {
     openId: files[0].id,
     onOpen: () => {},
     sites,
-    actions: { change: async () => {}, remove: async () => {} },
+    onRename: async () => {},
+    onDelete: async () => {},
   },
   decorators: [withRouter('/accounts')],
 } satisfies Meta<typeof FileViewer>
@@ -32,5 +33,13 @@ export const WithDetails: Story = {
 export const Expanded: Story = {
   play: async () => userEvent.click(await screen.findByRole('button', { name: 'Expand' })),
 }
-/** Without actions, as a DRM sees it: nothing to change or delete. */
-export const ReadOnly: Story = { args: { actions: undefined } }
+/** As a DRM sees it: nothing to change or delete. */
+export const ReadOnly: Story = { args: { onRename: undefined, onDelete: undefined } }
+/** Opened from a proposal: it can come off the proposal, but isn't deleted there. */
+export const OnAProposal: Story = {
+  args: { onDelete: undefined, onUnlink: async () => {} },
+  play: async () => {
+    await userEvent.click(await screen.findByRole('button', { name: 'Remove from Proposal' }))
+    await expect(await screen.findByText(/It stays with the site's files/)).toBeInTheDocument()
+  },
+}

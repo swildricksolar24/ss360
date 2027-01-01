@@ -778,6 +778,21 @@ export function accountDetail(
     type: (['Utility', 'Other', 'Archive', 'Other'] as const)[i],
     addedBy: account.accountRep,
   }))
+  // Whoever sent an order in had the site's utility bill.
+  for (const { proposalNumber, siteNumber, submittedOn } of from.orders)
+    if (
+      submittedOn &&
+      accountSites.some((s) => s.siteNumber === siteNumber) &&
+      !files.some((f) => f.siteNumber === siteNumber && f.type === 'Utility')
+    )
+      files.push({
+        id: `F-${proposalNumber}`,
+        siteNumber,
+        name: 'utility-bill.pdf',
+        date: submittedOn,
+        type: 'Utility',
+        addedBy: account.accountRep,
+      })
   const notes: AccountNote[] = Array.from({ length: n(3) }, (_, i) => ({
     id: `N${i + 1}`,
     siteNumber: accountProposals[i]?.siteNumber ?? siteAt(i),

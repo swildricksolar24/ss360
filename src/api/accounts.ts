@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import { apiCreate, apiDelete, apiGet, apiPost, apiPut } from './client'
 import type {
   Account,
+  AccountFile,
   AccountRepInfo,
   AccountDetail,
   AccountStatus,
@@ -144,7 +145,10 @@ export function useChangeRecord(accountNumber: string) {
   return useMutation({
     mutationFn: ({ tab, id, change }: { tab: AccountRecordTab; id: string; change: object }) =>
       apiPut(`/accounts/${accountNumber}/${tab}/${id}`, change),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+    onSuccess: (_, { tab }) => {
+      if (tab === 'files') void queryClient.invalidateQueries({ queryKey: ['proposals'] })
+      return queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
   })
 }
 
@@ -154,11 +158,24 @@ export function useDeleteRecord(accountNumber: string) {
   return useMutation({
     mutationFn: ({ tab, id }: { tab: AccountRecordTab; id: string }) =>
       apiDelete(`/accounts/${accountNumber}/${tab}/${id}`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['accounts'] }),
+    onSuccess: (_, { tab }) => {
+      if (tab === 'files') void queryClient.invalidateQueries({ queryKey: ['proposals'] })
+      return queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
   })
 }
 
-export const useAddFiles = (accountNumber: string) => useAddToAccount<NewFiles>(accountNumber, 'files')
+/** Answers with the files as they were saved. Proposals show the site's files, so they are read again too. */
+export function useAddFiles(accountNumber: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (added: NewFiles) => apiCreate<AccountFile[]>(`/accounts/${accountNumber}/files`, added),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['proposals'] })
+      return queryClient.invalidateQueries({ queryKey: ['accounts'] })
+    },
+  })
+}
 export const useAddNote = (accountNumber: string) => useAddToAccount<NewNote>(accountNumber, 'notes')
 export const useAddContact = (accountNumber: string) => useAddToAccount<NewContact>(accountNumber, 'contacts')
 export const useAddReferral = (accountNumber: string) =>

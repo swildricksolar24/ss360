@@ -16,8 +16,10 @@ import { requestFiles, requestFilesHint } from '../requests/attachments'
 
 export interface AddFileDialogProps {
   customer: string
+  /** For the utility bill: what is picked starts under Utility. */
+  utilityBill?: boolean
   /** Adds the files to the account. The window stays open with an error if this fails. */
-  onSubmit: (files: NewFiles) => Promise<void>
+  onSubmit: (files: NewFiles) => Promise<unknown>
   onClose: () => void
 }
 
@@ -28,7 +30,7 @@ type PickedFile = AttachedFile & { picked?: boolean; utility?: boolean }
  * Files to keep with an account: drop or browse for them, rename or remove any, then tick some or
  * all and file them under Utility.
  */
-export function AddFileDialog({ customer, onSubmit, onClose }: AddFileDialogProps) {
+export function AddFileDialog({ customer, utilityBill = false, onSubmit, onClose }: AddFileDialogProps) {
   const [files, setFiles] = useState<PickedFile[]>([])
   const [tried, setTried] = useState(false)
   const { state, send } = useFormSending()
@@ -44,14 +46,14 @@ export function AddFileDialog({ customer, onSubmit, onClose }: AddFileDialogProp
   function submit() {
     setTried(true)
     if (!files.length || Object.keys(nameErrors).length) return
-    void send(() =>
-      onSubmit({ files: files.map((f) => ({ name: f.name.trim(), utility: f.utility === true })) }),
-    )
+    void send(async () => {
+      await onSubmit({ files: files.map((f) => ({ name: f.name.trim(), utility: f.utility === true })) })
+    })
   }
 
   return (
     <FormDialog
-      title="Add Files"
+      title={utilityBill ? 'Add Utility Bill' : 'Add Files'}
       description={customer}
       size="md"
       submitLabel={files.length > 1 ? `Add ${files.length} Files` : 'Add File'}
@@ -65,7 +67,9 @@ export function AddFileDialog({ customer, onSubmit, onClose }: AddFileDialogProp
         label="Files"
         required
         files={files}
-        onChange={setFiles}
+        onChange={(next: PickedFile[]) =>
+          setFiles(next.map((f) => ({ ...f, utility: f.utility ?? utilityBill })))
+        }
         {...requestFiles}
         helperText={requestFilesHint}
         error={tried && !files.length ? 'Choose at least one file' : undefined}

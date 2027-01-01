@@ -1090,20 +1090,22 @@ export interface CustomerProposal {
   show: ProposalPart[]
 }
 
-export type ChecklistId =
-  | 'recentPurchase'
-  | 'utilityBill'
-  | 'financing'
-  | 'packetName'
-  | 'packetSigned'
-  | 'agreementName'
-  | 'agreementSigned'
-export type ChecklistAnswers = Partial<Record<ChecklistId, string>>
+export type AcknowledgementId = 'property' | 'utilityBill' | 'financing' | 'utilityPacket' | 'agreement'
 
-/** What the dealer confirms before submitting an order. */
-export interface Checklist {
-  answers: ChecklistAnswers
-  notes: string
+/** What the dealer says they understand before submitting an order. */
+export interface Acknowledgement {
+  checked: AcknowledgementId[]
+  /** Who checked the last of them, and when. Null until all are. */
+  by: string | null
+  on: string | null
+}
+
+/** Seen by both the dealer and the order processing team. */
+export interface OrderNote {
+  id: string
+  note: string
+  by: string
+  on: string
 }
 
 /** A proposal's own page. */
@@ -1165,10 +1167,15 @@ export interface SavedProposal {
   signers: Record<ProposalDocument, string>
   /** Others already accepted for the same site, by number. One of them has to go before this one is accepted. */
   acceptedForSite: string[]
-  checklist: Checklist
+  acknowledgement: Acknowledgement
+  /** Oldest first. */
+  orderNotes: OrderNote[]
   /** Null until the first credit check. */
   credit: CreditCheck | null
-  files: { name: string; addedOn: string }[]
+  /** The site's files that are part of this proposal, and so of its order. */
+  files: AccountFile[]
+  /** Everything on file for the site, to link more from. */
+  siteFiles: AccountFile[]
   /** When the order was last submitted. */
   submittedOn: string | null
 }

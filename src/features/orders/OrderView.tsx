@@ -9,7 +9,7 @@ import { proposalPath, type OrderTab } from '../../lib/paths'
 import { OrderChecklist } from './OrderChecklist'
 import { OrderCommissionTab } from './OrderCommissionTab'
 import { OrderHeading } from './OrderHeading'
-import { OrderOverview } from './OrderOverview'
+import { OrderOverview, type OrderPaperActions } from './OrderOverview'
 import { OrderProject } from './OrderProject'
 import { orderTabsFor } from './orderTabs'
 
@@ -19,13 +19,15 @@ export interface OrderViewProps {
   tab: OrderTab
   onTab: (tab: OrderTab) => void
   onRefresh: () => Promise<unknown>
+  customer: string
+  actions: OrderPaperActions
 }
 
 /**
- * A submitted order, inside its account under Orders: which one it is, then live's four tabs. Everything
- * is to read: changes are made on the proposal, which a card points to when the order needs them.
+ * A submitted order, inside its account under Orders: which one it is, then live's four tabs. Files
+ * and notes can be added here. Other changes are made on the proposal, which a card points to when the order needs them.
  */
-export function OrderView({ detail, saved, tab, onTab, onRefresh }: OrderViewProps) {
+export function OrderView({ detail, saved, tab, onTab, onRefresh, customer, actions }: OrderViewProps) {
   const { order } = detail
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
@@ -59,7 +61,9 @@ export function OrderView({ detail, saved, tab, onTab, onRefresh }: OrderViewPro
       )}
       <PageTabs label="Order" tabs={orderTabsFor('Dealer')} value={tab} onChange={onTab} />
       {tab === 'commission' && <OrderCommissionTab detail={detail} />}
-      {tab === 'overview' && <OrderOverview detail={detail} saved={saved} />}
+      {tab === 'overview' && (
+        <OrderOverview detail={detail} saved={saved} customer={customer} actions={actions} />
+      )}
       {tab === 'checklist' && <OrderChecklist review={detail.review} financed={detail.financed} />}
       {tab === 'project' && <OrderProject detail={detail} onRefresh={onRefresh} />}
     </Box>

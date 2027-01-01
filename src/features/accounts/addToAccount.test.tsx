@@ -35,7 +35,8 @@ function catchSent(path: string) {
   server.use(
     http.post(`/api/accounts/:accountNumber/${path}`, async ({ request }) => {
       sent.push(await request.json())
-      return new HttpResponse(null, { status: 204 })
+      // Adding files answers with them as they were saved. The page only waits for the answer.
+      return HttpResponse.json([], { status: 201 })
     }),
   )
   return sent

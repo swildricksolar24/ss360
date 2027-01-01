@@ -5,8 +5,8 @@ import FormControlLabel from '@mui/material/FormControlLabel'
 import Snackbar from '@mui/material/Snackbar'
 import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Link as RouterLink, useLocation, useNavigate } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router'
 import type { ProposalActions } from '../../api/proposals'
 import type {
   Account,
@@ -20,21 +20,19 @@ import type {
 import {
   ActionsMenu,
   ConfirmDialog,
-  ListRow,
   type MenuAction,
-  RowList,
   StatusChip,
   useNotYetBuilt,
 } from '../../components/data'
-import { formatDate } from '../../lib/format'
-import { accountPath, orderPath } from '../../lib/paths'
+import { accountPath } from '../../lib/paths'
 import { layout } from '../../theme'
 import { useAccountRequests } from '../accounts/accountRequests'
 import { RecordFooter } from '../accounts/RecordFooter'
 import { RecordHeading } from '../accounts/RecordHeading'
 import { OrderHeading } from '../orders/OrderHeading'
-import { OrderChecklist, type ChecklistState } from './OrderChecklist'
-import { isComplete } from './checklistQuestions'
+import { OrderSteps } from './OrderSteps'
+import { SubmitOrderDialog } from './SubmitOrderDialog'
+import { filesOfSaved, useProposalFiles } from './useProposalFiles'
 import { drawnArrays, hasPicture, useDownloadDesign } from './designPicture'
 import { NewProposalView, type ProposalFormHandle } from './NewProposalView'
 import { DocumentPreview } from './DocumentPreview'
@@ -66,14 +64,12 @@ import {
   proposalStep,
   type ProposalStep,
 } from './savedProposal'
-import { UploadDocumentsDialog } from './UploadDocumentsDialog'
-import { ProposalSection } from './ProposalSection'
 import { BuildPanel } from './BuildPanel'
 import { GeneratePlansButton } from './GeneratePlansButton'
 import { PlansLater } from './LaterSections'
 import { buildFromSaved } from './proposalBuild'
 import { ProposalHeader } from './ProposalHeader'
-import { proposalAnchor, useShowInProposalMenu, type ProposalMenuState } from './proposalMenu'
+import { orderSections, proposalAnchor, useShowInProposalMenu, type ProposalMenuState } from './proposalMenu'
 import { formFromProposal, hasSystem, itemLists } from './newProposal'
 import { CommissionDialog } from './CommissionDialog'
 import { belowHeader } from '../accounts/stickyHeader'
@@ -86,12 +82,11 @@ const creditTitle = (company: string) => (company === 'STF' ? 'Credit Check Hist
 /** Where the next step's button scrolls to. */
 const places = {
   plans: ['proposal-plans', 'See the plans'],
-  documents: ['proposal-documents', 'See the documents'],
-  checklist: ['proposal-checklist', 'Go to the Checklist'],
+  acknowledgement: ['proposal-acknowledgement', 'Go to the Acknowledgement'],
 } as const
 
 type Asking =
-  | { what: 'submit' | 'cancel' | 'commission' | 'upload' | 'design' | 'creditOverview' }
+  | { what: 'submit' | 'cancel' | 'commission' | 'design' | 'creditOverview' }
   | { what: 'share' | 'accept' | 'credit'; plan: string }
   | { what: 'part'; part: EditPart; addedOnly?: boolean }
   | { what: 'plan'; letter: string }
@@ -110,7 +105,9 @@ export interface SavedProposalViewProps {
   contactEmails?: string[]
   /** The site's notes. Left out inside an order, whose account has them. */
   notes?: ReactNode
-  /** Shows only the order still to submit: the next step, documents and checklist. */
+  /** Its files. Left out inside an order, whose steps list them. */
+  files?: ReactNode
+  /** Shows only the order still to submit: the next step, what was accepted and the order's steps. */
   asOrder?: boolean
   /** On an order's page in the office: everything is there to see, and only documents can be added. */
   readOnly?: boolean
@@ -121,7 +118,7 @@ export interface SavedProposalViewProps {
 /**
  * A saved proposal, from its first draft to its order. Its own page has a card at the top, a menu of its
  * parts on the left (useProposalMenu) and the build on the right (BuildPanel). Says what to do next, then has the live portal's cards in its order: the
- * system and its price, the plans, and once one is accepted, its documents and order checklist. Each
+ * system and its price, the plans, and once one is accepted, its order's steps (OrderSteps). Each
  * system's fields are open to change until a plan is accepted (NewProposalView).
  */
 export function SavedProposalView({
@@ -133,11 +130,12 @@ export function SavedProposalView({
   setup,
   contactEmails = [],
   notes,
+  files,
   asOrder = false,
   readOnly = false,
   office,
 }: SavedProposalViewProps) {
-  const { proposal, plans, removedPlans, checklist } = saved
+  const { proposal, plans, removedPlans } = saved
   const number = proposal.proposalNumber
   const open = !readOnly && isOpen(proposal)
   const withDealer = !readOnly && orderWithDealer(proposal)
@@ -152,8 +150,9 @@ export function SavedProposalView({
   const [reading, setReading] = useState<ProposalDocument | null>(null)
   const [generating, setGenerating] = useState(false)
   const [pickingPlan, setPickingPlan] = useState(false)
-  const [checklistState, setChecklistState] = useState<ChecklistState>({ dirty: false, saving: false })
-  const checklistId = useId()
+  /** An order note that is typed but not added yet. */
+  const [noteDraft, setNoteDraft] = useState('')
+  const orderFiles = useProposalFiles(filesOfSaved(saved, account.name, actions))
   const openRequest = useAccountRequests()
   const navigate = useNavigate()
   const { show, notice } = useNotYetBuilt()
@@ -207,9 +206,10 @@ export function SavedProposalView({
           { id: 'price' },
           { id: 'display' },
           ...(notes ? [{ id: 'notes' as const }] : []),
+          ...(files ? [{ id: 'files' as const, count: saved.files.length }] : []),
           { id: 'plans', count: plans.length },
           // An order starts once a plan is accepted.
-          ...(accepted ? [{ id: 'documents' as const }, { id: 'checklist' as const }] : []),
+          ...(accepted ? orderSections.map((id) => ({ id })) : []),
         ],
       }
   // The form says what is on it itself.
@@ -439,168 +439,37 @@ export function SavedProposalView({
     </PlansLater>
   )
   const orderBlock = (
-    <>
-      <Box
-        sx={{
-          display: 'grid',
-          alignItems: 'start',
-          gap: 1.5,
-          gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
+    <Box
+      sx={{
+        display: 'grid',
+        alignItems: 'start',
+        gap: 1.5,
+        gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${layout.pairedCardMinWidth}px), 1fr))`,
+      }}
+    >
+      {/* What was accepted, beside what's left to do about it. */}
+      {plansSection}
+      <OrderSteps
+        saved={saved}
+        readOnly={readOnly}
+        fileButtons={orderFiles.buttons}
+        onUploadBill={orderFiles.addBill}
+        noteDraft={noteDraft}
+        onNoteDraft={setNoteDraft}
+        onAddNote={readOnly ? undefined : actions.addOrderNote}
+        onAcknowledge={async (checked) => {
+          try {
+            await actions.acknowledge(checked)
+          } catch (error) {
+            setDone("Couldn't save the acknowledgement. Check your connection and try again.")
+            throw error
+          }
         }}
-      >
-        {!asOrder && plansSection}
-        <Box id="proposal-documents" {...place}>
-          <Box sx={{ display: 'grid', gap: 1.5 }}>
-            <ProposalSection title="Documents and order">
-              <RowList label="Documents and order">
-                {documents.map((document) => {
-                  const status = proposal[document]
-                  return (
-                    <ListRow
-                      key={document}
-                      title={documentNames[document]}
-                      detail={`${status === 'Not Sent' ? 'Goes' : 'Went'} to ${saved.signers[document]}`}
-                      end={
-                        <>
-                          <StatusChip
-                            label={status === 'Sent' ? 'Out for Signature' : status}
-                            tone={status === 'Sent' ? 'info' : undefined}
-                          />
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            aria-label={`Preview ${documentNames[document]}`}
-                            onClick={() => setReading(document)}
-                          >
-                            Preview
-                          </Button>
-                          {!readOnly && status !== 'Signed' && (
-                            <Button
-                              size="small"
-                              variant={status === 'Not Sent' ? 'contained' : 'outlined'}
-                              aria-label={`${status === 'Sent' ? 'Send Again' : 'Send'}: ${documentNames[document]}`}
-                              onClick={() => setAsking({ what: 'document', document })}
-                            >
-                              {status === 'Sent' ? 'Send Again' : 'Send'}
-                            </Button>
-                          )}
-                        </>
-                      }
-                    />
-                  )
-                })}
-                <ListRow
-                  title="Order Checklist"
-                  end={
-                    isComplete(checklist.answers, plans[0]) ? (
-                      <StatusChip label="Complete" />
-                    ) : (
-                      <StatusChip label="Not Complete" tone="warning" />
-                    )
-                  }
-                />
-                <ListRow
-                  title="Order Submission"
-                  detail={
-                    saved.submittedOn
-                      ? `Submitted ${formatDate(saved.submittedOn)}`
-                      : ready
-                        ? undefined
-                        : 'Finish and save the order checklist first'
-                  }
-                  end={
-                    <>
-                      {withDealer ? (
-                        <StatusChip
-                          label={
-                            proposal.orderStatus === 'Attention Required'
-                              ? 'Attention Required'
-                              : ready
-                                ? 'Ready'
-                                : 'Not Ready'
-                          }
-                          tone={
-                            proposal.orderStatus === 'Attention Required'
-                              ? undefined
-                              : ready
-                                ? 'success'
-                                : 'neutral'
-                          }
-                        />
-                      ) : (
-                        <StatusChip label={proposal.orderStatus ?? '--'} />
-                      )}
-                      {!readOnly && saved.submittedOn && (
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          component={RouterLink}
-                          to={orderPath(proposal)}
-                        >
-                          View Order
-                        </Button>
-                      )}
-                    </>
-                  }
-                />
-              </RowList>
-              {withDealer && (
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                  {!asOrder && (
-                    <Button variant="outlined" onClick={() => setAsking({ what: 'cancel' })}>
-                      Cancel Proposal
-                    </Button>
-                  )}
-                  <Button variant="contained" disabled={!ready} onClick={() => setAsking({ what: 'submit' })}>
-                    Submit Order
-                  </Button>
-                </Box>
-              )}
-            </ProposalSection>
-            <ProposalSection title="Order Documents">
-              <RowList label="Order Documents">
-                {saved.files.map((f, i) => (
-                  <ListRow
-                    key={`${f.name}-${i}`}
-                    dense
-                    title={f.name}
-                    detail={`Added ${formatDate(f.addedOn)}`}
-                  />
-                ))}
-                <ListRow
-                  dense
-                  detail={saved.files.length ? 'Add more files.' : 'No documents yet.'}
-                  end={
-                    <Button size="small" variant="outlined" onClick={() => setAsking({ what: 'upload' })}>
-                      Upload Documents
-                    </Button>
-                  }
-                />
-              </RowList>
-            </ProposalSection>
-          </Box>
-        </Box>
-      </Box>
-      <Box id="proposal-checklist" {...place}>
-        <OrderChecklist
-          plan={plans[0]}
-          saved={checklist}
-          locked={!withDealer}
-          id={checklistId}
-          ownBar={ownPage}
-          onState={setChecklistState}
-          onSave={async (answers) => {
-            try {
-              await finish(actions.saveChecklist(answers), 'Checklist saved.')
-            } catch (error) {
-              // Also said here, as the checklist can be out of sight. The green bar says it itself.
-              if (!ownPage) setDone("Couldn't save the checklist. Check your connection and try again.")
-              throw error
-            }
-          }}
-        />
-      </Box>
-    </>
+        onPreview={setReading}
+        onSend={(document) => setAsking({ what: 'document', document })}
+        onSubmit={() => setAsking({ what: 'submit' })}
+      />
+    </Box>
   )
 
   const actionButtons = (
@@ -724,6 +593,7 @@ export function SavedProposalView({
           onSave={async (content) => (await saveContent(content)).proposal}
           onGenerate={generate}
           notes={notes}
+          files={files}
           page={{
             ref: form,
             proposal: saved,
@@ -786,6 +656,7 @@ export function SavedProposalView({
           commissionShown={commissionShown}
           onShowCommission={setCommissionShown}
           editing={editing}
+          files={files}
           plans={plansSection || (proposal.status === 'Draft' && noPlans)}
           order={accepted ? orderBlock : undefined}
           onDownloadDesign={() => void downloadDesign()}
@@ -817,6 +688,7 @@ export function SavedProposalView({
             site={site}
             hideCosts={hideCosts}
             notes={notes}
+            files={files}
             // On its own page the build panel's dollar sign opens it.
             commission={ownPage ? undefined : { shown: commissionShown, onShow: setCommissionShown }}
           />
@@ -843,21 +715,9 @@ export function SavedProposalView({
         >
           {actionButtons}
           {accepted && (
-            <>
-              {/* Both stay off while the order is with the office. */}
-              <Button
-                type="submit"
-                form={checklistId}
-                variant="outlined"
-                disabled={!checklistState.dirty}
-                loading={checklistState.saving}
-              >
-                Save Checklist
-              </Button>
-              <Button variant="contained" disabled={!ready} onClick={() => setAsking({ what: 'submit' })}>
-                Submit Order
-              </Button>
-            </>
+            <Button variant="contained" disabled={!ready} onClick={() => setAsking({ what: 'submit' })}>
+              Submit Order
+            </Button>
           )}
         </RecordFooter>
       )}
@@ -985,27 +845,19 @@ export function SavedProposalView({
         </ConfirmDialog>
       )}
       {asking?.what === 'submit' && (
-        <ConfirmDialog
-          title="Submit this order?"
-          confirmLabel="Submit Order"
-          failedMessage="Couldn't submit the order. Check your connection and try again."
-          onConfirm={() => finish(actions.submitOrder(), 'Order submitted.')}
+        <SubmitOrderDialog
+          saved={saved}
+          onSubmit={async () => {
+            // One that was typed but not added is meant for the order too.
+            const note = noteDraft.trim()
+            if (note) {
+              await actions.addOrderNote(note)
+              setNoteDraft('')
+            }
+            await finish(actions.submitOrder(), 'Order submitted.')
+          }}
           onClose={close}
-        >
-          <Typography>
-            The office reviews order {number} next. The checklist can't be changed while they do.
-          </Typography>
-          {documents.some((d) => proposal[d] !== 'Signed') && (
-            <Typography>
-              Not signed yet:{' '}
-              {documents
-                .filter((d) => proposal[d] !== 'Signed')
-                .map((d) => documentNames[d])
-                .join(' and ')}
-              .
-            </Typography>
-          )}
-        </ConfirmDialog>
+        />
       )}
       {asking?.what === 'cancel' && (
         <CancelProposalDialog
@@ -1025,15 +877,7 @@ export function SavedProposalView({
           <Typography>{proposal.accountRep} will be told that the design is complete.</Typography>
         </ConfirmDialog>
       )}
-      {asking?.what === 'upload' && (
-        <UploadDocumentsDialog
-          onUpload={async (names) => {
-            await finish(actions.uploadFiles(names), 'Documents uploaded.')
-            close()
-          }}
-          onClose={close}
-        />
-      )}
+      {orderFiles.windows}
       <Snackbar
         open={done !== null}
         autoHideDuration={4000}

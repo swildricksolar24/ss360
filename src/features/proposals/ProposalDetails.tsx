@@ -44,6 +44,8 @@ export interface ProposalDetailsProps {
   hideCosts: boolean
   /** The site's notes. Left out inside an order, whose account has them. */
   notes?: ReactNode
+  /** The proposal's files. Left out inside an order, which lists them itself. */
+  files?: ReactNode
   /** Shows the commission with the price, once asked. Left out where Your Build opens it. */
   commission?: { shown: boolean; onShow: (shown: boolean) => void }
 }
@@ -54,7 +56,7 @@ export interface ProposalEditing {
 }
 
 /** What was filled in on the proposal form, in the live portal's cards and order, to read. */
-export function ProposalDetails({ saved, site, hideCosts, notes, commission }: ProposalDetailsProps) {
+export function ProposalDetails({ saved, site, hideCosts, notes, files, commission }: ProposalDetailsProps) {
   const { content, breakdown, equipment } = saved
   const { arrays } = breakdown
   const money = (n: number | null) => (hideCosts ? hidden : formatCurrency(n))
@@ -140,6 +142,7 @@ export function ProposalDetails({ saved, site, hideCosts, notes, commission }: P
         <ShownList parts={content.show} />
       </ProposalSection>
       {notes}
+      {files}
     </>
   )
 }

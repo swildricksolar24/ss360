@@ -7,8 +7,10 @@ import { accountPath } from '../../lib/paths'
 import { useRole } from '../auth/signedInUser'
 import { useOrderOffice } from '../orders/useOrderOffice'
 import { AccountScreen } from '../accounts/AccountScreen'
+import { filesOfSaved } from './useProposalFiles'
 import { isOpen } from './savedProposal'
 import { InternalNotes } from './InternalNotes'
+import { ProposalFiles } from './ProposalFiles'
 import { SavedProposalView } from './SavedProposalView'
 
 interface Loaded {
@@ -88,6 +90,12 @@ function OneProposal({ account, site, saved, contactEmails }: Loaded) {
         actions={actions}
         contactEmails={contactEmails}
         notes={<InternalNotes {...saved.proposal} />}
+        files={
+          <ProposalFiles
+            accountNumber={account.accountNumber}
+            source={filesOfSaved(saved, account.name, actions)}
+          />
+        }
         office={
           role === 'Dealer'
             ? undefined

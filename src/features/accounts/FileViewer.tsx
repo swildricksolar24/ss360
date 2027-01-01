@@ -24,7 +24,7 @@ import { splitFileName, TextField, useFormSending } from '../../components/form'
 import { formatDateTime } from '../../lib/format'
 import { layout, shadow } from '../../theme'
 import { fileFor, fileKind, isPicture } from './accountFiles'
-import { Facts, type RecordActions } from './AccountRecordPanel'
+import { Facts } from './AccountRecordPanel'
 
 export interface FileViewerProps {
   /** The files, in the order the arrows step through them. */
@@ -34,15 +34,19 @@ export interface FileViewerProps {
   onOpen: (id: string | null) => void
   /** The account's sites, for the file's details. */
   sites: readonly Site[]
-  /** Renames and deletes the file. Left out, the window only shows it. */
-  actions?: RecordActions
+  /** Left out, the file can't be renamed here. */
+  onRename?: (id: string, name: string) => Promise<unknown>
+  /** Deletes the file for good. */
+  onDelete?: (id: string) => Promise<unknown>
+  /** On a proposal, in place of deleting: takes the file off it. */
+  onUnlink?: (id: string) => Promise<unknown>
 }
 
 /**
  * One of an account's files, shown large: Rename, Share, Print and Download over it, Details when
  * asked for, Expand to fill the screen, arrows to the files before and after it, then Delete and Done.
  */
-export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewerProps) {
+export function FileViewer({ files, openId, onOpen, sites, onRename, onDelete, onUnlink }: FileViewerProps) {
   const index = files.findIndex((f) => f.id === openId)
   const file = files[index] as AccountFile | undefined
   const [renaming, setRenaming] = useState(false)
@@ -119,12 +123,14 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
       <Dialog open onClose={close} aria-labelledby={titleId} fullWidth maxWidth="lg" fullScreen={expanded}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', px: 2, pt: 2, pb: 1.5 }}>
           <Box sx={{ flex: '1 1 240px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
-            {renaming && actions ? (
+            {renaming && onRename ? (
               <RenameFile
                 key={file.id}
                 file={file}
                 taken={files.filter((f) => f.id !== file.id).map((f) => f.name.toLowerCase())}
-                onSave={(name) => actions.change('files', file.id, { name })}
+                onSave={async (name) => {
+                  await onRename(file.id, name)
+                }}
                 onDone={() => setRenaming(false)}
               />
             ) : (
@@ -137,7 +143,7 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
             )}
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-            {actions && !renaming && tool('Rename', <DriveFileRenameOutline />, () => setRenaming(true))}
+            {onRename && !renaming && tool('Rename', <DriveFileRenameOutline />, () => setRenaming(true))}
             {tool('Share', <ShareOutlined />, () => show('Share'))}
             {tool('Print', <PrintOutlined />, () => show('Print'))}
             {tool('Download', <FileDownloadOutlined />, () => show('Download'))}
@@ -207,9 +213,14 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
           )}
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 2, pb: 2 }}>
-          {actions && (
+          {onDelete && (
             <Button variant="contained" color="error" onClick={() => setDeleting(true)}>
               Delete
+            </Button>
+          )}
+          {onUnlink && (
+            <Button variant="outlined" onClick={() => setDeleting(true)}>
+              Remove from Proposal
             </Button>
           )}
           <Typography variant="body2" color="textSecondary" sx={{ mx: 'auto', px: 1 }}>
@@ -220,13 +231,28 @@ export function FileViewer({ files, openId, onOpen, sites, actions }: FileViewer
           </Button>
         </Box>
       </Dialog>
-      {deleting && actions && (
+      {deleting && onUnlink && (
+        <ConfirmDialog
+          title="Remove this file from the proposal?"
+          confirmLabel="Remove"
+          failedMessage="Couldn't remove the file. Check your connection and try again."
+          onConfirm={async () => {
+            await onUnlink(file.id)
+            setDeleting(false)
+            close()
+          }}
+          onClose={() => setDeleting(false)}
+        >
+          It stays with the site's files, so you can link it again.
+        </ConfirmDialog>
+      )}
+      {deleting && onDelete && (
         <ConfirmDialog
           title="Delete this file?"
           confirmLabel="Delete File"
           failedMessage="Couldn't delete the file. Check your connection and try again."
           onConfirm={async () => {
-            await actions.remove('files', file.id)
+            await onDelete(file.id)
             setDeleting(false)
             close()
           }}

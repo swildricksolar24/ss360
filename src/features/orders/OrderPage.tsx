@@ -99,7 +99,7 @@ function Order({ accountNumber, proposalNumber, tab }: OrderProps) {
   )
 }
 
-/** An order still to submit: its next step, documents and checklist. */
+/** An order still to submit: what was accepted, and the steps to send it in. */
 function Pending({ saved, onSubmitted }: { saved: SavedProposal; onSubmitted: () => void }) {
   const { accountNumber, proposalNumber, siteNumber } = saved.proposal
   const actions = useProposalActions(proposalNumber)
@@ -146,7 +146,10 @@ function Pending({ saved, onSubmitted }: { saved: SavedProposal; onSubmitted: ()
 
 function Loaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
   const navigate = useNavigate()
-  const order = useOrder(saved.proposal.proposalNumber)
+  const { accountNumber, proposalNumber } = saved.proposal
+  const order = useOrder(proposalNumber)
+  const actions = useProposalActions(proposalNumber)
+  const customer = useAccount(accountNumber).data?.account.name ?? ''
   return (
     <QueryState query={order} label="this order">
       {(detail) => (
@@ -156,6 +159,8 @@ function Loaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
           tab={tab}
           onTab={(next) => void navigate(orderPath(saved.proposal, next))}
           onRefresh={() => order.refetch({ throwOnError: true })}
+          customer={customer}
+          actions={actions}
         />
       )}
     </QueryState>
@@ -202,7 +207,8 @@ function OfficeLoaded({ saved, tab }: { saved: SavedProposal; tab: OrderTab }) {
             onRefresh={() => order.refetch({ throwOnError: true })}
             office={office}
             onSaveReview={(review) => saveReview(proposalNumber, review)}
-            onUpload={actions.uploadFiles}
+            customer={account?.account.name ?? ''}
+            actions={actions}
             proposal={
               account &&
               site && (

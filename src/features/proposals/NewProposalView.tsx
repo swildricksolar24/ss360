@@ -103,6 +103,8 @@ export interface NewProposalViewProps {
   backTo?: string
   /** The site's notes, which are saved on their own. */
   notes?: ReactNode
+  /** Its files, which are the site's too and are saved on their own. */
+  files?: ReactNode
   /** Saves the proposal and returns it. A new one's own page opens then. Stays with an error if this fails. */
   onSave: (proposal: NewProposal) => Promise<Proposal>
   /** Asks for a design for a new one's site. Left out for people who can't. */
@@ -127,6 +129,7 @@ export function NewProposalView({
   page,
   backTo,
   notes,
+  files,
   onSave,
   onDesignRequest,
   onSurveyRequest,
@@ -280,6 +283,7 @@ export function NewProposalView({
       { id: 'price' },
       { id: 'display' },
       ...(notes ? [{ id: 'notes' as const }] : []),
+      ...(files ? [{ id: 'files' as const }] : []),
       { id: 'plans', count: editing?.plans.length ?? 0 },
     ],
   })
@@ -449,6 +453,7 @@ export function NewProposalView({
         </ProposalSection>
 
         {notes}
+        {files}
 
         {page?.plans ?? (
           <PlansLater>

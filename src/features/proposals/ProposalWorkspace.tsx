@@ -33,9 +33,11 @@ export interface ProposalWorkspaceProps {
   onShowCommission: (shown: boolean) => void
   /** Left out when the proposal can't change: the parts are then only to read. */
   editing?: ProposalEditing
+  /** The proposal's files, under everything else on the Proposal tab. */
+  files?: ReactNode
   /** The Plans tab: the plans side by side, or how to get some. */
   plans: ReactNode
-  /** The Order tab, once a plan is accepted: its documents and checklist. */
+  /** The Order tab, once a plan is accepted: its documents, files, notes and acknowledgement. */
   order?: ReactNode
   onDownloadDesign: () => void
   onDesignRequest?: () => void
@@ -56,6 +58,7 @@ export function ProposalWorkspace({
   commissionShown,
   onShowCommission,
   editing,
+  files,
   plans,
   order,
   onDownloadDesign,
@@ -107,6 +110,7 @@ export function ProposalWorkspace({
                 onEditCommission={editing && (() => editing.onEdit('commission'))}
               />
             </Box>
+            {files && <Box sx={{ gridColumn: '1 / -1', minWidth: 0 }}>{files}</Box>}
           </Box>
         )}
         {tab === 'plans' && plans}
