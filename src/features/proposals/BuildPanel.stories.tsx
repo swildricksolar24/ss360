@@ -57,6 +57,10 @@ export const FieldsMissing: Story = {
 export const PlansGenerated: Story = {
   args: { generate: { onGenerate: fn(), busy: false, state: 'off', note: 'Plans are up to date.' } },
 }
+/** In the same place once a plan is accepted. */
+export const ReadyToSubmit: Story = {
+  args: { generate: undefined, submit: { label: 'Submit Order', onSubmit: fn() } },
+}
 export const CostsHidden: Story = { args: { costsShown: false } }
 export const Empty: Story = {
   args: {

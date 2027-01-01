@@ -13,7 +13,7 @@ import { layout, radius, textStyle } from '../../theme'
 import { listAdd, listDetail, listTitles, pickedItems, type ItemList, type Quantities } from './newProposal'
 import { QuantityField } from './QuantityField'
 import { ProposalSection } from './ProposalSection'
-import { useCardsOrTable, ViewSwitch } from './ViewSwitch'
+import { useCardsOrTable, ViewSwitch, type CardsOrTable } from './ViewSwitch'
 
 export interface ItemsSectionProps {
   list: ItemList
@@ -42,15 +42,7 @@ export function ItemsSection({
   const title = listTitles[list]
   const [view, setView] = useCardsOrTable(list)
   const rows = pickedItems(items, picked)
-  type Row = (typeof rows)[number]
-  const total = formatCurrency(rows.reduce((sum, { item, qty }) => sum + item.price * qty, 0))
-
-  const name = ({ item }: Row) => (
-    <>
-      {item.name} {item.info && <InfoTip label={`About ${item.name}`}>{item.info}</InfoTip>}
-    </>
-  )
-  const quantity = ({ item }: Row) => (
+  const quantity = ({ item }: ItemRow) => (
     <QuantityField
       of={item.name}
       value={picked[item.id]}
@@ -58,7 +50,7 @@ export function ItemsSection({
       error={errors?.[item.id]}
     />
   )
-  const remove = ({ item }: Row) => (
+  const remove = ({ item }: ItemRow) => (
     <Tooltip title="Remove">
       <IconButton
         size="small"
@@ -90,71 +82,114 @@ export function ItemsSection({
           {rows.length > 0 && <ViewSwitch label={`Show ${title} as`} value={view} onChange={setView} />}
         </Box>
       </Box>
-      {rows.length > 0 &&
-        (view === 'table' ? (
-          <PlainTable
-            label={title}
-            rows={rows}
-            getRowId={({ item }) => item.id}
-            emptyText=""
-            columns={[
-              { label: 'Description', render: name, total: hideCosts ? undefined : 'Total' },
-              { label: listDetail[list], render: ({ item }) => item.detail },
-              { label: 'Qty', render: quantity },
-              ...(hideCosts
-                ? []
-                : [
-                    {
-                      label: 'Unit Cost',
-                      align: 'right' as const,
-                      noWrap: true,
-                      render: ({ item }: Row) => formatCurrency(item.price),
-                    },
-                    {
-                      label: 'Net Cost',
-                      align: 'right' as const,
-                      noWrap: true,
-                      render: ({ item, qty }: Row) => formatCurrency(item.price * qty),
-                      total,
-                    },
-                  ]),
-              { label: 'Actions', align: 'right', render: remove },
-            ]}
-          />
-        ) : (
-          <>
-            <Box component="ul" aria-label={title} sx={itemGridSx}>
-              {rows.map((row) => (
-                <Box key={row.item.id} component="li" sx={itemCardSx}>
-                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-                    <Box sx={{ ...textStyle.label, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-                      {name(row)}
-                      <Typography variant="body2" color="textSecondary">
-                        {row.item.detail}
-                        {!hideCosts && ` · ${formatCurrency(row.item.price)}`}
-                      </Typography>
-                    </Box>
-                    {remove(row)}
-                  </Box>
-                  <Box sx={itemCardEndSx}>
-                    {quantity(row)}
-                    {!hideCosts && (
-                      <Typography component="span" variant="subtitle2">
-                        {formatCurrency(row.item.price * row.qty)}
-                      </Typography>
-                    )}
-                  </Box>
-                </Box>
-              ))}
-            </Box>
-            {!hideCosts && (
-              <Typography variant="subtitle2" sx={{ textAlign: 'right' }}>
-                Total {total}
-              </Typography>
-            )}
-          </>
-        ))}
+      {rows.length > 0 && (
+        <ItemRows
+          list={list}
+          rows={rows}
+          view={view}
+          hideCosts={hideCosts}
+          quantity={quantity}
+          remove={remove}
+        />
+      )}
     </ProposalSection>
+  )
+}
+
+interface ItemRow {
+  item: Pick<CatalogItem, 'id' | 'name' | 'detail' | 'price' | 'info'>
+  qty: number
+}
+
+export interface ItemRowsProps {
+  list: ItemList
+  rows: ItemRow[]
+  view: CardsOrTable
+  hideCosts: boolean
+  /** A field to change it. Left out where it's only read. */
+  quantity?: (row: ItemRow) => ReactNode
+  remove?: (row: ItemRow) => ReactNode
+}
+
+/** The items on a proposal, as cards or a table: with fields while it can change, or to read. */
+export function ItemRows({ list, rows, view, hideCosts, quantity, remove }: ItemRowsProps) {
+  const title = listTitles[list]
+  const total = formatCurrency(rows.reduce((sum, { item, qty }) => sum + item.price * qty, 0))
+  const name = ({ item }: ItemRow) => (
+    <>
+      {item.name} {item.info && <InfoTip label={`About ${item.name}`}>{item.info}</InfoTip>}
+    </>
+  )
+  if (view === 'table')
+    return (
+      <PlainTable
+        label={title}
+        rows={rows}
+        getRowId={({ item }) => item.id}
+        emptyText=""
+        columns={[
+          { label: 'Description', render: name, total: hideCosts ? undefined : 'Total' },
+          { label: listDetail[list], render: ({ item }) => item.detail },
+          { label: 'Qty', render: quantity ?? (({ qty }) => qty) },
+          ...(hideCosts
+            ? []
+            : [
+                {
+                  label: 'Unit Cost',
+                  align: 'right' as const,
+                  noWrap: true,
+                  render: ({ item }: ItemRow) => formatCurrency(item.price),
+                },
+                {
+                  label: 'Net Cost',
+                  align: 'right' as const,
+                  noWrap: true,
+                  render: ({ item, qty }: ItemRow) => formatCurrency(item.price * qty),
+                  total,
+                },
+              ]),
+          ...(remove ? [{ label: 'Actions', align: 'right' as const, render: remove }] : []),
+        ]}
+      />
+    )
+  return (
+    <>
+      <Box component="ul" aria-label={title} sx={itemGridSx}>
+        {rows.map((row) => (
+          <Box key={row.item.id} component="li" sx={itemCardSx}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
+              <Box sx={{ ...textStyle.label, flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                {name(row)}
+                <Typography variant="body2" color="textSecondary">
+                  {row.item.detail}
+                  {!hideCosts && ` · ${formatCurrency(row.item.price)}`}
+                </Typography>
+              </Box>
+              {remove?.(row)}
+            </Box>
+            <Box sx={itemCardEndSx}>
+              {quantity ? (
+                quantity(row)
+              ) : (
+                <Typography component="span" variant="body2">
+                  Qty {row.qty}
+                </Typography>
+              )}
+              {!hideCosts && (
+                <Typography component="span" variant="subtitle2">
+                  {formatCurrency(row.item.price * row.qty)}
+                </Typography>
+              )}
+            </Box>
+          </Box>
+        ))}
+      </Box>
+      {!hideCosts && (
+        <Typography variant="subtitle2" sx={{ textAlign: 'right' }}>
+          Total {total}
+        </Typography>
+      )}
+    </>
   )
 }
 

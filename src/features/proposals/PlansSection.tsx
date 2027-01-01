@@ -176,8 +176,6 @@ const planCards = {
     bgcolor: 'st.toolStrip',
     verticalAlign: 'top',
   },
-  // Narrow columns only have room for the name and the button to remove it.
-  [`@container (max-width: ${layout.planTiles - 1}px)`]: { '& thead .tile': { display: 'none' } },
   // The names it brings along lie over the other tops.
   '& thead > tr > td': { zIndex: 2 },
   '& tbody tr > *': {
@@ -419,29 +417,6 @@ const GroupHeading = ({ title, line = true }: { title: string; line?: boolean })
   </Box>
 )
 
-/** The brand's orange, in both modes, with the plan's letter. An empty place has it in gray. */
-const LetterTile = ({ letter, there }: { letter: string; there: boolean }) => (
-  <Box
-    component="span"
-    className="tile"
-    // The plan's name beside it says it already.
-    aria-hidden
-    sx={{
-      width: (theme) => theme.spacing(2.5),
-      height: (theme) => theme.spacing(2.5),
-      flex: 'none',
-      display: 'grid',
-      placeItems: 'center',
-      borderRadius: `${radius.control}px`,
-      bgcolor: there ? color.brand.orange : 'st.pill',
-      color: there ? 'st.onCallToAction' : 'text.secondary',
-      ...textStyle.chip,
-    }}
-  >
-    {letter}
-  </Box>
-)
-
 const flash = keyframes`
   from { background-color: ${color.brand.orange}; }
 `
@@ -613,12 +588,9 @@ export function PlansSection({
     )
   }
   const name = (letter: string, there = true) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, whiteSpace: 'nowrap' }}>
-      <LetterTile letter={letter} there={there} />
-      <Typography variant="subtitle2" component="p" color={there ? 'inherit' : 'textSecondary'}>
-        Plan {letter}
-      </Typography>
-    </Box>
+    <Typography variant="subtitle2" component="p" noWrap color={there ? 'inherit' : 'textSecondary'}>
+      Plan {letter}
+    </Typography>
   )
   const chip = (plan: ProposalPlan) => (
     <StatusChip

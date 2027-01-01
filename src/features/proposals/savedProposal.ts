@@ -43,13 +43,6 @@ export const canRemovePlan = ({ letter, status }: ProposalPlan) => letter !== 'A
 /** Only Plan A includes one, and only where there is a loan to check it for. */
 export const hasCreditCheck = ({ letter, apr }: ProposalPlan) => letter === 'A' && apr !== null
 
-/** What the portal can tell is missing for approval. */
-export const stillNeeded = ({ proposal, files }: Pick<SavedProposal, 'proposal' | 'files'>) => [
-  ...(files.some((f) => f.type === 'Utility') ? [] : ['utility bill']),
-  ...(proposal.utilityPacket === 'Signed' ? [] : ['signed utility packet']),
-  ...(proposal.agreement === 'Signed' ? [] : ['signed installation agreement']),
-]
-
 export const documentNames = { agreement: 'Installation Agreement', utilityPacket: 'Utility Packet' } as const
 
 export interface ProposalStep {

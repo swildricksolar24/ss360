@@ -373,7 +373,24 @@ function TurnPanels({
     'aria-label': `Orientation of ${name}: ${orientation}. Change to ${other}`,
     onClick: () => onChange(row.id, { orientation: other }),
   } as const
-  const icon = (
+  const icon = <PanelTurned orientation={orientation} />
+  return (
+    <Tooltip title={`Orientation: ${orientation}. Click for ${other}.`}>
+      {labeled ? (
+        <Button variant="outlined" startIcon={icon} {...action}>
+          {orientation}
+        </Button>
+      ) : (
+        <IconButton {...action}>{icon}</IconButton>
+      )}
+    </Tooltip>
+  )
+}
+
+/** The live portal's little panel, upright with a P or on its side with an L. */
+export function PanelTurned({ orientation }: Pick<ArrayRow, 'orientation'>) {
+  const landscape = orientation === 'Landscape'
+  return (
     // As big as the icons beside it, either way it's turned.
     <Box
       component="span"
@@ -402,17 +419,6 @@ function TurnPanels({
         {orientation[0]}
       </Box>
     </Box>
-  )
-  return (
-    <Tooltip title={`Orientation: ${orientation}. Click for ${other}.`}>
-      {labeled ? (
-        <Button variant="outlined" startIcon={icon} {...action}>
-          {orientation}
-        </Button>
-      ) : (
-        <IconButton {...action}>{icon}</IconButton>
-      )}
-    </Tooltip>
   )
 }
 

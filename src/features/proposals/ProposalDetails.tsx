@@ -1,37 +1,26 @@
-import CheckIcon from '@mui/icons-material/Check'
-import RemoveIcon from '@mui/icons-material/Remove'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
-import { useId, useState, type ReactNode } from 'react'
-import type { ProposalItem, ProposalPart, ProposalWarranty, SavedProposal, Site } from '../../api/types'
-import { InfoTip, PageTabs, PlainTable, SectionTitle, type PlainColumn } from '../../components/data'
-import { visuallyHiddenSx } from '../../components/form/fieldLayout'
-import { formatCurrency, formatNumber } from '../../lib/format'
-import { accountCardPadding } from '../accounts/accountCard'
-import { belowHeader } from '../accounts/stickyHeader'
+import Typography from '@mui/material/Typography'
+import type { ReactNode } from 'react'
+import type { SavedProposal, Site } from '../../api/types'
+import { PlainTable } from '../../components/data'
+import { formatCurrency } from '../../lib/format'
+import { layout } from '../../theme'
 import { FactGrid } from '../orders/FactGrid'
-import { proposalParts } from '../settings/proposalParts'
 import { maxBackfeed } from './backfeed'
-import {
-  hasSystem,
-  itemLists,
-  listTitles,
-  type ItemList,
-  priceTitle,
-  systemTitle,
-  listDetail,
-} from './newProposal'
+import { DisplayCards } from './DisplayCards'
+import { ItemRows } from './ItemsSection'
+import { hasSystem, itemLists, listTitles, priceTitle, systemTitle, type ItemList } from './newProposal'
+import { SavedPowerOutput } from './PowerOutput'
+import { Fees, PriceRows, type PriceRow } from './PriceSection'
 import type { EditPart } from './ProposalPartDialog'
-import { PowerOutputLine } from './PowerOutput'
 import { ProposalSection } from './ProposalSection'
-import { formatLoss } from './systemLoss'
-import { proposalAnchor, type ProposalSectionId } from './proposalMenu'
+import { SavedArrays } from './SavedArrays'
+import { useCardsOrTable, ViewSwitch } from './ViewSwitch'
+import { WarrantyRows } from './WarrantyList'
 
 const hidden = '*****'
-const sum = <T,>(rows: T[], amount: (row: T) => number) => rows.reduce((total, r) => total + amount(r), 0)
 
-/** The live portal's column for what an item is. */
 const emptyText: Record<ItemList, string> = {
   batteries: 'No batteries.',
   adders: 'No adders.',
@@ -55,91 +44,22 @@ export interface ProposalEditing {
   onEdit: (part: EditPart, addedOnly?: boolean) => void
 }
 
-/** What was filled in on the proposal form, in the live portal's cards and order, to read. */
+/**
+ * A proposal that can't change anymore. The same cards, in the same order, as while it's being made
+ * (NewProposalView), and drawn by the same parts: only the fields and buttons are words here.
+ */
 export function ProposalDetails({ saved, site, hideCosts, notes, files, commission }: ProposalDetailsProps) {
-  const { content, breakdown, equipment } = saved
-  const { arrays } = breakdown
-  const money = (n: number | null) => (hideCosts ? hidden : formatCurrency(n))
-  const nameOf = (part: string) => equipment.find((e) => e.part === part)?.name ?? '--'
-
+  const { content } = saved
   return (
     <>
-      {hasSystem(content.kind) && (
-        <ProposalSection part="system" title={systemTitle}>
-          {arrays.length > 0 && (
-            <FactGrid
-              label={systemTitle}
-              facts={[
-                ['Panel Mfr.', content.panelMaker],
-                ['Panel Model', nameOf('Panel')],
-                ['Inverter Mfr.', content.inverterMaker],
-                ['Inverter Model', nameOf('Inverter')],
-              ]}
-            />
-          )}
-          <PlainTable
-            label="Arrays"
-            rows={arrays.map((a, i) => ({ ...a, number: i + 1 }))}
-            getRowId={(a) => String(a.number)}
-            emptyText="No arrays."
-            columns={[
-              { label: 'Array', render: (a) => a.number },
-              { label: 'Assembly Description', render: (a) => a.assembly, total: 'Subtotal' },
-              { label: 'Install Type', render: (a) => a.installType },
-              { label: 'Azimuth', align: 'right', render: (a) => `${a.azimuth}°` },
-              { label: 'Pitch', align: 'right', render: (a) => `${a.pitch}°` },
-              { label: 'Qty', align: 'right', render: (a) => a.qty, total: sum(arrays, (a) => a.qty) },
-              {
-                label: 'kW (DC)',
-                align: 'right',
-                render: (a) => a.kw.toFixed(2),
-                total: sum(arrays, (a) => a.kw).toFixed(2),
-              },
-              {
-                label: 'kWh',
-                align: 'right',
-                render: (a) => formatNumber(a.kwh),
-                total: formatNumber(sum(arrays, (a) => a.kwh)),
-              },
-              { label: 'Orientation', render: (a) => a.orientation ?? 'Portrait' },
-              {
-                label: 'System Loss',
-                align: 'right',
-                render: (a) => formatLoss(a.losses),
-              },
-              {
-                label: 'Net Cost',
-                align: 'right',
-                render: (a) => money(a.cost),
-                total: money(sum(arrays, (a) => a.cost)),
-              },
-            ]}
-          />
-        </ProposalSection>
-      )}
-
+      {hasSystem(content.kind) && <SystemCard saved={saved} hideCosts={hideCosts} />}
       {itemLists.map((list) => (
-        <ProposalSection key={list} part={list} title={listTitles[list]}>
-          {list === 'mainService' && (
-            <PowerOutputLine
-              output={breakdown.powerOutput}
-              max={maxBackfeed(content.mainServicePanel ?? site.mainService, breakdown.mainService)}
-            />
-          )}
-          <PlainTable
-            label={listTitles[list]}
-            rows={breakdown[list]}
-            getRowId={(item) => item.id}
-            emptyText={emptyText[list]}
-            columns={itemColumns(breakdown[list], listDetail[list], money)}
-          />
-        </ProposalSection>
+        <ItemsCard key={list} list={list} saved={saved} site={site} hideCosts={hideCosts} />
       ))}
-
-      <WarrantyCard saved={saved} money={money} />
-      <PriceCard saved={saved} money={money} commission={commission} />
+      <WarrantyCard saved={saved} hideCosts={hideCosts} />
+      <PriceCard saved={saved} hideCosts={hideCosts} commission={commission} />
       <ProposalSection part="display" title="Proposal Information">
-        <ShownList parts={content.show} />
+        <DisplayCards value={content.show} />
       </ProposalSection>
       {notes}
       {files}
@@ -147,289 +67,190 @@ export function ProposalDetails({ saved, site, hideCosts, notes, files, commissi
   )
 }
 
-type Money = (n: number | null) => string
-
-function itemColumns(items: ProposalItem[], detail: string, money: Money): PlainColumn<ProposalItem>[] {
-  return [
-    { label: '#', render: (item) => items.indexOf(item) + 1 },
-    {
-      label: 'Description',
-      render: (item) => (
-        <>
-          {item.name} {item.info && <InfoTip label={`About ${item.name}`}>{item.info}</InfoTip>}
-        </>
-      ),
-      total: 'Total',
-    },
-    { label: detail, render: (item) => item.detail },
-    { label: 'Qty', align: 'right', render: (item) => item.qty, total: sum(items, (i) => i.qty) },
-    { label: 'Unit Cost', align: 'right', render: (item) => money(item.price) },
-    {
-      label: 'Net Cost',
-      align: 'right',
-      render: (item) => money(item.price * item.qty),
-      total: money(sum(items, (i) => i.price * i.qty)),
-    },
-  ]
+interface CardProps {
+  saved: SavedProposal
+  hideCosts: boolean
 }
 
-/** A card whose tabs switch what it shows. */
-function TabbedCard<V extends string>({
-  part,
-  label,
-  tabs,
-}: {
-  part: ProposalSectionId
-  label: string
-  tabs: { value: V; label: string; content: ReactNode }[]
-}) {
-  const titleId = useId()
-  const [picked, setPicked] = useState(tabs[0].value)
-  // Editing can take away the tab that was open.
-  const tab = tabs.find((t) => t.value === picked) ?? tabs[0]
+function SystemCard({ saved: { content, breakdown, equipment }, hideCosts }: CardProps) {
+  const nameOf = (part: string) => equipment.find((e) => e.part === part)?.name ?? '--'
   return (
-    <Box
-      component="section"
-      id={proposalAnchor(part)}
-      tabIndex={-1}
-      aria-labelledby={titleId}
-      sx={{
-        minWidth: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 1.5,
-        scrollMarginTop: belowHeader,
-        '&:focus': { outline: 'none' },
-      }}
-    >
-      <Box sx={{ px: accountCardPadding }}>
-        <SectionTitle id={titleId} title={label} />
-      </Box>
-      <Card sx={{ minWidth: 0, borderColor: 'st.cardOutline' }}>
-        <Box sx={{ px: { xs: 1, sm: 2 }, pt: 1 }}>
-          <PageTabs
-            compact
-            label={label}
-            tabs={tabs.map(({ value, label: name }) => ({ value, label: name }))}
-            value={tab.value}
-            onChange={setPicked}
+    <ProposalSection part="system" title={systemTitle}>
+      {breakdown.arrays.length > 0 ? (
+        <>
+          <Typography variant="h3">Equipment Details</Typography>
+          <FactGrid
+            label="Equipment Details"
+            facts={[
+              ['Panel Mfr.', content.panelMaker],
+              ['Panel Model', nameOf('Panel')],
+              ['Inverter Mfr.', content.inverterMaker],
+              ['Inverter Model', nameOf('Inverter')],
+            ]}
+            columns={{
+              [`@container (min-width: ${layout.proposalTwoColumns}px)`]: {
+                gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+              },
+            }}
           />
-        </Box>
-        <Box role="tabpanel" aria-label={tab.label} sx={{ p: 1.5 }}>
-          {tab.content}
-        </Box>
-      </Card>
-    </Box>
+          <SavedArrays arrays={breakdown.arrays} hideCosts={hideCosts} />
+        </>
+      ) : (
+        <Typography color="textSecondary">No arrays.</Typography>
+      )}
+    </ProposalSection>
   )
 }
 
-interface CardProps {
-  saved: SavedProposal
-  money: Money
+function ItemsCard({
+  list,
+  saved: { content, breakdown },
+  site,
+  hideCosts,
+}: CardProps & Pick<ProposalDetailsProps, 'site'> & { list: ItemList }) {
+  const [view, setView] = useCardsOrTable(list)
+  const items = breakdown[list]
+  const panel = content.mainServicePanel ?? site.mainService
+  return (
+    <ProposalSection part={list} title={listTitles[list]}>
+      {(items.length > 0 || list === 'mainService') && (
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.5 }}>
+          {list === 'mainService' && (
+            <SavedPowerOutput
+              panel={panel}
+              output={breakdown.powerOutput}
+              max={maxBackfeed(panel, breakdown.mainService)}
+            />
+          )}
+          {items.length > 0 && (
+            <Box sx={{ ml: 'auto' }}>
+              <ViewSwitch label={`Show ${listTitles[list]} as`} value={view} onChange={setView} />
+            </Box>
+          )}
+        </Box>
+      )}
+      {items.length > 0 ? (
+        <ItemRows
+          list={list}
+          rows={items.map((item) => ({ item, qty: item.qty }))}
+          view={view}
+          hideCosts={hideCosts}
+        />
+      ) : (
+        <Typography color="textSecondary">{emptyText[list]}</Typography>
+      )}
+    </ProposalSection>
+  )
+}
+
+function WarrantyCard({ saved: { breakdown }, hideCosts }: CardProps) {
+  const rows = (['equipment', 'installer'] as const).flatMap((group) =>
+    breakdown[`${group}Warranty`].map((w) => ({
+      ...w,
+      group,
+      id: w.itemId ?? w.covers,
+      itemName: breakdown.batteries.find((b) => b.id === w.itemId)?.name,
+    })),
+  )
+  return (
+    <ProposalSection part="warranty" title="Warranty">
+      <WarrantyRows
+        warranties={rows}
+        type={(w) => w.type}
+        years={(w) => `${w.years} years`}
+        hideCosts={hideCosts}
+      />
+    </ProposalSection>
+  )
 }
 
 function PriceCard({
   saved: { content, breakdown },
-  money,
+  hideCosts,
   commission,
 }: CardProps & Pick<ProposalDetailsProps, 'commission'>) {
-  const secret = (n: number | null) => (commission?.shown ? money(n) : hidden)
-  const amounts = (label: string, rows: [name: string, amount: number][], empty = 'None.') => (
-    <PlainTable
-      label={label}
-      rows={rows}
-      getRowId={([name], i) => `${name}-${i}`}
-      emptyText={empty}
-      columns={[
-        { label: 'Description', render: ([name]) => name },
-        { label: 'Amount', align: 'right', render: ([, amount]) => money(amount) },
-      ]}
-    />
-  )
-  const given = (rows: [string, number | null][]) => rows.filter((r): r is [string, number] => Boolean(r[1]))
-
-  return (
-    <TabbedCard
-      part="price"
-      label={priceTitle}
-      tabs={[
-        ...(commission
-          ? [
-              {
-                value: 'commission' as const,
-                label: 'Commission',
-                content: (
-                  <Box sx={{ display: 'grid', gap: 1.5, justifyItems: 'start' }}>
-                    <Box sx={{ width: '100%', minWidth: 0 }}>
-                      <PlainTable
-                        label="Commission"
-                        rows={
-                          [
-                            [
-                              'Base Cost',
-                              money(breakdown.baseCost),
-                              'Per Watt',
-                              secret(content.commissionPerWatt),
-                            ],
-                            [
-                              'Extra Cost',
-                              money(sum(breakdown.fees, (f) => f.amount)),
-                              'Lump Sum',
-                              secret(content.commissionLumpSum),
-                            ],
-                            ['Base PPW', money(breakdown.basePpw)],
-                            // Has the commission in it.
-                            ['System PPW', secret(breakdown.systemPpw)],
-                          ] as string[][]
-                        }
-                        getRowId={([name]) => name}
-                        emptyText="None."
-                        columns={[
-                          { label: 'Description', render: (r) => r[0] },
-                          { label: 'Amount', align: 'right', render: (r) => r[1] },
-                          { label: 'Commission', render: (r) => r[2] },
-                          { label: 'Amount', align: 'right', render: (r) => r[3] },
-                        ]}
-                      />
-                    </Box>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={() => commission.onShow(!commission.shown)}
-                    >
-                      {commission.shown ? 'Hide Commission' : 'Show Commission'}
-                    </Button>
-                  </Box>
-                ),
-              },
-            ]
-          : []),
-        {
-          value: 'allowances',
-          label: 'Allowances',
-          content: amounts(
-            'Allowances',
-            content.allowances.map((a) => [a.type, a.amount]),
-            'No allowances.',
-          ),
-        },
-        {
-          value: 'downPayment',
-          label: 'Down Pmt',
-          content: amounts(
-            'Down payment',
-            given([['Down payment', content.downPayment]]),
-            'No down payment.',
-          ),
-        },
-        {
-          value: 'discounts',
-          label: 'Disc',
-          content: amounts(
-            'Discounts',
-            given([
-              ['Energy Consultant Discount', content.consultantDiscount],
-              ['Dealer Discount', content.dealerDiscount],
-            ]),
-            'No discounts.',
-          ),
-        },
-        {
-          value: 'rebate',
-          label: 'Rebate',
-          content: amounts(
-            'Rebate',
-            content.rebateCode ? [[content.rebateCode, breakdown.rebate]] : [],
-            'No rebate.',
-          ),
-        },
-        {
-          value: 'extra',
-          label: 'Extra',
-          content: amounts(
-            'Extra',
-            breakdown.fees.map((f) => [f.name, f.amount]),
-          ),
-        },
-      ]}
-    />
-  )
-}
-
-/** What the customer sees, to read. */
-function ShownList({ parts }: { parts: ProposalPart[] }) {
-  return (
-    <Box
-      component="ul"
-      aria-label="Proposal Information"
-      sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexWrap: 'wrap', gap: '8px 20px' }}
-    >
-      {proposalParts.map((part) => {
-        const on = parts.includes(part.id)
-        const Icon = on ? CheckIcon : RemoveIcon
-        return (
-          <Box
-            key={part.id}
-            component="li"
-            sx={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 0.5,
-              color: on ? 'text.primary' : 'text.secondary',
-            }}
-          >
-            <Icon fontSize="small" color={on ? 'secondary' : 'inherit'} />
-            {part.label}
-            <Box component="span" sx={visuallyHiddenSx}>
-              {on ? ': shown' : ': not shown'}
-            </Box>
-          </Box>
-        )
-      })}
-    </Box>
-  )
-}
-
-function WarrantyCard({ saved: { breakdown }, money }: CardProps) {
-  const covers = (w: ProposalWarranty) => {
-    const battery = breakdown.batteries.find((b) => b.id === w.itemId)
-    return battery ? `${w.covers}: ${battery.name}` : w.covers
+  const [view, setView] = useCardsOrTable('price', 'table')
+  const money = (n: number | null) => (hideCosts ? hidden : formatCurrency(n))
+  const one = (type: string, amount: number | null, detail?: string): PriceRow[] => {
+    const name = detail ? `${type}: ${detail}` : type
+    return amount ? [{ id: name, type, name, detail, fixed: money(amount) }] : []
   }
-  const table = (label: string, rows: ProposalWarranty[]) => (
-    <PlainTable
-      label={label}
-      rows={rows}
-      getRowId={(w) => w.itemId ?? w.covers}
-      emptyText="Equipment warranties show here once there is equipment."
-      columns={[
-        { label: 'Description', render: covers, total: 'Total' },
-        { label: 'Type', render: (w) => w.type },
-        { label: 'Years', align: 'right', render: (w) => w.years },
-        {
-          label: 'Net Cost',
-          align: 'right',
-          render: (w) => money(w.cost),
-          total: money(sum(rows, (w) => w.cost)),
-        },
-      ]}
-    />
-  )
+  const rows = [
+    ...content.allowances
+      .flatMap((a) => one('Allowance', a.amount, a.type))
+      // Two can be of the same type.
+      .map((row, i) => ({ ...row, id: `allowance-${i}` })),
+    ...one('Down Payment', content.downPayment),
+    ...one('Discount', content.consultantDiscount, 'Energy Consultant'),
+    ...one('Discount', content.dealerDiscount, 'Dealer'),
+    ...(content.rebateCode ? one('Rebate', breakdown.rebate, content.rebateCode) : []),
+  ]
   return (
-    <TabbedCard
-      part="warranty"
-      label="Warranty"
-      tabs={[
-        {
-          value: 'equipment',
-          label: 'Equipment Warranty',
-          content: table('Equipment Warranty', breakdown.equipmentWarranty),
-        },
-        {
-          value: 'installer',
-          label: 'Installer Warranty',
-          content: table('Installer Warranty', breakdown.installerWarranty),
-        },
-      ]}
-    />
+    <ProposalSection part="price" title={priceTitle}>
+      {rows.length > 0 ? (
+        <>
+          <Box sx={{ alignSelf: 'flex-end' }}>
+            <ViewSwitch label={`Show ${priceTitle} as`} value={view} onChange={setView} />
+          </Box>
+          <PriceRows rows={rows} view={view} />
+        </>
+      ) : (
+        <Typography color="textSecondary">No adjustments.</Typography>
+      )}
+      <Fees fees={breakdown.fees} hideCosts={hideCosts} />
+      {commission && (
+        <CommissionFacts content={content} breakdown={breakdown} money={money} {...commission} />
+      )}
+    </ProposalSection>
+  )
+}
+
+/** The commission and the costs it's on top of, for where there is no build panel to open them from. */
+function CommissionFacts({
+  content,
+  breakdown,
+  money,
+  shown,
+  onShow,
+}: Pick<SavedProposal, 'content' | 'breakdown'> &
+  NonNullable<ProposalDetailsProps['commission']> & { money: (n: number | null) => string }) {
+  const secret = (n: number | null) => (shown ? money(n) : hidden)
+  const extraCost = breakdown.fees.reduce((sum, f) => sum + f.amount, 0)
+  const rows = [
+    ['Base Cost', money(breakdown.baseCost), 'Per Watt', secret(content.commissionPerWatt)],
+    ['Extra Cost', money(extraCost), 'Lump Sum', secret(content.commissionLumpSum)],
+    ['Base PPW', money(breakdown.basePpw)],
+    // Has the commission in it.
+    ['System PPW', secret(breakdown.systemPpw)],
+  ]
+  return (
+    <>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 1,
+        }}
+      >
+        <Typography variant="h3">Commission</Typography>
+        <Button size="small" variant="outlined" onClick={() => onShow(!shown)}>
+          {shown ? 'Hide Commission' : 'Show Commission'}
+        </Button>
+      </Box>
+      <PlainTable
+        label="Commission"
+        rows={rows}
+        getRowId={([name]) => name}
+        emptyText=""
+        columns={[
+          { label: 'Description', render: (r) => r[0] },
+          { label: 'Amount', align: 'right', render: (r) => r[1] },
+          { label: 'Commission', render: (r) => r[2] },
+          { label: 'Amount', align: 'right', render: (r) => r[3] },
+        ]}
+      />
+    </>
   )
 }

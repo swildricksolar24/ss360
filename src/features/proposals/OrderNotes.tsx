@@ -1,13 +1,14 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import TextField from '@mui/material/TextField'
 import { useRef } from 'react'
 import type { OrderNote } from '../../api/types'
 import { ListRow, RowList } from '../../components/data'
-import { TextField, useFormSending, useUnsavedChanges } from '../../components/form'
+import { useFormSending, useUnsavedChanges } from '../../components/form'
 import { formatDateTime } from '../../lib/format'
 
-const maxLength = 1000
+export const maxNoteLength = 1000
 
 export interface OrderNotesProps {
   notes: readonly OrderNote[]
@@ -53,13 +54,14 @@ export function OrderNotes({ notes, draft, onDraft, onAdd }: OrderNotesProps) {
           sx={{ display: 'grid', gap: 1, justifyItems: 'start' }}
         >
           <TextField
-            label="Order Note"
-            required={false}
+            // The heading over it is its label.
+            placeholder="Write a note"
+            fullWidth
             multiline
             minRows={2}
             value={draft}
             onChange={(event) => onDraft(event.target.value)}
-            slotProps={{ htmlInput: { maxLength } }}
+            slotProps={{ htmlInput: { maxLength: maxNoteLength, 'aria-label': 'Order Note' } }}
           />
           {state === 'failed' && (
             <Alert severity="error">Couldn't add the note. Check your connection and try again.</Alert>

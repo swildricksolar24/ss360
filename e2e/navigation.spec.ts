@@ -633,9 +633,9 @@ test('a dealer can acknowledge what an order needs and submit it', async ({ page
   await page.goto('/accounts/C1000130/proposals?site=130-0030-02')
   await page.getByRole('table', { name: 'Proposals' }).getByRole('link', { name: '130-0030-02-01' }).click()
   await expect(page.getByRole('heading', { level: 1, name: '18 panel system' })).toBeInViewport()
-  // The top card stays in sight, from the top of the page to the last step.
-  const footer = page.getByRole('group', { name: 'Proposal actions' })
-  const submit = footer.getByRole('button', { name: 'Submit Order' })
+  // Your Build stays in sight, from the top of the page to the last step.
+  const build = page.getByRole('complementary', { name: 'Your Build' })
+  const submit = build.getByRole('button', { name: 'Submit Order' })
   await expect(submit).toBeInViewport({ ratio: 1 })
   // Every plan, across the page, and back.
   await page.getByRole('button', { name: 'Show All Plans' }).click()
@@ -643,7 +643,7 @@ test('a dealer can acknowledge what an order needs and submit it', async ({ page
   await page.getByRole('button', { name: 'Show Accepted Plan' }).click()
   await page
     .getByRole('region', { name: 'Submit Order' })
-    .getByText('Submit the Order')
+    .getByRole('button', { name: 'Cancel Proposal' })
     .scrollIntoViewIfNeeded()
   await expect(submit).toBeInViewport({ ratio: 1 })
   await submit.click()

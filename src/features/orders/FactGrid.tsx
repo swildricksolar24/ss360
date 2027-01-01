@@ -5,10 +5,12 @@ import { textStyle } from '../../theme'
 export interface FactGridProps {
   label: string
   facts: [term: string, value: ReactNode][]
+  /** Other columns than as many as fit, e.g. to line up with the cards around it. */
+  columns?: Record<string, object>
 }
 
 /** Short facts side by side, as many as fit. Two across on phones. */
-export function FactGrid({ label, facts }: FactGridProps) {
+export function FactGrid({ label, facts, columns }: FactGridProps) {
   return (
     <Box
       component="dl"
@@ -23,6 +25,7 @@ export function FactGrid({ label, facts }: FactGridProps) {
         },
         // A long status wraps inside its chip instead of running into the next fact.
         '& dd > span': { maxWidth: '100%', whiteSpace: 'normal' },
+        ...columns,
       }}
     >
       {facts.map(([term, value]) => (

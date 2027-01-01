@@ -73,7 +73,7 @@ export interface SchemeColors {
   scrim: string
   /** "360" in the logo. */
   logo360: string
-  /** Not in Round 12: the logo's orange, for the one button that is the step to take now (Generate Plans). */
+  /** Not in Round 12: the logo's orange, for the one button that is the step to take now (Generate Plans, then Submit Order). */
   callToAction: string
   callToActionHover: string
   /** Not in Round 12: dark, as white is too faint on the orange. */
@@ -350,8 +350,6 @@ export const layout = {
   /** Not in Round 12: the rows' labels beside the plans' columns. "Promotional Discount" fits on one line. */
   planLabels: 120,
   planLabelsWide: 200,
-  /** Not in Round 12: from this width on, the plans' names have their letter's tile beside them. */
-  planTiles: 600,
   /** Not in Round 12: the widest a plan's Company and Plan lists get, on a phone's wide card. */
   planPickerWidth: 320,
   /** Not in Round 12: the page of a proposal or document as it prints, on screen, and its production chart. */

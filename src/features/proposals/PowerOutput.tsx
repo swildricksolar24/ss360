@@ -1,8 +1,13 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Dialog from '@mui/material/Dialog'
+import DialogActions from '@mui/material/DialogActions'
+import DialogContent from '@mui/material/DialogContent'
+import DialogTitle from '@mui/material/DialogTitle'
 import Tooltip from '@mui/material/Tooltip'
-import Typography from '@mui/material/Typography'
-import { StatusChip } from '../../components/data'
+import { useId, useState } from 'react'
+import type { MainService } from '../../api/types'
+import { ListRow, RowList } from '../../components/data'
 
 export interface PowerOutputProps {
   /** In amps, worked out from the inverter. Null until there are panels. */
@@ -13,15 +18,15 @@ export interface PowerOutputProps {
 
 const isOver = ({ output, max }: PowerOutputProps) => output !== null && output > max
 /** 1A until there are panels to work it out from. */
-export const outputAmps = (output: number | null) => `${output ?? 1}A`
+const outputAmps = (output: number | null) => `${output ?? 1}A`
 
-/** The breaker the system needs, on a button that opens what it goes by. Orange when the panel can't take it. */
+/** The breaker the system needs, on a button that opens what it goes by. Orange when it's over the limit. */
 export function PowerOutputButton({ output, max, onClick }: PowerOutputProps & { onClick: () => void }) {
   const over = isOver({ output, max })
   const label = `Power Output ${outputAmps(output)}`
   return (
     // Color alone can't say why it's orange.
-    <Tooltip title={over ? `Over the ${max}A the main panel can take` : ''}>
+    <Tooltip title={over ? 'Over the limit' : ''}>
       <Button
         size="small"
         variant="outlined"
@@ -35,31 +40,50 @@ export function PowerOutputButton({ output, max, onClick }: PowerOutputProps & {
   )
 }
 
-/** Whether the main panel can take the system, and what to do when it can't. */
-export function PowerOutputFit({ output, max }: PowerOutputProps) {
-  const over = isOver({ output, max })
+/** The two figures the button goes by. */
+export function PowerOutputRows({ output, max }: PowerOutputProps) {
   return (
-    <Box role="status" sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-      {output !== null && (
-        <StatusChip label={over ? 'Over the Limit' : 'Fits'} tone={over ? 'warning' : 'success'} />
-      )}
-      <Typography variant="body2" color="textSecondary" sx={{ flex: '1 1 200px' }}>
-        {output === null
-          ? 'Power Output is worked out once the system has panels.'
-          : over
-            ? `The main panel can take ${max}A. Add main service work, such as a tap or an upgrade.`
-            : `The main panel can take ${max}A.`}
-      </Typography>
-    </Box>
+    <RowList label="Backfeed">
+      <ListRow compact detail="Max Backfeed" end={<b>{max}A</b>} />
+      <ListRow
+        compact
+        detail="Power Output (Nearest Backfeed Breaker)"
+        end={
+          <Box component="b" sx={{ color: isOver({ output, max }) ? 'warning.main' : undefined }}>
+            {outputAmps(output)}
+          </Box>
+        }
+      />
+    </RowList>
   )
 }
 
-/** The same on a proposal that can't change. */
-export function PowerOutputLine(props: PowerOutputProps) {
+/** The same button on a proposal that can't change. Its window is only to read. */
+export function SavedPowerOutput({ panel, ...figures }: PowerOutputProps & { panel: MainService }) {
+  const [open, setOpen] = useState(false)
+  const titleId = useId()
+  const close = () => setOpen(false)
   return (
-    <Box sx={{ display: 'grid', gap: 0.5 }}>
-      <Typography variant="subtitle2">Power Output {outputAmps(props.output)}</Typography>
-      <PowerOutputFit {...props} />
-    </Box>
+    <>
+      <PowerOutputButton {...figures} onClick={() => setOpen(true)} />
+      <Dialog open={open} onClose={close} aria-labelledby={titleId} fullWidth maxWidth="xs">
+        <DialogTitle id={titleId}>Power Output</DialogTitle>
+        <DialogContent>
+          <RowList label="Main Panel">
+            <ListRow compact detail="Main Service Panel (MSP) Rating" end={`${panel.serviceRating}A`} />
+            <ListRow compact detail="Main Breaker" end={`${panel.mainBreaker}A`} />
+            <ListRow compact detail="Busbar Rating" end={`${panel.busbarRating}A`} />
+          </RowList>
+          <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
+            <PowerOutputRows {...figures} />
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="contained" onClick={close}>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
   )
 }

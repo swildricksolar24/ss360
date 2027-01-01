@@ -29,6 +29,10 @@ describe('profile menu', () => {
         .map((i) => i.textContent),
     ).toEqual(['Support', 'Settings', 'Dark Mode', 'Software Update', 'Sign Out'])
     expect(screen.getByText('dana.dealer@example.com')).toBeInTheDocument()
+    // Right after Software Update, off to start with.
+    const layout = within(menu).getByRole('menuitemcheckbox', { name: 'New Layout' })
+    expect(layout).not.toBeChecked()
+    expect(layout.previousElementSibling).toHaveTextContent('Software Update')
   })
 
   it('shows who signed in, on every page, and signs out', async () => {

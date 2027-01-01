@@ -59,21 +59,26 @@ export function ListRow({ title, detail, lead, end, dense = false, compact = fal
         py: compact ? 0.5 : 0.75,
       }}
     >
-      {lead}
-      <Box sx={{ flex: compact ? 1 : '1 1 220px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-        {title && (
-          <Box component="span" sx={{ typography: 'h3' }}>
-            {title}
-          </Box>
-        )}
-        {detail && (
-          <Box
-            component="span"
-            sx={{ typography: title ? 'body2' : 'body1', color: title ? 'text.secondary' : 'text.primary' }}
-          >
-            {detail}
-          </Box>
-        )}
+      {/* What's before the text stays beside it when the buttons go under them. */}
+      <Box
+        sx={{ flex: compact ? 1 : '1 1 220px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 1.5 }}
+      >
+        {lead}
+        <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          {title && (
+            <Box component="span" sx={{ typography: 'h3' }}>
+              {title}
+            </Box>
+          )}
+          {detail && (
+            <Box
+              component="span"
+              sx={{ typography: title ? 'body2' : 'body1', color: title ? 'text.secondary' : 'text.primary' }}
+            >
+              {detail}
+            </Box>
+          )}
+        </Box>
       </Box>
       {end && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>{end}</Box>}
     </Box>

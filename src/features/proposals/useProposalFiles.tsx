@@ -40,7 +40,7 @@ export function useProposalFiles(
   /** Where another button is the one to press. */
   { quiet = false } = {},
 ) {
-  const [open, setOpen] = useState<'add' | 'bill' | 'link' | null>(null)
+  const [open, setOpen] = useState<'add' | 'link' | null>(null)
   const [done, setDone] = useState<string | null>(null)
   const close = () => setOpen(null)
   const finish = (message: string) => {
@@ -48,7 +48,6 @@ export function useProposalFiles(
     close()
   }
   return {
-    addBill: onAdd && (() => setOpen('bill')),
     buttons: (
       <>
         {onLink && siteFiles.length > 0 && (
@@ -65,10 +64,9 @@ export function useProposalFiles(
     ),
     windows: (
       <>
-        {onAdd && (open === 'add' || open === 'bill') && (
+        {onAdd && open === 'add' && (
           <AddFileDialog
             customer={customer}
-            utilityBill={open === 'bill'}
             onSubmit={async ({ files: added }) => {
               await onAdd(added)
               finish(added.length > 1 ? `${added.length} files added.` : 'File added.')

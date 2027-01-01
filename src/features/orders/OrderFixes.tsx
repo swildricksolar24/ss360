@@ -8,6 +8,7 @@ import type { OrderFix, SavedProposal } from '../../api/types'
 import { ConfirmDialog } from '../../components/data'
 import { AccountSection } from '../accounts/AccountSection'
 import { AddFileDialog } from '../accounts/AddFileDialog'
+import { callToActionSx } from '../proposals/callToAction'
 import { documentNames } from '../proposals/savedProposal'
 import { FixList } from './FixList'
 import { fixCount, fixText, reasonOf, type FixAction } from './fixReasons'
@@ -77,7 +78,7 @@ export function OrderFixes({ saved, customer, actions, onSubmit }: OrderFixesPro
         />
       )}
       <Box>
-        <Button variant="contained" onClick={onSubmit}>
+        <Button variant="contained" sx={callToActionSx} onClick={onSubmit}>
           Submit Again
         </Button>
       </Box>

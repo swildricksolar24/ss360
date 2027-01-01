@@ -26,7 +26,7 @@ const photos = file('2', 'roof-photos.zip', 'Other')
 const nothing = async () => {}
 
 function Steps({ saved, readOnly = false }: { saved: SavedProposal; readOnly?: boolean }) {
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(saved.orderNotes.at(-1)?.note ?? '')
   const files = useProposalFiles(
     { ...saved, customer: 'Jordan Ellis', onAdd: nothing, onLink: nothing },
     { quiet: true },
@@ -37,13 +37,12 @@ function Steps({ saved, readOnly = false }: { saved: SavedProposal; readOnly?: b
         saved={saved}
         readOnly={readOnly}
         fileButtons={files.buttons}
-        onUploadBill={files.addBill}
         noteDraft={draft}
         onNoteDraft={setDraft}
         onAddNote={readOnly ? undefined : nothing}
-        onPreview={() => {}}
-        onSend={() => {}}
+        onShare={() => {}}
         onSubmit={() => {}}
+        onCancel={() => {}}
       />
       {files.windows}
     </>

@@ -426,6 +426,19 @@ export const proposalHandlers = [
         : undefined,
     activity: 'order note added',
   })),
+  action<{ note: string }>('order-note', (record, { note }) => ({
+    // Once the office has the order, its notes stay.
+    record:
+      record.proposal.orderStatus === 'Pending Submission'
+        ? {
+            ...record,
+            orderNotes: note.trim()
+              ? [{ id: crypto.randomUUID(), note: note.trim(), by: author(), on: now() }]
+              : [],
+          }
+        : undefined,
+    activity: 'order note saved',
+  })),
   action<{ id: string; done: boolean }>('fixed', (record, { id, done }) => ({
     record: setFixed(record, (f) => f.id === id, done) ? record : undefined,
     activity: done ? 'order fix done' : 'order fix opened again',

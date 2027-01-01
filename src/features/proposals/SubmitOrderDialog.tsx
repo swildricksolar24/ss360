@@ -6,7 +6,6 @@ import { ConfirmDialog } from '../../components/data'
 import { fixText, openFixes } from '../orders/fixReasons'
 import { OrderAcknowledgement } from './OrderAcknowledgement'
 import { isSentBack } from './savedProposal'
-import { StillNeeded } from './StillNeeded'
 
 export interface SubmitOrderDialogProps {
   saved: SavedProposal
@@ -61,7 +60,7 @@ export function SubmitOrderDialog({ saved, onSubmit, onClose }: SubmitOrderDialo
       <Box sx={{ display: 'grid', gap: 1.5 }}>
         <OrderAcknowledgement plan={saved.plans[0]} />
       </Box>
-      <StillNeeded saved={saved} />
+      <Alert severity="info">You can submit now. If we need anything else, we'll let you know.</Alert>
     </ConfirmDialog>
   )
 }

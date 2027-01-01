@@ -25,7 +25,7 @@ import {
 } from './newProposal'
 import type { ProposalTotals } from './proposalTotals'
 import { ProposalSection } from './ProposalSection'
-import { useCardsOrTable, ViewSwitch } from './ViewSwitch'
+import { useCardsOrTable, ViewSwitch, type CardsOrTable } from './ViewSwitch'
 
 export type PriceGroup = 'allowances' | 'payment'
 
@@ -47,7 +47,7 @@ const discounts = [
 ] as const
 
 /** One thing that changes the price. */
-interface PriceRow {
+export interface PriceRow {
   id: string
   type: string
   /** Said to tell it from the others, e.g. "Allowance 1". */
@@ -67,7 +67,8 @@ interface PriceRow {
   /** An amount that comes with the choice. */
   fixed?: string
   hint?: string
-  onRemove: () => void
+  /** Left out where it's only read. */
+  onRemove?: () => void
 }
 
 /**
@@ -242,13 +243,15 @@ export function PriceSection({
           </Box>
         )}
       </Box>
-      <div ref={list}>
-        {rows.length > 0 && (asTable ? <PriceTable rows={rows} /> : <PriceCards rows={rows} />)}
-      </div>
+      <div ref={list}>{rows.length > 0 && <PriceRows rows={rows} view={asTable ? 'table' : 'cards'} />}</div>
       {!only && <Fees fees={catalog.fees} hideCosts={hideCosts} />}
     </ProposalSection>
   )
 }
+
+/** What changes the price, one line or card for each. */
+export const PriceRows = ({ rows, view }: { rows: PriceRow[]; view: CardsOrTable }) =>
+  view === 'table' ? <PriceTable rows={rows} /> : <PriceCards rows={rows} />
 
 /** The office's own fees, to read. */
 export function Fees({ fees, hideCosts }: { fees: readonly ProposalFee[]; hideCosts: boolean }) {
@@ -341,7 +344,15 @@ function PriceTable({ rows }: { rows: PriceRow[] }) {
                 )
               : row.fixed,
         },
-        { label: 'Actions', align: 'right', render: (row) => <RemoveButton {...row} /> },
+        ...(rows.some((row) => row.onRemove)
+          ? [
+              {
+                label: 'Actions',
+                align: 'right' as const,
+                render: (row: PriceRow) => <RemoveButton {...row} />,
+              },
+            ]
+          : []),
       ]}
     />
   )
@@ -377,7 +388,7 @@ function PriceCards({ rows }: { rows: PriceRow[] }) {
         >
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
             <Box sx={textStyle.label}>{row.detail ? row.name : row.type}</Box>
-            <RemoveButton {...row} />
+            {row.onRemove && <RemoveButton {...row} />}
           </Box>
           {row.pick && (
             <SelectField

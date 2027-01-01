@@ -145,6 +145,9 @@ export function useProposalActions(proposalNumber: string) {
     addFiles: (files: NewFiles['files']) => act('files', { files }),
     /** Makes exactly these of the site's files part of the proposal. */
     linkFiles: (ids: string[]) => act('link-files', { ids }),
+    /** The one note before the order goes in. Left empty, there is none. */
+    saveOrderNote: (note: string) => act('order-note', { note }),
+    /** One more, once it's in. */
     addOrderNote: (note: string) => act('notes', { note }),
     /** Checks off something the office sent the order back for, or opens it again. */
     setFixed: (id: string, done: boolean) => act('fixed', { id, done }),

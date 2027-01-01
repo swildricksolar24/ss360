@@ -6,6 +6,7 @@ import HeadsetMicOutlined from '@mui/icons-material/HeadsetMicOutlined'
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined'
 import Logout from '@mui/icons-material/Logout'
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined'
+import ViewQuiltOutlined from '@mui/icons-material/ViewQuiltOutlined'
 import Avatar from '@mui/material/Avatar'
 import Box from '@mui/material/Box'
 import ButtonBase from '@mui/material/ButtonBase'
@@ -16,6 +17,7 @@ import ListSubheader from '@mui/material/ListSubheader'
 import MenuItem from '@mui/material/MenuItem'
 import MenuList from '@mui/material/MenuList'
 import Popover from '@mui/material/Popover'
+import Switch from '@mui/material/Switch'
 import Tooltip from '@mui/material/Tooltip'
 import { useColorScheme, type Theme } from '@mui/material/styles'
 import Typography from '@mui/material/Typography'
@@ -29,6 +31,7 @@ import { initials } from '../../lib/initials'
 import { motion, radius, size, textStyle } from '../../theme'
 import { sampleAccounts } from '../auth/sampleAccounts'
 import { rememberUser, type SignedInUser } from '../auth/signedInUser'
+import { setNewLayout, useNewLayout } from '../proposals/useNewLayout'
 import { SoftwareUpdatesDialog } from './SoftwareUpdatesDialog'
 
 export interface ProfileMenuProps {
@@ -42,13 +45,14 @@ export interface ProfileMenuProps {
 /**
  * The signed-in person's card under the logo in the left menu, from House Cue: their picture, name and
  * role. It opens light or dark mode, the live portal's choices (their name and email, Settings,
- * Support, Software Update and Sign Out), how the left menu shows on a computer, and the prototype's
+ * Support, Software Update and Sign Out), the proposals' New Layout, how the left menu shows on a computer, and the prototype's
  * sample profiles: click one to be signed in as them, as House Cue's account list does.
  */
 export function ProfileMenu({ user, onSupport, collapsed = false }: ProfileMenuProps) {
   const computer = useMediaQuery((theme: Theme) => theme.breakpoints.up('md'))
   const navigate = useNavigate()
   const mode = useMenuMode()
+  const newLayout = useNewLayout()
   const [button, setButton] = useState<HTMLButtonElement | null>(null)
   const [open, setOpen] = useState(false)
   const [updates, setUpdates] = useState(false)
@@ -221,6 +225,28 @@ export function ProfileMenu({ user, onSupport, collapsed = false }: ProfileMenuP
             () => setMode(dark ? 'light' : 'dark'),
           )}
           {item('Software Update', <CampaignOutlined fontSize="small" />, () => setUpdates(true))}
+          {/* How proposals open. */}
+          <MenuItem
+            role="menuitemcheckbox"
+            aria-checked={newLayout}
+            onClick={() => {
+              setOpen(false)
+              setNewLayout(!newLayout)
+            }}
+          >
+            <ListItemIcon>
+              <ViewQuiltOutlined fontSize="small" />
+            </ListItemIcon>
+            <ListItemText primary="New Layout" />
+            {/* Only shows it: the whole row is the switch. */}
+            <Switch
+              checked={newLayout}
+              tabIndex={-1}
+              aria-hidden
+              sx={{ pointerEvents: 'none', my: -1, mr: -1 }}
+              slotProps={{ input: { tabIndex: -1, 'aria-hidden': true } }}
+            />
+          </MenuItem>
           {/* Phones and small tablets always have the icons, so there's nothing to pick there. */}
           {computer && [
             ...heading('Side Menu'),

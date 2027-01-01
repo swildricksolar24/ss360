@@ -2,6 +2,7 @@ import Box from '@mui/material/Box'
 import MenuItem from '@mui/material/MenuItem'
 import MuiTextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import type { ReactNode } from 'react'
 import { PlainTable } from '../../components/data'
 import { formatCurrency } from '../../lib/format'
 import { layout, radius, size, textStyle } from '../../theme'
@@ -25,17 +26,10 @@ export interface WarrantyListProps {
  * standard one asks for how many years, which sets its cost.
  */
 export function WarrantyList({ only, warranties, form, onChange, hideCosts }: WarrantyListProps) {
-  const [view, setView] = useCardsOrTable('warranty', 'table')
-  // A window is too narrow for the table.
-  const asTable = view === 'table' && !only
-  const shown = warranties.filter((w) => !only || w.group === only)
-  const total = formatCurrency(shown.reduce((sum, w) => sum + w.cost, 0))
-
   const setYears = (id: string, years: number | null) => {
     const { [id]: _, ...others } = form.extendedWarranties
     onChange({ extendedWarranties: years === null ? others : { ...others, [id]: years } })
   }
-  const nameOf = (w: Warranty) => (w.itemName ? `${w.covers}: ${w.itemName}` : w.covers)
   const list = (
     w: Warranty,
     label: string,
@@ -82,7 +76,37 @@ export function WarrantyList({ only, warranties, form, onChange, hideCosts }: Wa
           (picked) => setYears(w.id, Number(picked)),
         )
       : `${w.years} years`
-  const cost = (w: Warranty) => formatCurrency(w.cost)
+
+  return <WarrantyRows only={only} warranties={warranties} type={type} years={years} hideCosts={hideCosts} />
+}
+
+type WarrantyRow = Pick<Warranty, 'id' | 'group' | 'covers' | 'itemName' | 'cost'>
+const nameOf = (w: WarrantyRow) => (w.itemName ? `${w.covers}: ${w.itemName}` : w.covers)
+
+export interface WarrantyRowsProps<W extends WarrantyRow> extends Pick<
+  WarrantyListProps,
+  'only' | 'hideCosts'
+> {
+  warranties: W[]
+  /** What each says for its type and years: a list to pick from, or words to read. */
+  type: (warranty: W) => ReactNode
+  years: (warranty: W) => ReactNode
+}
+
+/** The equipment's warranties, then the installer's, as cards or tables. */
+export function WarrantyRows<W extends WarrantyRow>({
+  only,
+  warranties,
+  type,
+  years,
+  hideCosts,
+}: WarrantyRowsProps<W>) {
+  const [view, setView] = useCardsOrTable('warranty', 'table')
+  // A window is too narrow for the table.
+  const asTable = view === 'table' && !only
+  const shown = warranties.filter((w) => !only || w.group === only)
+  const total = formatCurrency(shown.reduce((sum, w) => sum + w.cost, 0))
+  const cost = (w: W) => formatCurrency(w.cost)
 
   const groups = (only ? [only] : (['equipment', 'installer'] as const)).map((group) => {
     const rows = shown.filter((w) => w.group === group)

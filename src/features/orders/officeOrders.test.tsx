@@ -230,6 +230,8 @@ describe('an order, for the office', () => {
     await userEvent.click(window.getByRole('checkbox', { name: 'Add a copy of the deed' }))
     await userEvent.type(window.getByRole('textbox', { name: /^Note/ }), 'Bought in October')
     await userEvent.click(window.getByRole('button', { name: 'Send Back' }))
+    // The note is in the window's field too, until it has closed.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(await screen.findByText('Bought in October')).toBeInTheDocument()
     expect(now(order)).toMatchObject({
       orderStatus: 'Attention Required',

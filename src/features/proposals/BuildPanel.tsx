@@ -1,6 +1,7 @@
 import AttachMoney from '@mui/icons-material/AttachMoney'
 import CheckIcon from '@mui/icons-material/Check'
 import OpenInNew from '@mui/icons-material/OpenInNew'
+import SendOutlined from '@mui/icons-material/SendOutlined'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
@@ -15,6 +16,7 @@ import { navIconButtonSx } from '../../layout/navItemSx'
 import { SidePanel } from '../../layout/SidePanel'
 import { textStyle } from '../../theme'
 import { goToSection } from '../accounts/useSectionOnScreen'
+import { callToActionSx } from './callToAction'
 import { DesignDrawing } from './DesignDrawing'
 import type { Design } from './designPicture'
 import { DesignTools, type DesignToolsProps } from './DesignTools'
@@ -74,10 +76,13 @@ export interface BuildPanelProps {
     /** What is missing, or what else it does, e.g. that it saves first. */
     note?: string
   }
+  /** Once a plan is accepted, until the order is with the office. In the same place as Generate Plans. */
+  submit?: { label: 'Submit Order' | 'Submit Again'; onSubmit: () => void }
 }
 
 /**
- * A proposal's right side panel: Design Studio, then the entire build as it stands, then Generate Plans.
+ * A proposal's right side panel: Design Studio, then the entire build as it stands, then the step to
+ * take now: Generate Plans, and after a plan is accepted, Submit Order.
  * It stays in view while the proposal scrolls. Each part's name goes to that part of the page.
  */
 export function BuildPanel({
@@ -90,6 +95,7 @@ export function BuildPanel({
   costsShown,
   onCommission,
   generate,
+  submit,
 }: BuildPanelProps) {
   const [open, toggle] = useOpen()
   const { usageKwh, productionKwh, arrays } = build
@@ -133,34 +139,52 @@ export function BuildPanel({
                 aria-label="Generate Plans"
                 disabled={generate.busy}
                 onClick={generate.onGenerate}
-                sx={[
-                  navIconButtonSx,
-                  generate.state === 'ready' && {
-                    '&, &:hover': { bgcolor: 'st.callToAction', color: 'st.onCallToAction' },
-                  },
-                ]}
+                sx={[navIconButtonSx, generate.state === 'ready' && callToActionSx]}
               >
                 <CheckIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {submit && (
+            <Tooltip title={submit.label} placement="left">
+              <IconButton
+                aria-label={submit.label}
+                onClick={submit.onSubmit}
+                sx={[navIconButtonSx, callToActionSx]}
+              >
+                <SendOutlined fontSize="small" />
               </IconButton>
             </Tooltip>
           )}
         </>
       }
       footer={
-        generate && (
-          <Box sx={{ display: 'grid', gap: 1 }}>
-            <GeneratePlansButton
-              state={generate.state}
-              busy={generate.busy}
-              onClick={generate.onGenerate}
-              fullWidth
-            />
-            {generate.note && (
-              <Typography variant="caption" color="textSecondary" sx={{ textAlign: 'center' }}>
-                {generate.note}
-              </Typography>
-            )}
-          </Box>
+        submit ? (
+          <Button
+            variant="contained"
+            fullWidth
+            startIcon={<SendOutlined />}
+            onClick={submit.onSubmit}
+            sx={callToActionSx}
+          >
+            {submit.label}
+          </Button>
+        ) : (
+          generate && (
+            <Box sx={{ display: 'grid', gap: 1 }}>
+              <GeneratePlansButton
+                state={generate.state}
+                busy={generate.busy}
+                onClick={generate.onGenerate}
+                fullWidth
+              />
+              {generate.note && (
+                <Typography variant="caption" color="textSecondary" sx={{ textAlign: 'center' }}>
+                  {generate.note}
+                </Typography>
+              )}
+            </Box>
+          )
         )
       }
     >

@@ -1,9 +1,7 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
-import FormControlLabel from '@mui/material/FormControlLabel'
 import Snackbar from '@mui/material/Snackbar'
-import Switch from '@mui/material/Switch'
 import Typography from '@mui/material/Typography'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
@@ -31,6 +29,7 @@ import { RecordFooter } from '../accounts/RecordFooter'
 import { RecordHeading } from '../accounts/RecordHeading'
 import { OrderFixes } from '../orders/OrderFixes'
 import { OrderHeading } from '../orders/OrderHeading'
+import { OrderNoteBar } from './OrderNoteBar'
 import { OrderSteps } from './OrderSteps'
 import { SubmitOrderDialog } from './SubmitOrderDialog'
 import { filesOfSaved, useProposalFiles } from './useProposalFiles'
@@ -54,7 +53,7 @@ import { ProposalOverview } from './ProposalOverview'
 import { ProposalPartDialog, type EditPart } from './ProposalPartDialog'
 import { ProposalWorkspace, type WorkspaceTab } from './ProposalWorkspace'
 import { useCostsShown } from './useCostsShown'
-import { useNewLayout } from './useNewLayout'
+import { guardLayoutChange, useNewLayout } from './useNewLayout'
 import {
   canGeneratePlans,
   documentNames,
@@ -66,6 +65,7 @@ import {
   type ProposalStep,
 } from './savedProposal'
 import { BuildPanel } from './BuildPanel'
+import { callToActionSx } from './callToAction'
 import { GeneratePlansButton } from './GeneratePlansButton'
 import { PlansLater } from './LaterSections'
 import { buildFromSaved } from './proposalBuild'
@@ -90,7 +90,6 @@ type Asking =
   | { what: 'share' | 'accept' | 'credit'; plan: string }
   | { what: 'part'; part: EditPart; addedOnly?: boolean }
   | { what: 'plan'; letter: string }
-  | { what: 'document'; document: ProposalDocument }
 
 export interface SavedProposalViewProps {
   saved: SavedProposal
@@ -150,15 +149,24 @@ export function SavedProposalView({
   const [reading, setReading] = useState<ProposalDocument | null>(null)
   const [generating, setGenerating] = useState(false)
   const [pickingPlan, setPickingPlan] = useState(false)
-  /** An order note that is typed but not added yet. */
-  const [noteDraft, setNoteDraft] = useState('')
+  /** What is typed in the order note's box. Null while it's as it was saved. */
+  const [noteDraft, setNoteDraft] = useState<string | null>(null)
+  // One note before the order is submitted. After that they go back and forth, each added by itself.
+  const oneNote = withDealer && !sentBack
+  const savedNote = oneNote ? (saved.orderNotes.at(-1)?.note ?? '') : ''
+  const note = noteDraft ?? savedNote
+  const noteChanged = oneNote && note.trim() !== savedNote
+  const saveNote = async () => {
+    await actions.saveOrderNote(note)
+    setNoteDraft(null)
+  }
   const orderFiles = useProposalFiles(filesOfSaved(saved, account.name, actions), { quiet: true })
   const openRequest = useAccountRequests()
   const navigate = useNavigate()
   const { show, notice } = useNotYetBuilt()
   const [costsShown, setCostsShown] = useCostsShown()
   const hideCosts = !costsShown
-  const [newLayout, setNewLayout] = useNewLayout()
+  const newLayout = useNewLayout()
   // The order page and the office's read-only view keep the classic layout.
   const workspace = newLayout && !asOrder && !readOnly
   const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>(accepted ? 'order' : 'proposal')
@@ -177,6 +185,11 @@ export function SavedProposalView({
   const form = useRef<ProposalFormHandle>(null)
   /** Asks about unsaved changes first: this would leave them behind. */
   const whenSaved = (run: () => void) => (form.current ? form.current.whenSaved(run) : run())
+  // The switch is in the Account drop-down, so it can be used in the middle of a change.
+  useEffect(
+    () => guardLayoutChange((change) => (form.current ? form.current.whenSaved(change) : change())),
+    [],
+  )
   // Opens at the top, or at the part the address names (the plans, just after generating them).
   useEffect(() => {
     if (!ownPage) return
@@ -299,7 +312,7 @@ export function SavedProposalView({
       )
     if (action === 'submit')
       return (
-        <Button variant="contained" onClick={() => setAsking({ what: 'submit' })}>
+        <Button variant="contained" sx={callToActionSx} onClick={() => setAsking({ what: 'submit' })}>
           Submit Order
         </Button>
       )
@@ -463,13 +476,12 @@ export function SavedProposalView({
         saved={saved}
         readOnly={readOnly}
         fileButtons={orderFiles.buttons}
-        onUploadBill={orderFiles.addBill}
-        noteDraft={noteDraft}
+        noteDraft={note}
         onNoteDraft={setNoteDraft}
         onAddNote={readOnly ? undefined : actions.addOrderNote}
-        onPreview={setReading}
-        onSend={(document) => setAsking({ what: 'document', document })}
+        onShare={setReading}
         onSubmit={() => setAsking({ what: 'submit' })}
+        onCancel={() => setAsking({ what: 'cancel' })}
       />
     </Box>
   )
@@ -479,16 +491,6 @@ export function SavedProposalView({
       {asOrder && office && (
         <Button variant="outlined" onClick={completeDesign}>
           Design Complete
-        </Button>
-      )}
-      {/* Always in view, for as long as there's something to cancel. */}
-      {proposal.status !== 'Canceled' && (
-        <Button
-          size={ownPage ? 'small' : 'medium'}
-          variant="outlined"
-          onClick={() => setAsking({ what: 'cancel' })}
-        >
-          Cancel Proposal
         </Button>
       )}
       <ActionsMenu
@@ -519,6 +521,10 @@ export function SavedProposalView({
             : []),
           ...(open ? [comingSoon('Request Price Adjustment')] : []),
           comingSoon('Copy Proposal'),
+          // Always here, for as long as there's something to cancel. An accepted one has a button too (OrderSteps).
+          ...(proposal.status === 'Canceled'
+            ? []
+            : [{ label: 'Cancel Proposal', onSelect: () => setAsking({ what: 'cancel' }) }]),
           office ? { label: 'View History', onSelect: office.onHistory } : comingSoon('View History'),
           comingSoon('View Design Guidelines'),
           comingSoon('View Financing Matrix'),
@@ -555,18 +561,20 @@ export function SavedProposalView({
     </Card>
   )
   // The same place for More on every proposal: the far right.
+  const submitLabel = sentBack ? 'Submit Again' : 'Submit Order'
   const headerActions = (
     <>
-      {withDealer && (
-        <Button size="small" variant="contained" onClick={() => setAsking({ what: 'submit' })}>
-          {sentBack ? 'Submit Again' : 'Submit Order'}
+      {/* The New Layout has no Your Build, where this is otherwise. */}
+      {withDealer && workspace && (
+        <Button
+          size="small"
+          variant="contained"
+          sx={callToActionSx}
+          onClick={() => setAsking({ what: 'submit' })}
+        >
+          {submitLabel}
         </Button>
       )}
-      <FormControlLabel
-        control={<Switch checked={newLayout} onChange={(_, on) => whenSaved(() => setNewLayout(on))} />}
-        label="New Layout"
-        sx={{ ml: 0, mr: 0.5 }}
-      />
       {actionButtons}
     </>
   )
@@ -584,7 +592,7 @@ export function SavedProposalView({
         flexDirection: 'column',
         gap: 1.5,
         minWidth: 0,
-        mb: ownPage || readOnly ? undefined : 'calc(-1 * var(--page-pad-bottom, 0px))',
+        mb: ownPage || readOnly || noteChanged ? undefined : 'calc(-1 * var(--page-pad-bottom, 0px))',
       }}
     >
       {asOrder && proposal.orderStatus ? (
@@ -618,7 +626,7 @@ export function SavedProposalView({
             open
               ? plans.length
                 ? "The type can't be changed once plans are generated."
-                : 'Turn off New Layout to change the type.'
+                : 'Turn off New Layout in the Account drop-down to change the type.'
               : undefined
           }
           status={proposal.status}
@@ -644,6 +652,9 @@ export function SavedProposalView({
           designStatus={proposal.designStatus}
           costsShown={costsShown}
           onCommission={() => setAsking({ what: 'commission' })}
+          submit={
+            withDealer ? { label: submitLabel, onSubmit: () => setAsking({ what: 'submit' }) } : undefined
+          }
         />
       )}
 
@@ -713,8 +724,16 @@ export function SavedProposalView({
       {!workspace && !onForm && ownPage && !plans.length && noPlans}
 
       {accepted && !workspace && orderBlock}
+      {oneNote && (
+        <OrderNoteBar
+          changed={noteChanged}
+          onSave={() => finish(saveNote(), 'Saved.')}
+          onCancel={() => setNoteDraft(null)}
+        />
+      )}
 
-      {asOrder && !readOnly && (
+      {/* The Save bar takes its place while the note isn't saved. */}
+      {asOrder && !readOnly && !noteChanged && (
         <RecordFooter
           label="Proposal actions"
           factsLabel="This proposal"
@@ -729,7 +748,7 @@ export function SavedProposalView({
         >
           {actionButtons}
           {accepted && (
-            <Button variant="contained" onClick={() => setAsking({ what: 'submit' })}>
+            <Button variant="contained" sx={callToActionSx} onClick={() => setAsking({ what: 'submit' })}>
               Submit Order
             </Button>
           )}
@@ -845,28 +864,15 @@ export function SavedProposalView({
           onClose={close}
         />
       )}
-      {asking?.what === 'document' && (
-        <ConfirmDialog
-          title={`Send the ${documentNames[asking.document]}?`}
-          confirmLabel="Send"
-          failedMessage="Couldn't send the document. Check your connection and try again."
-          onConfirm={() =>
-            finish(actions.sendDocument(asking.document), `${documentNames[asking.document]} sent.`)
-          }
-          onClose={close}
-        >
-          <Typography>It goes to {saved.signers[asking.document]} to sign.</Typography>
-        </ConfirmDialog>
-      )}
       {asking?.what === 'submit' && (
         <SubmitOrderDialog
           saved={saved}
           onSubmit={async () => {
-            // One that was typed but not added is meant for the order too.
-            const note = noteDraft.trim()
-            if (note) {
-              await actions.addOrderNote(note)
-              setNoteDraft('')
+            // One that was typed but not saved is meant for the order too.
+            if (noteChanged) await saveNote()
+            else if (!oneNote && note.trim()) {
+              await actions.addOrderNote(note.trim())
+              setNoteDraft(null)
             }
             await finish(actions.submitOrder(), 'Order submitted.')
           }}

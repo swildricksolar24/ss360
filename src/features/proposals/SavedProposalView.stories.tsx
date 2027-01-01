@@ -57,6 +57,7 @@ const meta = {
       addFiles: unchanged,
       linkFiles: unchanged,
       addOrderNote: unchanged,
+      saveOrderNote: unchanged,
       setFixed: unchanged,
       submitOrder: unchanged,
       completeDesign: unchanged,
@@ -154,7 +155,7 @@ const newLayout = () => {
 }
 /**
  * The new layout (Figma "Creating Proposal - 2.0"): the map and a tile per part beside the system and
- * its cost, with the plans and the order on their own tabs. The switch beside Hide costs goes back.
+ * its cost, with the plans and the order on their own tabs. New Layout in the Account drop-down goes back.
  */
 export const NewLayout: Story = { beforeEach: newLayout }
 /** The new layout on its Plans tab. */

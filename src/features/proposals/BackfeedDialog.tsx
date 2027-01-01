@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import type { MainService } from '../../api/types'
-import { ListRow, RowList } from '../../components/data'
 import { FieldGrid, FormDialog, FormSection, useFormSending } from '../../components/form'
 import { MainServiceFields } from '../sites/MainServiceFields'
 import { maxBackfeed } from './backfeed'
-import { outputAmps, PowerOutputFit } from './PowerOutput'
+import { PowerOutputRows } from './PowerOutput'
 
 export interface BackfeedDialogProps {
   panel: MainService
@@ -41,15 +40,7 @@ export function BackfeedDialog({ panel, work, powerOutput, onSave, onClose }: Ba
         <FieldGrid columns={1}>
           <MainServiceFields value={value} onChange={setValue} allRequired />
         </FieldGrid>
-        <RowList label="Backfeed">
-          <ListRow compact detail="Max Backfeed" end={<b>{max}A</b>} />
-          <ListRow
-            compact
-            detail="Power Output (Nearest Backfeed Breaker)"
-            end={<b>{outputAmps(powerOutput)}</b>}
-          />
-        </RowList>
-        <PowerOutputFit output={powerOutput} max={max} />
+        <PowerOutputRows output={powerOutput} max={max} />
       </FormSection>
     </FormDialog>
   )

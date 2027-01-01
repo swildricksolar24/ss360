@@ -265,6 +265,18 @@ describe('An order still to submit', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(pendingOrderPath(pending)))
   })
 
+  it('has the Save bar in place of its own while the note is not saved', async () => {
+    renderRoute(pendingOrderPath(pending))
+    await heading(pending)
+    const footer = () => screen.queryByRole('group', { name: 'Proposal actions' })
+    expect(footer()).toBeInTheDocument()
+    await userEvent.type(screen.getByRole('textbox', { name: 'Order Note' }), 'Call first')
+    expect(footer()).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(footer()).toBeInTheDocument())
+    expect(screen.getByRole('textbox', { name: 'Order Note' })).toHaveValue('Call first')
+  })
+
   it('stays in the account, and gets its tabs, when submitted', async () => {
     const { router } = renderRoute(pendingOrderPath(pending))
     await heading(pending)
